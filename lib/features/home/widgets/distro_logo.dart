@@ -17,6 +17,7 @@ class DistroLogo extends StatelessWidget {
 
   static Color brandColorFor(String distroId) {
     if (distroId.startsWith('debian')) return const Color(0xFFD70A53);
+    if (distroId.startsWith('kali')) return const Color(0xFF2777FF);
     if (distroId.startsWith('ubuntu')) return const Color(0xFFE95420);
     if (distroId.startsWith('fedora')) return const Color(0xFF51A2DA);
     return const Color(0xFF1793D1);
@@ -47,10 +48,53 @@ class DistroLogo extends StatelessWidget {
 
   CustomPainter _painterFor(String id, Color color) {
     if (id.startsWith('debian')) return _DebianLogoPainter(color: color);
+    if (id.startsWith('kali')) return _KaliLogoPainter(color: color);
     if (id.startsWith('ubuntu')) return _UbuntuLogoPainter(color: color);
     if (id.startsWith('fedora')) return _FedoraLogoPainter(color: color);
     return _ArchLogoPainter(color: color);
   }
+}
+
+class _KaliLogoPainter extends CustomPainter {
+  const _KaliLogoPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.11
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    // Clean minimalist Kali shield + dragon-slash emblem
+    final shield = Path()
+      ..moveTo(w * 0.50, h * 0.06)
+      ..lineTo(w * 0.88, h * 0.22)
+      ..lineTo(w * 0.82, h * 0.62)
+      ..quadraticBezierTo(w * 0.72, h * 0.84, w * 0.50, h * 0.94)
+      ..quadraticBezierTo(w * 0.28, h * 0.84, w * 0.18, h * 0.62)
+      ..lineTo(w * 0.12, h * 0.22)
+      ..close();
+    canvas.drawPath(shield, paint);
+
+    final slash = Path()
+      ..moveTo(w * 0.34, h * 0.32)
+      ..lineTo(w * 0.34, h * 0.68)
+      ..moveTo(w * 0.66, h * 0.32)
+      ..lineTo(w * 0.40, h * 0.50)
+      ..lineTo(w * 0.66, h * 0.68);
+    canvas.drawPath(slash, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _KaliLogoPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _DebianLogoPainter extends CustomPainter {

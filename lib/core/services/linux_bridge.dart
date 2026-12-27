@@ -15,18 +15,6 @@ class LinuxBridge {
   Future<void> startNativeWorkspace() =>
       _methodChannel.invokeMethod<void>('startNativeWorkspace');
 
-  Future<bool> openTermux() async =>
-      await _methodChannel.invokeMethod<bool>('openTermux') ?? false;
-
-  Future<String?> nativeSession(String mode, DisplayConfig config,
-          {bool confirmDownload = false, bool setupConfirmed = false}) =>
-      _methodChannel.invokeMethod<String>('nativeSession', {
-        'mode': mode,
-        'confirmDownload': confirmDownload,
-        'setupConfirmed': setupConfirmed,
-        'config': config.toMap(),
-      });
-
   Future<RuntimeSnapshot> getRuntimeSnapshot(String distroId) async {
     final raw = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
       'getRuntimeSnapshot',

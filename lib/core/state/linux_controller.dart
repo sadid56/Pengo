@@ -14,7 +14,7 @@ class LinuxController extends ChangeNotifier {
   final LinuxBridge _bridge;
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
-  DistroProfile activeProfile = DistroProfile.debianGnome;
+  DistroProfile activeProfile = DistroProfile.debian;
   RuntimeSnapshot snapshot = const RuntimeSnapshot();
   DisplayConfig displayConfig = const DisplayConfig();
   DistroInstallState installState = DistroInstallState.notInstalled;
@@ -90,10 +90,15 @@ class LinuxController extends ChangeNotifier {
     if (isInstalling || busy) return;
     if (activeProfile.id == profile.id) return;
     activeProfile = profile;
+    final currentDe = displayConfig.desktopEnvironment;
+    final nextDe =
+        profile.id == 'kali' && currentDe != DesktopEnvironment.openbox
+            ? DesktopEnvironment.xfce4
+            : (profile.id != 'debian' && currentDe == DesktopEnvironment.phosh)
+                ? DesktopEnvironment.xfce4
+                : DesktopEnvironment.fromCode(currentDe.code);
     displayConfig = displayConfig.copyWith(
-      desktopEnvironment: DesktopEnvironment.fromCode(
-        displayConfig.desktopEnvironment.code,
-      ),
+      desktopEnvironment: nextDe,
     );
     progress = 0;
     errorMessage = null;
@@ -302,31 +307,6 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  String? termuxStatus;
-  double? termuxProgress;
-
-  Future<bool> openTermux() => _bridge.openTermux();
-
-  Future<String?> nativeSession(String mode,
-      {bool confirmDownload = false, bool setupConfirmed = false}) async {
-    if (busy) return null;
-    busy = true;
-    termuxStatus =
-        confirmDownload ? 'Checking official releases…' : 'Checking Termux…';
-    notifyListeners();
-    try {
-      return await _bridge.nativeSession(mode, displayConfig,
-          confirmDownload: confirmDownload, setupConfirmed: setupConfirmed);
-    } on PlatformException catch (e) {
-      return e.message ?? 'Could not start Termux';
-    } finally {
-      busy = false;
-      termuxStatus = null;
-      termuxProgress = null;
-      notifyListeners();
-    }
-  }
-
   Future<void> openDisplay() async {
     try {
       await _bridge.openX11Display();
@@ -416,14 +396,7 @@ class LinuxController extends ChangeNotifier {
         final stage = event['stage'] as String?;
         final value = (event['value'] as num?)?.toDouble() ?? progress;
         final message = event['message'] as String?;
-        if (stage == 'termux') {
-          if (termuxStatus != null) {
-            termuxStatus = message;
-            termuxProgress = value.clamp(0.0, 1.0);
-            notifyListeners();
-          }
-          return;
-        }
+        if (stage == 'termux') return;
         progress = value.clamp(0.0, 1.0);
         statusMessage = message ?? statusMessage;
         installState = switch (stage) {

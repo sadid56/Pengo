@@ -228,6 +228,30 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
+    // The launcher receives only transport type and charge percentage.
+    private fun writeLiteStatus() {
+        runCatching {
+            val battery = context.getSystemService(android.os.BatteryManager::class.java)
+                .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val net = context.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = net.getNetworkCapabilities(net.activeNetwork)
+            val link = when {
+                caps == null -> "Offline"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
+                else -> "Online"
+            }
+            val dir = builder.sharedTmpDir
+            val tmp = File.createTempFile("lite-status-", ".tmp", dir)
+            try {
+                tmp.writeText(if (battery in 0..100) "$link   $battery%" else link)
+                tmp.renameTo(File(dir, "lm-lite-status"))
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+
     fun startSession(distroId: String, config: Map<String, Any?>) {
         requireInstalled(distroId)
         stopSession()
@@ -244,20 +268,24 @@ class LinuxEngine private constructor(private val context: Context) {
             check(x11Socket.exists() && isX11ServerAlive()) { "Embedded X11 failed. Check Console." }
         }
 
-        val borderless = (config["borderlessApps"] as? Boolean) ?: true
         val audioEnabled = (config["audioEnabled"] as? Boolean) ?: true
         val requestedDe = (config["desktopEnvironment"] as? String) ?: "xfce4"
         val socketPath = ProotCommandBuilder.DBUS_SESSION_SOCKET
         val rootfsDir = installer.distroDir(distroId)
         val hasXfce = File(rootfsDir, "usr/bin/startxfce4").exists()
         val sessionCmd = when (requestedDe) {
-            "lxqt" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt exec startlxqt"
-            "plasma-mobile" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE exec startplasma-x11"
+            "lxqt" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt startlxqt"
+            "plasma-mobile" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11"
             "phosh" -> {
                 val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
                 "/bin/sh /tmp/mobile_wayland.sh phosh $input"
             }
-            "openbox" -> if (borderless) "openbox --replace" else "sleep infinity"
+            "openbox" -> {
+                check(File(rootfsDir, "usr/local/bin/lm-lite").isFile) {
+                    "Linux Mobile Lite is missing from this Openbox image."
+                }
+                "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Openbox /usr/local/bin/lm-lite"
+            }
             else -> {
                 if (hasXfce) {
                     "startxfce4"
@@ -314,12 +342,22 @@ class LinuxEngine private constructor(private val context: Context) {
             displayConfig = config,
         )
 
+        if (requestedDe == "openbox") {
+            pb.environment()["TZ"] = java.util.TimeZone.getDefault().id
+            writeLiteStatus()
+        }
         if (requestedDe == "phosh") {
             pb.environment()["LM_BRIGHTNESS"] =
                 dev.linuxmobile.app.PhoshControls.initial(context).toString()
         }
         val process = pb.start()
         wmProcess = process
+        if (requestedDe == "openbox") executor.execute {
+            while (wmProcess === process && process.isAlive) {
+                if (process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) break
+                if (wmProcess === process) writeLiteStatus()
+            }
+        }
         if (phoshAudio) executor.execute {
             PhoshAudio.play(File(builder.sharedTmpDir, pipeName)) {
                 wmProcess === process && process.isAlive
@@ -563,7 +601,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 displayConfig = config,
             )
 
-            if ((config["desktopEnvironment"] as? String) in mobilePackages.keys) {
+            if (config["desktopEnvironment"] == "phosh") {
                 val runtime = File(builder.sharedTmpDir, "runtime-mobile")
                 val deadline = android.os.SystemClock.elapsedRealtime() + 15000L
                 var socket: File? = null
@@ -669,7 +707,11 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("clipboardEnable", "true")
             putExtra("fullscreen", "true")
             val de = (config["desktopEnvironment"] as? String) ?: "xfce4"
-            val orientation = if (de == "phosh") "portrait" else "landscape"
+            val orientation = when (de) {
+                "openbox" -> "auto"
+                "phosh" -> "portrait"
+                else -> "landscape"
+            }
             putExtra("forceOrientation", orientation)
         }
         context.sendBroadcast(intent)

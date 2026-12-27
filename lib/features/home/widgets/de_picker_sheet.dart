@@ -50,6 +50,14 @@ class _DePickerSheetState extends State<_DePickerSheet> {
     final options =
         <(DesktopEnvironment, String, String, String, Color, IconData)>[
       (
+        DesktopEnvironment.openbox,
+        'Openbox',
+        'Linux Mobile Lite with a touch launcher and dock.',
+        'Lite',
+        const Color(0xFF0D9488),
+        Icons.grid_view_rounded,
+      ),
+      (
         DesktopEnvironment.xfce4,
         'XFCE4',
         'Full desktop with taskbar, app menu & settings.',
@@ -57,30 +65,33 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         const Color(0xFF2EC27E),
         Icons.desktop_windows_rounded,
       ),
-      (
-        DesktopEnvironment.lxqt,
-        'LXQt',
-        'Fast & modern Qt desktop with low RAM usage.',
-        'Light',
-        const Color(0xFF00B4D8),
-        Icons.speed_rounded,
-      ),
-      (
-        DesktopEnvironment.plasmaMobile,
-        'KDE Plasma',
-        'Full KDE desktop running directly on X11.',
-        'Desktop',
-        const Color(0xFF3584E4),
-        Icons.desktop_mac_rounded,
-      ),
-      (
-        DesktopEnvironment.phosh,
-        'Phosh',
-        'Touch-first GTK mobile shell running on Phoc.',
-        'Mobile UI',
-        scheme.tertiary,
-        Icons.gesture_rounded,
-      ),
+      if (!widget.distro.id.startsWith('kali')) ...[
+        (
+          DesktopEnvironment.lxqt,
+          'LXQt',
+          'Fast & modern Qt desktop with low RAM usage.',
+          'Light',
+          const Color(0xFF00B4D8),
+          Icons.speed_rounded,
+        ),
+        (
+          DesktopEnvironment.plasmaMobile,
+          'KDE Plasma',
+          'Full KDE desktop running directly on X11.',
+          'Desktop',
+          const Color(0xFF3584E4),
+          Icons.desktop_mac_rounded,
+        ),
+        if (widget.distro.id == 'debian')
+          (
+            DesktopEnvironment.phosh,
+            'Phosh',
+            'Touch-first GTK mobile shell running on Phoc.',
+            'Mobile UI',
+            scheme.tertiary,
+            Icons.gesture_rounded,
+          ),
+      ],
     ];
 
     return SafeArea(

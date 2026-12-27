@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import 'package:linux_mobile/core/models/display_config.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/settings/native_termux_card.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -238,9 +237,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Advanced'),
-          NativeTermuxCard(controller: controller),
           const SizedBox(height: 16),
           const _SectionLabel('Android 12+ Stability'),
           Card(

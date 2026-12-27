@@ -47,7 +47,7 @@ class _DesktopBridge extends LinuxBridge {
 }
 
 void main() {
-  for (final de in [DesktopEnvironment.xfce4, DesktopEnvironment.phosh]) {
+  for (final de in DesktopEnvironment.values) {
     testWidgets('Start installs the selected ${de.label} image and opens X11',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -63,11 +63,14 @@ void main() {
       await tester.ensureVisible(find.text(de.label).last);
       await tester.tap(find.text(de.label).last);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Use ${de.label}'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Use ${de.label}'));
       await tester.pumpAndSettle();
-      expect(bridge.archive, endsWith('/debian-${de.code}-arm64.tar.gz'));
+      final key = de == DesktopEnvironment.plasmaMobile ? 'plasma' : de.code;
+      expect(bridge.archive, endsWith('/debian-$key-arm64.tar.gz'));
       expect(bridge.calls,
-          ['install debian-${de.code}', 'start ${de.code}', 'display']);
+          ['install debian-$key', 'start ${de.code}', 'display']);
       expect(find.text('Stop'), findsOneWidget);
     });
   }
@@ -77,21 +80,21 @@ void main() {
     final controller = LinuxController(bridge);
     await controller.refreshStatus();
     await controller.toggleSession();
-    expect(bridge.calls, ['start xfce4', 'display']);
+    expect(bridge.calls, ['start openbox', 'display']);
   });
 
   test('failed setup stops before launch and allows retry', () async {
     final bridge = _DesktopBridge()..failSetup = true;
     final controller = LinuxController(bridge);
     await controller.toggleSession();
-    expect(bridge.calls, ['install debian-xfce4']);
+    expect(bridge.calls, ['install debian-openbox']);
     expect(controller.errorMessage, 'Offline');
     bridge.failSetup = false;
     await Future.wait([controller.toggleSession(), controller.toggleSession()]);
     expect(bridge.calls, [
-      'install debian-xfce4',
-      'install debian-xfce4',
-      'start xfce4',
+      'install debian-openbox',
+      'install debian-openbox',
+      'start openbox',
       'display'
     ]);
   });

@@ -20,24 +20,27 @@ class DistroProfile {
   final String bootstrapAsset;
   final bool available;
 
-  String get shortName => id.startsWith('arch') ? 'Arch' : name;
+  String get shortName {
+    if (id.startsWith('arch')) return 'Arch';
+    if (id.startsWith('kali')) return 'Kali';
+    return name;
+  }
 
   String get versionLabel {
     if (id.startsWith('debian')) return 'Trixie 13';
-    if (id.startsWith('ubuntu')) return 'Resolute 26.04';
     if (id.startsWith('fedora')) return 'Fedora 45';
     return 'Rolling';
   }
 
   String containerIdFor(DesktopEnvironment de) {
-    final distroKey = id.substring(0, id.indexOf('-'));
     final deKey = switch (de) {
+      DesktopEnvironment.openbox => 'openbox',
       DesktopEnvironment.lxqt => 'lxqt',
       DesktopEnvironment.phosh => 'phosh',
       DesktopEnvironment.plasmaMobile => 'plasma',
-      _ => 'xfce4',
+      DesktopEnvironment.xfce4 => 'xfce4',
     };
-    return '$distroKey-$deKey';
+    return '$id-$deKey';
   }
 
   String rootfsUrlFor(DesktopEnvironment de) {
@@ -54,8 +57,8 @@ class DistroProfile {
     return ('apt', 'dpkg -l | tail -n 20');
   }
 
-  static const debianGnome = DistroProfile(
-    id: 'debian-gnome',
+  static const debian = DistroProfile(
+    id: 'debian',
     name: 'Debian',
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Trixie 13 ARM64 desktop',
@@ -63,17 +66,17 @@ class DistroProfile {
     available: true,
   );
 
-  static const ubuntuGnome = DistroProfile(
-    id: 'ubuntu-gnome',
-    name: 'Ubuntu',
+  static const kali = DistroProfile(
+    id: 'kali',
+    name: 'Kali Linux',
     environmentName: 'Linux Desktop',
-    tagline: 'Pre-built Resolute 26.04 LTS ARM64 desktop',
-    bootstrapAsset: 'bootstrap_ubuntu_gnome.sh',
+    tagline: 'Pre-built Rolling ARM64 security desktop (XFCE4)',
+    bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
   );
 
-  static const fedoraGnome = DistroProfile(
-    id: 'fedora-gnome',
+  static const fedora = DistroProfile(
+    id: 'fedora',
     name: 'Fedora',
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
@@ -81,8 +84,8 @@ class DistroProfile {
     available: true,
   );
 
-  static const archGnome = DistroProfile(
-    id: 'arch-gnome',
+  static const arch = DistroProfile(
+    id: 'arch',
     name: 'Arch Linux',
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 desktop',
@@ -91,16 +94,17 @@ class DistroProfile {
   );
 
   static const catalog = <DistroProfile>[
-    debianGnome,
-    ubuntuGnome,
-    fedoraGnome,
-    archGnome,
+    debian,
+    kali,
+    fedora,
+    arch,
   ];
 
   static DistroProfile byId(String? id) {
+    final normalized = id?.split('-').first;
     return catalog.firstWhere(
-      (profile) => profile.id == id,
-      orElse: () => debianGnome,
+      (profile) => profile.id == normalized,
+      orElse: () => debian,
     );
   }
 }

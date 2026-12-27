@@ -81,15 +81,14 @@ class HomeScreen extends StatelessWidget {
               if (row > 0) const SizedBox(height: 10),
               Row(
                 children: [
-                  for (var col = 0; col < 2; col++) ...[
+                  for (var col = 0;
+                      col < 2 && row + col < DistroProfile.catalog.length;
+                      col++) ...[
                     if (col > 0) const SizedBox(width: 10),
                     Expanded(
                       child: Builder(
                         builder: (context) {
                           final index = row + col;
-                          if (index >= DistroProfile.catalog.length) {
-                            return const SizedBox.shrink();
-                          }
                           final distro = DistroProfile.catalog[index];
                           final isActive =
                               distro.id == controller.activeProfile.id;

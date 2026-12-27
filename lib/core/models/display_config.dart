@@ -33,6 +33,7 @@ enum GpuMode {
 }
 
 enum DesktopEnvironment {
+  openbox('openbox', 'Openbox'),
   xfce4('xfce4', 'XFCE4'),
   lxqt('lxqt', 'LXQt'),
   plasmaMobile('plasma-mobile', 'KDE Plasma'),
@@ -43,6 +44,7 @@ enum DesktopEnvironment {
   final String label;
 
   static DesktopEnvironment fromCode(String? value) {
+    if (value == null) return DesktopEnvironment.openbox;
     if (value == 'kde') return plasmaMobile;
     return DesktopEnvironment.values.firstWhere(
       (de) => de.code == value,
@@ -58,7 +60,7 @@ class DisplayConfig {
     this.scalePercent = 100,
     this.touchMode = TouchInputMode.directTouch,
     this.gpuMode = GpuMode.auto,
-    this.desktopEnvironment = DesktopEnvironment.xfce4,
+    this.desktopEnvironment = DesktopEnvironment.openbox,
     this.audioEnabled = true,
     this.borderlessApps = true,
     this.displayTarget = ':0',

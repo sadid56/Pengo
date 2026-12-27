@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/models/runtime_state.dart';
-import '../../../core/state/linux_controller.dart';
-import 'de_picker_sheet.dart';
-import 'distro_logo.dart';
+import 'package:linux_mobile/core/models/runtime_state.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/home/widgets/de_picker_sheet.dart';
+import 'package:linux_mobile/features/home/widgets/distro_logo.dart';
 
 class DistroHeroCard extends StatelessWidget {
   const DistroHeroCard({
@@ -125,38 +125,60 @@ class DistroHeroCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _MetaPill(
-                icon: snapshot.distroInstalled
-                    ? Icons.lock_outline_rounded
-                    : Icons.desktop_windows_rounded,
-                label: snapshot.distroInstalled
-                    ? controller.displayConfig.desktopEnvironment.label
-                    : '${controller.displayConfig.desktopEnvironment.label} ▾',
+                icon: Icons.desktop_windows_rounded,
+                label: '${controller.displayConfig.desktopEnvironment.label} ▾',
                 accent: brand,
                 onTap: running || installing || controller.busy
                     ? null
                     : () async {
                         HapticFeedback.selectionClick();
-                        if (snapshot.distroInstalled) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${controller.displayConfig.desktopEnvironment.label} is locked for ${profile.name}. Remove the distro in Settings to choose another DE.',
-                              ),
-                            ),
-                          );
-                          return;
-                        }
+                        final current =
+                            controller.displayConfig.desktopEnvironment;
                         final picked = await showDesktopEnvironmentPicker(
                           context,
                           distro: profile,
-                          current: controller.displayConfig.desktopEnvironment,
+                          current: current,
                         );
-                        if (picked == null) return;
+                        if (picked == null || picked == current) return;
+                        if (snapshot.distroInstalled && context.mounted) {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text('Switch to ${picked.label}?'),
+                              content: Text(
+                                'Your installed apps and files in ${profile.name} will be kept.\n\n'
+                                'If ${picked.label} is not installed yet, its packages will be downloaded on next Start (requires extra storage).',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, true),
+                                  child: const Text('Switch DE'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true) return;
+                        }
                         await controller.updateDisplayConfig(
                           controller.displayConfig.copyWith(
                             desktopEnvironment: picked,
                           ),
                         );
+                        if (snapshot.distroInstalled && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${picked.label} selected. Tap Start to launch.',
+                              ),
+                            ),
+                          );
+                        }
                       },
               ),
               _MetaPill(
@@ -445,7 +467,8 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      maxLines: 2,
+      maxLines: 1,
+      softWrap: false,
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,

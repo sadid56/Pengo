@@ -25,6 +25,7 @@ EOF
 
 echo "Updating Debian package lists..."
 apt-get update -o Acquire::Check-Valid-Until=false
+dpkg --configure -a || true
 
 install_packages() {
   apt-get install -y --no-install-recommends \
@@ -38,7 +39,6 @@ install_packages() {
     fonts-noto-core \
     fonts-dejavu-core \
     adwaita-icon-theme \
-    papirus-icon-theme \
     xdg-utils \
     libgl1-mesa-dri \
     mesa-vulkan-drivers \
@@ -46,7 +46,7 @@ install_packages() {
     nautilus \
     gnome-console \
     gnome-text-editor \
-    epiphany-browser \
+    firefox-esr \
     loupe \
     gnome-calculator \
     sudo

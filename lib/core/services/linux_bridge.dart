@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
-import '../models/display_config.dart';
-import '../models/runtime_state.dart';
-import '../models/system_stats.dart';
+import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:linux_mobile/core/models/runtime_state.dart';
+import 'package:linux_mobile/core/models/system_stats.dart';
 
 class LinuxBridge {
   static const _methodChannel = MethodChannel('dev.linuxmobile.app/engine');

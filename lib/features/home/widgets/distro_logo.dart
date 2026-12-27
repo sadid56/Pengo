@@ -80,7 +80,9 @@ class _DebianLogoPainter extends CustomPainter {
       final angle = (0.72 * math.pi) + t * (2.55 * math.pi);
       final radius = (w * 0.44) * (1.0 - t * 0.70);
       final x = cx + math.cos(angle) * radius * 0.96;
-      final y = cy + math.sin(angle) * radius * 1.02 + (t < 0.22 ? (0.22 - t) * h * 0.48 : 0);
+      final y = cy +
+          math.sin(angle) * radius * 1.02 +
+          (t < 0.22 ? (0.22 - t) * h * 0.48 : 0);
       if (i == 0) {
         outer.moveTo(x, y);
       } else {
@@ -95,7 +97,8 @@ class _DebianLogoPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
-    canvas.drawCircle(Offset(cx - w * 0.02, cy + h * 0.03), w * 0.075, innerDot);
+    canvas.drawCircle(
+        Offset(cx - w * 0.02, cy + h * 0.03), w * 0.075, innerDot);
   }
 
   @override

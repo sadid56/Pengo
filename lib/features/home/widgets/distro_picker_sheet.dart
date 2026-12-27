@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/models/distro_profile.dart';
-import 'distro_logo.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:linux_mobile/features/home/widgets/distro_logo.dart';
 
 Future<DistroProfile?> showDistroPicker(
   BuildContext context, {
@@ -27,13 +27,6 @@ class _DistroPickerSheet extends StatefulWidget {
 
 class _DistroPickerSheetState extends State<_DistroPickerSheet> {
   late DistroProfile _selected = widget.initial;
-
-  static String _versionBadge(String id) {
-    if (id.startsWith('debian')) return 'Trixie 13';
-    if (id.startsWith('ubuntu')) return 'Noble 24.04';
-    if (id.startsWith('fedora')) return 'Fedora 43';
-    return 'Rolling';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,15 +120,15 @@ class _DistroPickerSheetState extends State<_DistroPickerSheet> {
                                                   BorderRadius.circular(6),
                                             ),
                                             child: Text(
-                                              _versionBadge(distro.id),
+                                              distro.versionLabel,
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .labelSmall
                                                   ?.copyWith(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w600,
-                                                    color: scheme
-                                                        .onSurfaceVariant,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
                                                   ),
                                             ),
                                           ),

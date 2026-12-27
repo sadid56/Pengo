@@ -43,7 +43,7 @@ enum DesktopEnvironment {
   final String code;
   final String label;
 
-  static DesktopEnvironment fromCode(String? value, {required bool isDebian}) {
+  static DesktopEnvironment fromCode(String? value) {
     if (value == 'kde') return plasmaMobile;
     if (value == 'gnome') return gnomeWayland;
     return DesktopEnvironment.values.firstWhere(

@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
-import '../../core/state/linux_controller.dart';
-import '../home/widgets/distro_logo.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/home/widgets/distro_logo.dart';
 
 class ConsoleScreen extends StatefulWidget {
   const ConsoleScreen({
@@ -25,15 +24,9 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   late int _lastLogVersion;
 
   List<(String, String)> get _quickCommands {
-    final id = widget.controller.activeProfile.id;
-    final pkgCmd = id.startsWith('fedora')
-        ? ('dnf', 'dnf list --installed | head -n 20')
-        : id.startsWith('arch')
-            ? ('pacman', 'pacman -Q | head -n 20')
-            : ('apt', 'dpkg -l | tail -n 20');
     return <(String, String)>[
       ('uname', 'uname -a'),
-      pkgCmd,
+      widget.controller.activeProfile.listPackagesCommand,
       ('storage', 'df -h'),
       ('mem', 'free -h'),
       ('clear', ''),
@@ -304,9 +297,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                       fontFamily: 'monospace',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isClear
-                          ? scheme.error
-                          : scheme.onSurface,
+                      color: isClear ? scheme.error : scheme.onSurface,
                     ),
                   ),
                   onPressed: () {

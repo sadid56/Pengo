@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/models/distro_profile.dart';
-import '../../core/models/system_stats.dart';
-import '../../core/state/linux_controller.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:linux_mobile/core/models/system_stats.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
 
 class ResourceScreen extends StatefulWidget {
   const ResourceScreen({
@@ -234,7 +234,8 @@ class _DeviceCard extends StatelessWidget {
     return _ResourceCard(
       icon: Icons.smartphone_rounded,
       title: 'Device',
-      subtitle: '${device.cores} cores · load ${device.load1.toStringAsFixed(2)}',
+      subtitle:
+          '${device.cores} cores · load ${device.load1.toStringAsFixed(2)}',
       child: Column(
         children: [
           Row(
@@ -417,7 +418,8 @@ class _DistrosCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    color:
+                        scheme.surfaceContainerHighest.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -477,7 +479,8 @@ class _DistrosCard extends StatelessWidget {
                                   color: scheme.error,
                                 ),
                               )
-                            : const Icon(Icons.delete_outline_rounded, size: 18),
+                            : const Icon(Icons.delete_outline_rounded,
+                                size: 18),
                         label: Text(
                           removingDistroId == profile.id
                               ? 'Removing...'
@@ -493,7 +496,8 @@ class _DistrosCard extends StatelessWidget {
             const SizedBox(height: 2),
             _Tag(
               icon: Icons.download_rounded,
-              text: 'Download cache ${_formatSizeMb(stats.storage.downloadsMb)}',
+              text:
+                  'Download cache ${_formatSizeMb(stats.storage.downloadsMb)}',
             ),
           ],
         ],
@@ -570,9 +574,10 @@ class _LinuxCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         pressure.detail,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                       ),
                     ],
                   ),

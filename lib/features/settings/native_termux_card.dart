@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/state/linux_controller.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
 
 class NativeTermuxCard extends StatelessWidget {
   const NativeTermuxCard({super.key, required this.controller});

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/models/display_config.dart';
-import '../../core/state/linux_controller.dart';
-import 'native_termux_card.dart';
+import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/settings/native_termux_card.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});

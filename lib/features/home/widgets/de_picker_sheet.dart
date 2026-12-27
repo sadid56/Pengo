@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/models/display_config.dart';
-import '../../../core/models/distro_profile.dart';
+import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
 
 Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
   BuildContext context, {

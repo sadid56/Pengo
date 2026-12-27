@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
-import '../core/state/linux_controller.dart';
-import '../features/shell/navigation_shell.dart';
-import 'theme.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/shell/navigation_shell.dart';
+import 'package:linux_mobile/app/theme.dart';
 
 class LinuxMobileApp extends StatelessWidget {
   const LinuxMobileApp({super.key, required this.controller});
@@ -28,8 +27,7 @@ class LinuxMobileApp extends StatelessWidget {
               statusBarColor: Colors.transparent,
               statusBarIconBrightness:
                   isDark ? Brightness.light : Brightness.dark,
-              statusBarBrightness:
-                  isDark ? Brightness.dark : Brightness.light,
+              statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
               systemStatusBarContrastEnforced: false,
               systemNavigationBarColor: Colors.transparent,
               systemNavigationBarIconBrightness:

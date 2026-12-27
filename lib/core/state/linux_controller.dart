@@ -1,15 +1,12 @@
 import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../models/display_config.dart';
-import '../models/distro_profile.dart';
-import '../models/linux_app.dart';
-import '../models/runtime_state.dart';
-import '../models/system_stats.dart';
-import '../services/linux_bridge.dart';
+import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:linux_mobile/core/models/runtime_state.dart';
+import 'package:linux_mobile/core/models/system_stats.dart';
+import 'package:linux_mobile/core/services/linux_bridge.dart';
 
 class LinuxController extends ChangeNotifier {
   LinuxController(this._bridge);
@@ -70,9 +67,8 @@ class LinuxController extends ChangeNotifier {
       scalePercent: prefs.getInt('scalePercent') ?? 100,
       touchMode: TouchInputMode.fromCode(prefs.getString('touchMode')),
       gpuMode: GpuMode.fromCode(prefs.getString('gpuMode')),
-      desktopEnvironment: DesktopEnvironment.fromCode(
-          prefs.getString('desktopEnvironment'),
-          isDebian: activeProfile.id.startsWith('debian')),
+      desktopEnvironment:
+          DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment')),
       audioEnabled: prefs.getBool('audioEnabled') ?? true,
       borderlessApps: prefs.getBool('borderlessApps') ?? true,
       displayTarget: prefs.getString('displayTarget') ?? ':0',
@@ -97,7 +93,6 @@ class LinuxController extends ChangeNotifier {
     displayConfig = displayConfig.copyWith(
       desktopEnvironment: DesktopEnvironment.fromCode(
         displayConfig.desktopEnvironment.code,
-        isDebian: profile.id.startsWith('debian'),
       ),
     );
     progress = 0;
@@ -269,28 +264,6 @@ class LinuxController extends ChangeNotifier {
       _appendLog('[error] ${errorMessage!}');
     } finally {
       startingDesktop = false;
-      busy = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> launchApp(LinuxApp app) async {
-    if (busy) return;
-    errorMessage = null;
-    busy = true;
-    notifyListeners();
-    try {
-      await _bridge.launchApp(
-        distroId: activeProfile.id,
-        appName: app.name,
-        command: app.command,
-        config: displayConfig,
-      );
-      await refreshStatus();
-    } on PlatformException catch (e) {
-      errorMessage = e.message ?? 'Could not launch ${app.name}';
-      _appendLog('[error] ${errorMessage!}');
-    } finally {
       busy = false;
       notifyListeners();
     }

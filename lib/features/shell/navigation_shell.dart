@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/state/linux_controller.dart';
-import '../console/console_screen.dart';
-import '../home/home_screen.dart';
-import '../resources/resource_screen.dart';
-import '../settings/settings_screen.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/console/console_screen.dart';
+import 'package:linux_mobile/features/home/home_screen.dart';
+import 'package:linux_mobile/features/resources/resource_screen.dart';
+import 'package:linux_mobile/features/settings/settings_screen.dart';
 
 class NavigationShell extends StatefulWidget {
   const NavigationShell({super.key, required this.controller});

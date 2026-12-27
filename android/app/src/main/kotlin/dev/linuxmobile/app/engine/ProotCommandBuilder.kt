@@ -70,6 +70,13 @@ class ProotCommandBuilder(private val context: Context) {
             "-w", if (asRoot) "/root" else "/home/mobile",
         )
 
+        // PRoot cannot create Linux namespaces/seccomp sandboxes; run glycin image
+        // loaders directly so GTK3/XFCE/libwnck do not abort on SVG icons.
+        if (File(rootfsDir, "usr/bin/bwrap").exists()) {
+            val bwrapShim = ensureBwrapShim()
+            args.addAll(listOf("-b", "${bwrapShim.absolutePath}:/usr/bin/bwrap"))
+        }
+
         if (asRoot) {
             args.add("-0")
         } else {
@@ -141,6 +148,40 @@ class ProotCommandBuilder(private val context: Context) {
         }
 
         return pb
+    }
+
+    private fun ensureBwrapShim(): File {
+        val shim = File(context.filesDir, "lm-bwrap-shim")
+        val content = """
+            #!/bin/sh
+            # PRoot lacks Linux namespaces/seccomp, so run glycin loaders directly.
+            is_glycin=0
+            for a in "${'$'}@"; do
+                case "${'$'}a" in
+                    *glycin-loaders*) is_glycin=1 ;;
+                esac
+            done
+            if [ "${'$'}is_glycin" = 1 ]; then
+                while [ "${'$'}#" -gt 0 ]; do
+                    case "${'$'}1" in
+                        *glycin-loaders*) exec "${'$'}@" ;;
+                        --setenv) export "${'$'}2=${'$'}3"; shift 3 ;;
+                        --ro-bind|--ro-bind-try|--bind|--bind-try|--dev-bind|--dev-bind-try|--symlink|--chmod) shift 3 ;;
+                        --chdir|--dev|--proc|--tmpfs|--dir|--unsetenv|--seccomp|--info-fd|--sync-fd|--block-fd|--userns-block-fd|--uid|--gid|--hostname|--cap-add|--cap-drop|--perms|--size|--file|--bind-data|--ro-bind-data|--json-status-fd) shift 2 ;;
+                        --) shift; exec "${'$'}@" ;;
+                        --*) shift ;;
+                        *) exec "${'$'}@" ;;
+                    esac
+                done
+            fi
+            exit 1
+        """.trimIndent() + "\n"
+        if (!shim.exists() || shim.readText() != content) {
+            shim.writeText(content)
+            shim.setReadable(true, false)
+            shim.setExecutable(true, false)
+        }
+        return shim
     }
 
     companion object {

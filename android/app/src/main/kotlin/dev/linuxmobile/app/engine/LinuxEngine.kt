@@ -100,7 +100,7 @@ class LinuxEngine private constructor(private val context: Context) {
     ) {
         val label = when {
             distroId.startsWith("debian") -> "Debian"
-            distroId.startsWith("ubuntu") -> "Ubuntu"
+            distroId.startsWith("kali") -> "Kali Linux"
             distroId.startsWith("fedora") -> "Fedora"
             else -> "Arch Linux"
         }

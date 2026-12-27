@@ -41,29 +41,7 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 32),
           children: [
-            if (snapshot.nativeReady) ...[
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                      value: true,
-                      icon: Icon(Icons.bolt_rounded),
-                      label: Text('Native')),
-                  ButtonSegment(
-                      value: false,
-                      icon: Icon(Icons.layers_outlined),
-                      label: Text('Distributions')),
-                ],
-                selected: {controller.useNative},
-                onSelectionChanged: controller.busy ||
-                        snapshot.sessionRunning ||
-                        controller.isInstalling
-                    ? null
-                    : (selection) => controller.selectRuntime(selection.first),
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (!controller.useNative && !snapshot.binariesReady) ...[
+            if (!snapshot.binariesReady) ...[
               _BannerCard(
                 icon: Icons.build_circle_outlined,
                 color: scheme.tertiaryContainer,
@@ -85,13 +63,10 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            if (controller.useNative)
-              _NativeWorkspace(controller: controller)
-            else ...[
-              DistroHeroCard(
-                controller: controller,
-                onOpenConsole: onOpenConsole,
-              ),
+            DistroHeroCard(
+              controller: controller,
+              onOpenConsole: onOpenConsole,
+            ),
               const SizedBox(height: 16),
               QuickControlsBar(controller: controller),
               if (snapshot.distroInstalled) ...[
@@ -318,70 +293,6 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NativeWorkspace extends StatelessWidget {
-  const _NativeWorkspace({required this.controller});
-  final LinuxController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: scheme.primaryContainer,
-                  child: Icon(Icons.terminal_rounded,
-                      color: scheme.onPrimaryContainer),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                    child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Native workspace',
-                        style: text.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    Text('ARM64  •  Wayland',
-                        style: text.bodySmall?.copyWith(color: scheme.primary)),
-                  ],
-                )),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Text(
-                'Open Bash, browse files and edit notes offline. Everything is included in this app.'),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50)),
-              onPressed:
-                  controller.busy ? null : controller.startNativeWorkspace,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Start'),
-            ),
-            const SizedBox(height: 14),
-            Text(
-                'For XFCE, Plasma Mobile or apt packages, choose Distributions. Your existing Linux files stay there.',
-                style:
-                    text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           ],
         ),
       ),

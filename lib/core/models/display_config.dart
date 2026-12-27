@@ -44,9 +44,6 @@ enum DesktopEnvironment {
   final String label;
 
   static DesktopEnvironment fromCode(String? value, {required bool isDebian}) {
-    if (!isDebian) {
-      return value == 'openbox' ? openbox : xfce4;
-    }
     if (value == 'kde') return plasmaMobile;
     if (value == 'gnome') return gnomeWayland;
     return DesktopEnvironment.values.firstWhere(

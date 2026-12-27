@@ -62,7 +62,7 @@ class LinuxController extends ChangeNotifier {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    _preferNative = prefs.getBool('preferNative') ?? true;
+    _preferNative = false;
     activeProfile = DistroProfile.byId(prefs.getString('activeDistroId'));
     displayConfig = DisplayConfig(
       shortcuts: prefs.getBool('shortcuts') ?? true,

@@ -51,32 +51,30 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         const Color(0xFF3584E4),
         Icons.apps_rounded,
       ),
-      if (widget.distro.id.startsWith('debian')) ...[
-        (
-          DesktopEnvironment.plasmaMobile,
-          'Plasma Mobile',
-          'Nested KWin Wayland. First start installs KDE packages.',
-          'Experimental',
-          const Color(0xFF3584E4),
-          Icons.phone_android_rounded,
-        ),
-        (
-          DesktopEnvironment.phosh,
-          'Phosh',
-          'Touch-first GTK mobile shell running on Phoc.',
-          'Experimental',
-          scheme.tertiary,
-          Icons.gesture_rounded,
-        ),
-        (
-          DesktopEnvironment.gnomeWayland,
-          'GNOME Wayland',
-          'Nested desktop shell. First start installs GNOME packages.',
-          'Experimental',
-          scheme.primary,
-          Icons.dashboard_rounded,
-        ),
-      ],
+      (
+        DesktopEnvironment.plasmaMobile,
+        'Plasma Mobile',
+        'Nested KWin Wayland. First start installs KDE packages.',
+        'Experimental',
+        const Color(0xFF3584E4),
+        Icons.phone_android_rounded,
+      ),
+      (
+        DesktopEnvironment.phosh,
+        'Phosh',
+        'Touch-first GTK mobile shell running on Phoc.',
+        'Experimental',
+        scheme.tertiary,
+        Icons.gesture_rounded,
+      ),
+      (
+        DesktopEnvironment.gnomeWayland,
+        'GNOME Wayland',
+        'Nested desktop shell. First start installs GNOME packages.',
+        'Experimental',
+        scheme.primary,
+        Icons.dashboard_rounded,
+      ),
     ];
 
     return SafeArea(

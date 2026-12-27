@@ -160,14 +160,39 @@ class LinuxEngine private constructor(private val context: Context) {
         "gnome-wayland" to "gnome-shell gnome-session-bin xwayland",
     )
 
+    private fun mobileInstallCommand(distroId: String, mode: String): String? {
+        return when {
+            distroId.startsWith("arch") -> {
+                val pkgs = when (mode) {
+                    "plasma-mobile" -> "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"
+                    "phosh" -> "phosh phoc xorg-xrandr"
+                    "gnome-wayland" -> "gnome-shell gnome-session xorg-xwayland xorg-xrandr"
+                    else -> return null
+                }
+                "pacman -Sy --noconfirm --needed $pkgs"
+            }
+            distroId.startsWith("fedora") -> {
+                val pkgs = when (mode) {
+                    "plasma-mobile" -> "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr"
+                    "phosh" -> "phosh phoc xrandr"
+                    "gnome-wayland" -> "gnome-shell gnome-session-wayland-session xorg-x11-server-Xwayland xrandr"
+                    else -> return null
+                }
+                "dnf install -y $pkgs"
+            }
+            else -> {
+                val pkgs = mobilePackages[mode] ?: return null
+                "export DEBIAN_FRONTEND=noninteractive; apt-get update && " +
+                    "apt-get install -y --no-install-recommends $pkgs x11-xserver-utils"
+            }
+        }
+    }
+
     private fun prepareMobileShell(distroId: String, mode: String) {
-        val packages = mobilePackages[mode] ?: return
-        require(distroId.startsWith("debian")) { "Select Debian for nested Wayland sessions." }
+        val install = mobileInstallCommand(distroId, mode) ?: return
         val root = installer.distroDir(distroId)
         val marker = File(root, "var/lib/linux-mobile/$mode.ready")
         if (marker.exists()) return
-        val install = "export DEBIAN_FRONTEND=noninteractive; apt-get update && " +
-            "apt-get install -y --no-install-recommends $packages x11-xserver-utils"
         startForegroundService("Installing $mode packages")
         try {
             val process = builder.buildProcess(
@@ -178,7 +203,7 @@ class LinuxEngine private constructor(private val context: Context) {
             }
             check(process.waitFor() == 0) { "Could not install $mode. Check Console." }
             marker.parentFile?.mkdirs()
-            marker.writeText(packages)
+            marker.writeText(install)
         } finally {
             stopForegroundService()
         }

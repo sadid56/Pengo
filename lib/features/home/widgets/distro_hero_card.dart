@@ -192,9 +192,23 @@ class DistroHeroCard extends StatelessWidget {
                   ),
                   onPressed: controller.busy || installing
                       ? null
-                      : () {
+                      : () async {
                           HapticFeedback.mediumImpact();
-                          controller.toggleSession();
+                          if (!snapshot.distroInstalled) {
+                            final picked = await showDesktopEnvironmentPicker(
+                              context,
+                              distro: profile,
+                              current:
+                                  controller.displayConfig.desktopEnvironment,
+                            );
+                            if (picked == null) return;
+                            await controller.updateDisplayConfig(
+                              controller.displayConfig.copyWith(
+                                desktopEnvironment: picked,
+                              ),
+                            );
+                          }
+                          await controller.toggleSession();
                         },
                   icon: installing || controller.startingDesktop
                       ? const SizedBox(

@@ -22,36 +22,61 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    name: Select distros
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET: ${{ inputs.distro }}
+        run: |
+          MATRIX="$(jq -cn --arg event "$EVENT_NAME" --arg target "$TARGET" '
+            [
+              {
+                id: "debian",
+                name: "Debian Trixie 13",
+                url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/",
+                script: "scripts/bootstrap_debian_gnome.sh",
+                archive: "debian-xfce4-arm64.tar.gz"
+              },
+              {
+                id: "ubuntu",
+                name: "Ubuntu Resolute 26.04",
+                url: "https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/",
+                script: "scripts/bootstrap_ubuntu_gnome.sh",
+                archive: "ubuntu-xfce4-arm64.tar.gz"
+              },
+              {
+                id: "fedora",
+                name: "Fedora 45",
+                url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/",
+                script: "scripts/bootstrap_fedora_gnome.sh",
+                archive: "fedora-xfce4-arm64.tar.gz"
+              },
+              {
+                id: "arch",
+                name: "Arch Linux ARM",
+                url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz",
+                script: "scripts/bootstrap_arch_gnome.sh",
+                archive: "arch-xfce4-arm64.tar.gz"
+              }
+            ]
+            | map(select($event == "schedule" or $target == "all" or .id == $target))
+            | {include: .}
+          ')"
+          printf 'matrix=%s\n' "$MATRIX" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.id }}
+    needs: plan
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - id: debian
-            name: Debian Trixie 13
-            url: https://images.linuxcontainers.org/images/debian/trixie/arm64/default/
-            script: scripts/bootstrap_debian_gnome.sh
-            archive: debian-xfce4-arm64.tar.gz
-          - id: ubuntu
-            name: Ubuntu Resolute 26.04
-            url: https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/
-            script: scripts/bootstrap_ubuntu_gnome.sh
-            archive: ubuntu-xfce4-arm64.tar.gz
-          - id: fedora
-            name: Fedora 45
-            url: https://images.linuxcontainers.org/images/fedora/45/arm64/default/
-            script: scripts/bootstrap_fedora_gnome.sh
-            archive: fedora-xfce4-arm64.tar.gz
-          - id: arch
-            name: Arch Linux ARM
-            url: http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
-            script: scripts/bootstrap_arch_gnome.sh
-            archive: arch-xfce4-arm64.tar.gz
-
-    if: ${{ github.event_name == 'schedule' || inputs.distro == 'all' || inputs.distro == matrix.id }}
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
 
     steps:
       - name: Checkout repository

@@ -221,12 +221,24 @@ jobs:
               --title "Pre-built ARM64 Rootfs Images" \
               --notes "Automated pre-built ARM64 rootfs archives (XFCE4 + Firefox + fonts) with SHA-256 checksums."
           fi
+          echo "Uploading manifest.json..."
           gh release upload "$TAG" artifacts/manifest.json --repo "$REPO" --clobber
-          for f in artifacts/*.tar.gz; do
+          files=(artifacts/*.tar.gz)
+          total=${#files[@]}
+          idx=0
+          for f in "${files[@]}"; do
+            idx=$((idx + 1))
+            name="$(basename "$f")"
             SZ=$(stat -c%s "$f")
+            MB=$(awk "BEGIN {printf \"%.1f\", $SZ / 1048576}")
             if [ "$SZ" -ge 2147483648 ]; then
-              echo "::warning::Skipping $(basename "$f") ($SZ bytes > 2 GiB GitHub limit)"
+              echo "::warning::[$idx/$total] Skipping $name (${MB} MB > 2 GiB GitHub limit)"
               continue
             fi
+            echo "[$idx/$total] Uploading $name (${MB} MB)..."
+            start_ts=$(date +%s)
             gh release upload "$TAG" "$f" --repo "$REPO" --clobber
+            elapsed=$(( $(date +%s) - start_ts ))
+            echo "[$idx/$total] Uploaded $name in ${elapsed}s"
           done
+          echo "All done!"

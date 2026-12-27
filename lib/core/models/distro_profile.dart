@@ -29,18 +29,11 @@ class DistroProfile {
     return 'Rolling';
   }
 
-  String get updateCommand {
-    if (id.startsWith('fedora')) return 'sudo dnf upgrade -y';
-    if (id.startsWith('arch')) return 'sudo pacman -Syu --noconfirm';
-    return 'sudo apt-get update && sudo apt-get upgrade -y';
-  }
-
   String rootfsUrlFor(DesktopEnvironment de) {
     final distroKey = id.substring(0, id.indexOf('-'));
     final deKey = switch (de) {
       DesktopEnvironment.phosh => 'phosh',
       DesktopEnvironment.plasmaMobile => 'plasma',
-      DesktopEnvironment.gnomeWayland => 'gnome',
       _ => 'xfce4',
     };
     return '$_releaseBaseUrl/$distroKey-$deKey-arm64.tar.gz';

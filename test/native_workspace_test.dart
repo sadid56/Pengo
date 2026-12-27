@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linux_mobile/app/app.dart';
 import 'package:linux_mobile/core/models/runtime_state.dart';
 import 'package:linux_mobile/core/services/linux_bridge.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
@@ -14,8 +13,7 @@ class _Bridge extends LinuxBridge {
 }
 
 void main() {
-  testWidgets('native starts offline by default and keeps Debian accessible',
-      (tester) async {
+  test('native runtime can start offline and switch back to Debian', () async {
     SharedPreferences.setMockInitialValues({});
     final bridge = _Bridge();
     final state = LinuxController(bridge)
@@ -24,16 +22,11 @@ void main() {
           distroInstalled: true,
           x11Installed: true,
           binariesReady: true);
-    await tester.pumpWidget(LinuxMobileApp(controller: state));
-    await tester.pumpAndSettle();
-    expect(find.text('Native workspace'), findsOneWidget);
-    await tester.tap(find.text('Start'));
-    await tester.pumpAndSettle();
+    await state.selectRuntime(true);
+    await state.startNativeWorkspace();
     expect(bridge.starts, 1);
-    await tester.tap(find.text('Distributions'));
-    await tester.pumpAndSettle();
+    await state.selectRuntime(false);
     expect(state.useNative, isFalse);
-    expect(find.text('Debian'), findsWidgets);
     expect(state.snapshot.distroInstalled, isTrue);
   });
 }

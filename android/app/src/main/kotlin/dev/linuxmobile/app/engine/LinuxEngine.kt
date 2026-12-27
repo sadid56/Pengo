@@ -156,8 +156,7 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private val mobilePackages = mapOf(
         "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard",
-        "phosh" to "phosh phoc gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
-        "gnome-wayland" to "gnome-shell gnome-session-bin xwayland",
+        "phosh" to "phosh phoc dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
     )
 
     private fun mobileInstallCommand(distroId: String, mode: String): String? {
@@ -165,8 +164,7 @@ class LinuxEngine private constructor(private val context: Context) {
             distroId.startsWith("arch") -> {
                 val pkgs = when (mode) {
                     "plasma-mobile" -> "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"
-                    "phosh" -> "phosh phoc xorg-xrandr"
-                    "gnome-wayland" -> "gnome-shell gnome-session xorg-xwayland xorg-xrandr"
+                    "phosh" -> "phosh phoc gnome-settings-daemon librsvg xorg-xrandr"
                     else -> return null
                 }
                 "pacman -Sy --noconfirm --needed $pkgs"
@@ -174,8 +172,7 @@ class LinuxEngine private constructor(private val context: Context) {
             distroId.startsWith("fedora") -> {
                 val pkgs = when (mode) {
                     "plasma-mobile" -> "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr"
-                    "phosh" -> "phosh phoc xrandr"
-                    "gnome-wayland" -> "gnome-shell gnome-session-wayland-session xorg-x11-server-Xwayland xrandr"
+                    "phosh" -> "phosh phoc dbus-tools gnome-settings-daemon librsvg2 xrandr"
                     else -> return null
                 }
                 "dnf install -y $pkgs"
@@ -192,7 +189,24 @@ class LinuxEngine private constructor(private val context: Context) {
         val install = mobileInstallCommand(distroId, mode) ?: return
         val root = installer.distroDir(distroId)
         val marker = File(root, "var/lib/linux-mobile/$mode.ready")
-        if (marker.exists()) return
+        val verify = mode == "phosh"
+        if (verify) {
+            val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
+            context.assets.open(script.name).use { input ->
+                script.outputStream().use { input.copyTo(it) }
+            }
+        }
+        fun ready(): Boolean {
+            if (!verify) return true
+            val probe = builder.buildProcess(
+                rootfsDir = root, command = listOf("/bin/sh", "/tmp/mobile_wayland.sh", mode, "--check"),
+            ).start()
+            probe.inputStream.bufferedReader().useLines { lines ->
+                lines.forEach { LogBus.log("[$mode] $it") }
+            }
+            return probe.waitFor() == 0
+        }
+        if (marker.exists() && ready()) return
         startForegroundService("Installing $mode packages")
         try {
             val process = builder.buildProcess(
@@ -202,6 +216,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 lines.forEach { LogBus.log("[$mode] $it") }
             }
             check(process.waitFor() == 0) { "Could not install $mode. Check Console." }
+            check(ready()) { "$mode still missing required components. Check Console." }
             marker.parentFile?.mkdirs()
             marker.writeText(install)
         } finally {
@@ -233,12 +248,9 @@ class LinuxEngine private constructor(private val context: Context) {
         val hasXfce = File(rootfsDir, "usr/bin/startxfce4").exists()
         val sessionCmd = when (requestedDe) {
             "plasma-mobile" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE exec startplasma-x11"
-            in mobilePackages -> {
-                val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
-                context.assets.open(script.name).use { input ->
-                    script.outputStream().use { input.copyTo(it) }
-                }
-                "/bin/sh /tmp/mobile_wayland.sh $requestedDe"
+            "phosh" -> {
+                val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
+                "/bin/sh /tmp/mobile_wayland.sh phosh $input"
             }
             "openbox" -> if (borderless) "openbox --replace" else "sleep infinity"
             else -> {
@@ -542,6 +554,13 @@ class LinuxEngine private constructor(private val context: Context) {
                     LogBus.log("[error] No Wayland socket. Check compositor startup logs.")
                     return@execute
                 }
+                if (config["desktopEnvironment"] == "phosh") {
+                    pb.environment().remove("DISPLAY")
+                    pb.environment().putAll(mapOf(
+                        "GDK_SCALE" to "1", "QT_SCALE_FACTOR" to "1",
+                        "XDG_CURRENT_DESKTOP" to "Phosh:GNOME", "MOZ_ENABLE_WAYLAND" to "1",
+                    ))
+                }
                 pb.environment().putAll(mapOf(
                     "WAYLAND_DISPLAY" to socket.name, "XDG_SESSION_TYPE" to "wayland",
                     "GDK_BACKEND" to "wayland", "QT_QPA_PLATFORM" to "wayland",
@@ -600,7 +619,9 @@ class LinuxEngine private constructor(private val context: Context) {
             setPackage(context.packageName)
             addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
             putExtra("touchMode", touchMode)
-            putExtra("showMouseHelper", mouseHelper.toString())
+            val directPhosh = config["desktopEnvironment"] == "phosh" && touchMode == "3"
+            if (directPhosh) putExtra("showStylusClickOverride", "false")
+            putExtra("showMouseHelper", (mouseHelper && !directPhosh).toString())
             putExtra("tapToMove", tapToMove.toString())
             putExtra("invertScrolling", invertScrolling.toString())
             putExtra("pointerCapture", pointerCapture.toString())

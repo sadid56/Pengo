@@ -69,17 +69,9 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         DesktopEnvironment.phosh,
         'Phosh',
         'Touch-first GTK mobile shell running on Phoc.',
-        'Experimental',
+        'Mobile UI',
         scheme.tertiary,
         Icons.gesture_rounded,
-      ),
-      (
-        DesktopEnvironment.gnomeWayland,
-        'GNOME Wayland',
-        'Nested desktop shell. First start installs GNOME packages.',
-        'Experimental',
-        scheme.primary,
-        Icons.dashboard_rounded,
       ),
     ];
 

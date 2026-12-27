@@ -35,8 +35,7 @@ enum GpuMode {
 enum DesktopEnvironment {
   xfce4('xfce4', 'XFCE4'),
   plasmaMobile('plasma-mobile', 'KDE Plasma'),
-  phosh('phosh', 'Phosh'),
-  gnomeWayland('gnome-wayland', 'GNOME Wayland');
+  phosh('phosh', 'Phosh');
 
   const DesktopEnvironment(this.code, this.label);
   final String code;
@@ -44,7 +43,6 @@ enum DesktopEnvironment {
 
   static DesktopEnvironment fromCode(String? value) {
     if (value == 'kde') return plasmaMobile;
-    if (value == 'gnome') return gnomeWayland;
     return DesktopEnvironment.values.firstWhere(
       (de) => de.code == value,
       orElse: () => DesktopEnvironment.xfce4,

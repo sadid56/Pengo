@@ -11,3 +11,4 @@ android/app/src/main/jniLibs/
 .DS_Store
 android/vendor/
 android/.kotlin/
+.commandcode/

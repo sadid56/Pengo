@@ -37,3 +37,11 @@ APK output: `build/app/outputs/flutter-apk/app-release.apk`
 
 - Roadmap: [docs/roadmap.md](docs/roadmap.md)
 - Embedded display uses [Termux:X11 v1.03.03](https://github.com/termux/termux-x11/tree/v1.03.03) (GPLv3 — see `assets/licenses/Termux-X11.txt`).
+
+## Rootfs size reports
+
+Every ARM64 image job compares the original gzip packaging with a sorted, maximum-level gzip archive. The existing filenames and Android extraction path are unchanged. See the GitHub Actions job summary for compressed bytes saved and the largest remaining paths. The separate `audit-<distro>-<desktop>` artifact contains the retained inventory and exclusion log for 14 days.
+
+These images target Android PRoot. Boot files, guest kernel modules, kernel firmware payloads, transient files, package download caches, man pages, Info manuals and selected release notes are omitted. The packaging step preserves package databases, translations, fonts, desktop assets and userspace graphics libraries. Package verification tools can report omitted files as missing, and later package upgrades may recreate them.
+
+Before upload, the job unpacks the final archive and compares file hashes, modes, ownership and symlink targets with the retained inventory. It checks desktop binaries and package database access inside the extracted image. For a small Linux packaging test, install Python 3, GNU tar, gzip and pigz and run `bash .github/rootfs/test.sh`.

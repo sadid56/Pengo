@@ -17,7 +17,7 @@ class DistroLogo extends StatelessWidget {
 
   static Color brandColorFor(String distroId) {
     if (distroId.startsWith('debian')) return const Color(0xFFD70A53);
-    if (distroId.startsWith('kali')) return const Color(0xFF2777FF);
+    if (distroId.startsWith('kali')) return const Color(0xFFE53935);
     if (distroId.startsWith('ubuntu')) return const Color(0xFFE95420);
     if (distroId.startsWith('fedora')) return const Color(0xFF51A2DA);
     return const Color(0xFF1793D1);
@@ -67,29 +67,36 @@ class _KaliLogoPainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.11
+      ..strokeWidth = w * 0.085
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    // Clean minimalist Kali shield + dragon-slash emblem
-    final shield = Path()
-      ..moveTo(w * 0.50, h * 0.06)
-      ..lineTo(w * 0.88, h * 0.22)
-      ..lineTo(w * 0.82, h * 0.62)
-      ..quadraticBezierTo(w * 0.72, h * 0.84, w * 0.50, h * 0.94)
-      ..quadraticBezierTo(w * 0.28, h * 0.84, w * 0.18, h * 0.62)
-      ..lineTo(w * 0.12, h * 0.22)
-      ..close();
-    canvas.drawPath(shield, paint);
+    // Iconic Kali dragon sweeping wings, arched neck, head, and curled tail.
+    final body = Path()
+      // Tail curl sweeping from bottom-right up into body
+      ..moveTo(w * 0.88, h * 0.90)
+      ..cubicTo(w * 0.84, h * 0.72, w * 0.64, h * 0.64, w * 0.50, h * 0.58)
+      // Lower tail / belly curve looping left
+      ..moveTo(w * 0.82, h * 0.80)
+      ..cubicTo(w * 0.68, h * 0.68, w * 0.42, h * 0.64, w * 0.36, h * 0.44)
+      // Arched neck sweeping to dragon head on right
+      ..moveTo(w * 0.36, h * 0.44)
+      ..cubicTo(w * 0.38, h * 0.24, w * 0.56, h * 0.22, w * 0.68, h * 0.34)
+      ..lineTo(w * 0.82, h * 0.43)
+      ..lineTo(w * 0.74, h * 0.48)
+      ..lineTo(w * 0.60, h * 0.42)
+      // Upper wing stroke 1 (topmost sweeping left)
+      ..moveTo(w * 0.44, h * 0.28)
+      ..cubicTo(w * 0.32, h * 0.16, w * 0.16, h * 0.12, w * 0.06, h * 0.14)
+      // Middle wing stroke 2
+      ..moveTo(w * 0.40, h * 0.35)
+      ..cubicTo(w * 0.28, h * 0.24, w * 0.14, h * 0.22, w * 0.08, h * 0.26)
+      // Lower wing stroke 3
+      ..moveTo(w * 0.37, h * 0.42)
+      ..cubicTo(w * 0.26, h * 0.34, w * 0.16, h * 0.33, w * 0.12, h * 0.37);
 
-    final slash = Path()
-      ..moveTo(w * 0.34, h * 0.32)
-      ..lineTo(w * 0.34, h * 0.68)
-      ..moveTo(w * 0.66, h * 0.32)
-      ..lineTo(w * 0.40, h * 0.50)
-      ..lineTo(w * 0.66, h * 0.68);
-    canvas.drawPath(slash, paint);
+    canvas.drawPath(body, paint);
   }
 
   @override

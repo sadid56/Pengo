@@ -1,25 +1,16 @@
 package dev.linuxmobile.app.engine
 
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import dev.linuxmobile.app.InstallResultReceiver
 import dev.linuxmobile.app.service.LinuxSessionService
 import java.io.BufferedReader
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
-import org.json.JSONObject
 
 class LinuxEngine private constructor(private val context: Context) {
 
@@ -82,9 +73,12 @@ class LinuxEngine private constructor(private val context: Context) {
         val missing = builder.missingBinaries()
         val inProgress = installInProgress
         return mapOf(
+            "nativeReady" to (Build.VERSION.SDK_INT >= 29 && listOf(
+                "liblm_foot.so", "liblm_bash.so", "libwldroid-compositor.so", "libbusybox.so",
+            ).all { File(context.applicationInfo.nativeLibraryDir, it).isFile }),
             "binariesReady" to missing.isEmpty(),
             "missingBinaries" to missing,
-            "x11Installed" to isPackageInstalled(TERMUX_X11_PACKAGE),
+            "x11Installed" to hasEmbeddedDisplay(),
             "distroInstalled" to installer.isInstalled(distroId),
             "installInProgress" to inProgress,
             "installResumable" to installer.hasPartialInstall(distroId),
@@ -105,10 +99,10 @@ class LinuxEngine private constructor(private val context: Context) {
         onComplete: (Result<Unit>) -> Unit,
     ) {
         val label = when {
-            distroId.startsWith("debian") -> "Debian + GNOME Mobile"
-            distroId.startsWith("ubuntu") -> "Ubuntu + GNOME Mobile"
-            distroId.startsWith("fedora") -> "Fedora + GNOME Mobile"
-            else -> "Arch Linux + GNOME Mobile"
+            distroId.startsWith("debian") -> "Debian"
+            distroId.startsWith("ubuntu") -> "Ubuntu"
+            distroId.startsWith("fedora") -> "Fedora"
+            else -> "Arch Linux"
         }
         if (installer.isInstalled(distroId)) {
             LogBus.log("$label is already installed")
@@ -160,17 +154,50 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
+    private val mobilePackages = mapOf(
+        "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland",
+        "phosh" to "phosh phoc",
+        "gnome-wayland" to "gnome-shell gnome-session-bin xwayland",
+    )
+
+    private fun prepareMobileShell(distroId: String, mode: String) {
+        val packages = mobilePackages[mode] ?: return
+        require(distroId.startsWith("debian")) { "Select Debian for nested Wayland sessions." }
+        val root = installer.distroDir(distroId)
+        val marker = File(root, "var/lib/linux-mobile/$mode.ready")
+        if (marker.exists()) return
+        val install = "export DEBIAN_FRONTEND=noninteractive; apt-get update && " +
+            "apt-get install -y --no-install-recommends $packages x11-xserver-utils"
+        startForegroundService("Installing $mode packages")
+        try {
+            val process = builder.buildProcess(
+                rootfsDir = root, command = listOf("/bin/sh", "-c", install), asRoot = true,
+            ).start()
+            process.inputStream.bufferedReader().useLines { lines ->
+                lines.forEach { LogBus.log("[$mode] $it") }
+            }
+            check(process.waitFor() == 0) { "Could not install $mode. Check Console." }
+            marker.parentFile?.mkdirs()
+            marker.writeText(packages)
+        } finally {
+            stopForegroundService()
+        }
+    }
+
     fun startSession(distroId: String, config: Map<String, Any?>) {
         requireInstalled(distroId)
         stopSession()
 
+        val mode = config["desktopEnvironment"] as? String ?: "xfce4"
+        prepareMobileShell(distroId, mode)
         applyPointerPrefs(config)
         disableXfceCompositing(installer.distroDir(distroId))
 
         val x11Socket = File(builder.sharedTmpDir, ".X11-unix/X0")
-        if (isPackageInstalled(TERMUX_X11_PACKAGE) && !isX11ServerAlive()) {
+        if (hasEmbeddedDisplay() && !isX11ServerAlive()) {
             startX11Server(distroId)
             waitForFile(x11Socket, timeoutMs = 5000L)
+            check(x11Socket.exists() && isX11ServerAlive()) { "Embedded X11 failed. Check Console." }
         }
 
         val borderless = (config["borderlessApps"] as? Boolean) ?: true
@@ -179,30 +206,13 @@ class LinuxEngine private constructor(private val context: Context) {
         val socketPath = ProotCommandBuilder.DBUS_SESSION_SOCKET
         val rootfsDir = installer.distroDir(distroId)
         val hasXfce = File(rootfsDir, "usr/bin/startxfce4").exists()
-        val hasKde = File(rootfsDir, "usr/bin/startplasma-x11").exists()
-        val hasGnome = File(rootfsDir, "usr/bin/gnome-session").exists()
         val sessionCmd = when (requestedDe) {
-            "kde" -> {
-                if (hasKde) {
-                    "startplasma-x11"
-                } else {
-                    LogBus.log(
-                        "[de] KDE Plasma not installed yet — falling back. Install via Console: " +
-                            installHint(distroId, "kde"),
-                    )
-                    if (hasXfce) "startxfce4" else "openbox --replace"
+            in mobilePackages -> {
+                val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
+                context.assets.open(script.name).use { input ->
+                    script.outputStream().use { input.copyTo(it) }
                 }
-            }
-            "gnome" -> {
-                if (hasGnome) {
-                    "gnome-session"
-                } else {
-                    LogBus.log(
-                        "[de] GNOME Shell not installed yet — falling back. Install via Console: " +
-                            installHint(distroId, "gnome"),
-                    )
-                    if (hasXfce) "startxfce4" else "openbox --replace"
-                }
+                "/bin/sh /tmp/mobile_wayland.sh $requestedDe"
             }
             "openbox" -> if (borderless) "openbox --replace" else "sleep infinity"
             else -> {
@@ -211,7 +221,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 } else {
                     LogBus.log(
                         "[de] XFCE4 not installed yet — falling back. Install via Console: " +
-                            installHint(distroId, "xfce4"),
+                            xfceInstallHint(distroId),
                     )
                     "openbox --replace"
                 }
@@ -222,10 +232,18 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
+        val xfceSetup = if (sessionCmd == "startxfce4") {
+            // Update existing profiles through the session bus before xfwm starts.
+            "if command -v xfconf-query >/dev/null; then " +
+                "xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false; " +
+                "xfconf-query -c xsettings -p /Net/EnableAnimations -n -t bool -s false; fi; "
+        } else {
+            ""
+        }
         val initCmd =
             "rm -f $socketPath && dbus-daemon --session --address=unix:path=$socketPath --fork && " +
                 "${audioCmd}xsetroot -solid '#1E1E2E' >/dev/null 2>&1 || true; " +
-                "exec $sessionCmd"
+                "${xfceSetup}exec $sessionCmd"
 
         val pb = builder.buildProcess(
             rootfsDir = installer.distroDir(distroId),
@@ -237,13 +255,8 @@ class LinuxEngine private constructor(private val context: Context) {
         val process = pb.start()
         wmProcess = process
         childProcesses.add(process)
-        val label = when {
-            distroId.startsWith("debian") -> "Debian + GNOME Mobile"
-            distroId.startsWith("ubuntu") -> "Ubuntu + GNOME Mobile"
-            distroId.startsWith("fedora") -> "Fedora + GNOME Mobile"
-            else -> "Arch + GNOME Mobile"
-        }
-        activeAppName = "GNOME Mobile"
+        val label = "${distroId.substringBefore('-')} • $requestedDe"
+        activeAppName = requestedDe
         startForegroundService("$label running")
 
         executor.execute {
@@ -284,22 +297,17 @@ class LinuxEngine private constructor(private val context: Context) {
         LogBus.stateChanged()
     }
 
+    private val x11Library get() = File(context.applicationInfo.nativeLibraryDir, "libXlorie.so")
+
+    private fun hasEmbeddedDisplay() = x11Library.isFile
+
     private fun isX11ServerAlive(): Boolean = x11ServerProcess?.isAlive == true
 
     private fun startX11Server(distroId: String) {
         try {
             val x11Dir = File(builder.sharedTmpDir, ".X11-unix").apply { mkdirs() }
             File(x11Dir, "X0").delete()
-            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getApplicationInfo(
-                    TERMUX_X11_PACKAGE,
-                    PackageManager.ApplicationInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getApplicationInfo(TERMUX_X11_PACKAGE, 0)
-            }
-            val apkPath = appInfo.sourceDir
+            val apkPath = context.applicationInfo.sourceDir
             val xkbDir = File(installer.distroDir(distroId), "usr/share/X11/xkb")
             val pb = ProcessBuilder(
                 "/system/bin/app_process",
@@ -307,9 +315,10 @@ class LinuxEngine private constructor(private val context: Context) {
                 "--nice-name=termux-x11",
                 "$TERMUX_X11_PACKAGE.CmdEntryPoint",
                 ":0",
-                "-ac",
+                "-nolisten", "tcp",
             )
             pb.redirectErrorStream(true)
+            pb.environment()["LM_X11_LIBRARY"] = x11Library.absolutePath
             pb.environment()["CLASSPATH"] = apkPath
             pb.environment()["TMPDIR"] = builder.sharedTmpDir.absolutePath
             pb.environment()["HOME"] = context.filesDir.absolutePath
@@ -393,7 +402,17 @@ class LinuxEngine private constructor(private val context: Context) {
         LogBus.stateChanged()
     }
 
-    fun launchApp(
+    fun launchAppAsync(
+        distroId: String,
+        appName: String,
+        command: String,
+        config: Map<String, Any?>,
+        done: (Result<Unit>) -> Unit,
+    ) {
+        executor.execute { done(runCatching { launchApp(distroId, appName, command, config) }) }
+    }
+
+    private fun launchApp(
         distroId: String,
         appName: String,
         command: String,
@@ -418,6 +437,32 @@ class LinuxEngine private constructor(private val context: Context) {
                 displayConfig = config,
             )
 
+            if ((config["desktopEnvironment"] as? String) in mobilePackages.keys) {
+                val runtime = File(builder.sharedTmpDir, "runtime-mobile")
+                val deadline = android.os.SystemClock.elapsedRealtime() + 15000L
+                var socket: File? = null
+                while (isSessionRunning() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    socket = runtime.listFiles()?.firstOrNull { candidate ->
+                        candidate.name.matches(Regex("wayland-[0-9]+")) && runCatching {
+                            android.net.LocalSocket().use { client ->
+                                client.connect(android.net.LocalSocketAddress(
+                                    candidate.absolutePath, android.net.LocalSocketAddress.Namespace.FILESYSTEM,
+                                ))
+                            }
+                        }.isSuccess
+                    }
+                    if (socket != null) break
+                    Thread.sleep(200)
+                }
+                if (socket == null) {
+                    LogBus.log("[error] No Wayland socket. Check compositor startup logs.")
+                    return@execute
+                }
+                pb.environment().putAll(mapOf(
+                    "WAYLAND_DISPLAY" to socket.name, "XDG_SESSION_TYPE" to "wayland",
+                    "GDK_BACKEND" to "wayland", "QT_QPA_PLATFORM" to "wayland",
+                ))
+            }
             val process = pb.start()
             childProcesses.add(process)
             activeAppName = appName
@@ -434,7 +479,7 @@ class LinuxEngine private constructor(private val context: Context) {
             }
         }
 
-        if (isPackageInstalled(TERMUX_X11_PACKAGE)) {
+        if (hasEmbeddedDisplay()) {
             openX11Display()
         }
     }
@@ -450,7 +495,7 @@ class LinuxEngine private constructor(private val context: Context) {
     fun openX11Display() {
         val intent = Intent().apply {
             component = ComponentName(
-                TERMUX_X11_PACKAGE,
+                context.packageName,
                 "$TERMUX_X11_PACKAGE.MainActivity",
             )
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -459,6 +504,8 @@ class LinuxEngine private constructor(private val context: Context) {
     }
 
     fun applyPointerPrefs(config: Map<String, Any?>) {
+        context.getSharedPreferences("desktop", 0).edit()
+            .putBoolean("shortcuts", config["shortcuts"] != false).apply()
         val touchMode = if ((config["touchMode"] as? String) == "trackpad") "1" else "3"
         val mouseHelper = (config["mouseHelper"] as? Boolean) ?: false
         val tapToMove = (config["tapToMove"] as? Boolean) ?: true
@@ -466,7 +513,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val pointerCapture = (config["pointerCapture"] as? Boolean) ?: false
         val scaleTouchpad = (config["scaleTouchpad"] as? Boolean) ?: true
         val intent = Intent(TERMUX_X11_CHANGE_PREF).apply {
-            setPackage(TERMUX_X11_PACKAGE)
+            setPackage(context.packageName)
             addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
             putExtra("touchMode", touchMode)
             putExtra("showMouseHelper", mouseHelper.toString())
@@ -474,7 +521,10 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("invertScrolling", invertScrolling.toString())
             putExtra("pointerCapture", pointerCapture.toString())
             putExtra("scaleTouchpad", scaleTouchpad.toString())
-            putExtra("displayResolutionMode", "scaled")
+            val reduced = config["reduceResolution"] == true
+            putExtra("displayResolutionMode", if (reduced) "scaled" else "native")
+            // X11 divides each dimension by the scale (1.3 gives ~59% of native pixels).
+            if (reduced) putExtra("displayScale", "130")
             putExtra("fullscreen", "true")
             putExtra("forceOrientation", "auto")
         }
@@ -506,182 +556,11 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
-    fun openX11Install() {
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse(TERMUX_X11_RELEASES_URL),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    }
-
     fun openBatterySettings() {
         val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
-    }
-
-    fun installTermuxX11(): String {
-        if (isPackageInstalled(TERMUX_X11_PACKAGE)) return "already"
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"),
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            return "permission"
-        }
-        startForegroundService("Downloading Termux:X11...")
-        executor.execute { downloadAndInstallX11() }
-        return "started"
-    }
-
-    private fun downloadAndInstallX11() {
-        try {
-            reportX11Progress(0.0, "Fetching latest Termux:X11 release...")
-            val apkUrl = fetchLatestX11ApkUrl()
-            if (apkUrl == null) {
-                reportX11Progress(0.0, "Could not find a Termux:X11 APK release")
-                return
-            }
-            val apkFile = File(context.cacheDir, "termux-x11.apk")
-            if (apkFile.exists()) apkFile.delete()
-            downloadX11Apk(apkUrl, apkFile)
-            installX11Apk(apkFile)
-            apkFile.delete()
-        } catch (t: Throwable) {
-            LogBus.log("Termux:X11 install error: ${t.message}")
-            reportX11Progress(0.0, "Termux:X11 install failed: ${t.message}")
-        } finally {
-            if (!isSessionRunning()) stopForegroundService()
-        }
-    }
-
-    private fun reportX11Progress(ratio: Double, message: String) {
-        LogBus.progress("x11", ratio, message)
-        LinuxSessionService.updateStatus(context, message, ratio)
-    }
-
-    private fun fetchLatestX11ApkUrl(): String? {
-        val connection = (URL(TERMUX_X11_RELEASE_API).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", "LinuxMobile/1.0")
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-        try {
-            if (connection.responseCode !in 200..299) {
-                LogBus.log("Termux:X11 release request failed with HTTP ${connection.responseCode}")
-                return null
-            }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val assets = JSONObject(body).getJSONArray("assets")
-            var fallback: String? = null
-            for (i in 0 until assets.length()) {
-                val asset = assets.getJSONObject(i)
-                val name = asset.optString("name")
-                val url = asset.optString("browser_download_url")
-                if (!name.endsWith(".apk") || url.isEmpty()) continue
-                if (name.contains("default-release")) return url
-                if (fallback == null) fallback = url
-            }
-            return fallback
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun downloadX11Apk(urlString: String, destination: File) {
-        val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "LinuxMobile/1.0")
-        }
-        try {
-            if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Download failed with HTTP ${connection.responseCode}")
-            }
-            val totalBytes = connection.contentLengthLong
-            var downloaded = 0L
-            var lastReport = 0L
-            val startTimeMs = System.currentTimeMillis()
-            connection.inputStream.use { input ->
-                FileOutputStream(destination).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastReport >= 350) {
-                            lastReport = now
-                            val ratio = if (totalBytes > 0L) {
-                                (downloaded.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0)
-                            } else {
-                                0.0
-                            }
-                            val downloadedMb = downloaded / (1024.0 * 1024.0)
-                            val elapsedSec = ((now - startTimeMs) / 1000.0).coerceAtLeast(0.5)
-                            val speedMb = (downloaded / elapsedSec) / (1024.0 * 1024.0)
-                            val label = if (totalBytes > 0L) {
-                                val totalMb = totalBytes / (1024.0 * 1024.0)
-                                String.format(
-                                    java.util.Locale.US,
-                                    "Termux:X11 %.0f%% · %.1f/%.1f MB · %.1f MB/s",
-                                    ratio * 100.0,
-                                    downloadedMb,
-                                    totalMb,
-                                    speedMb,
-                                )
-                            } else {
-                                String.format(
-                                    java.util.Locale.US,
-                                    "Termux:X11 %.1f MB · %.1f MB/s",
-                                    downloadedMb,
-                                    speedMb,
-                                )
-                            }
-                            reportX11Progress(ratio, label)
-                        }
-                    }
-                }
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun installX11Apk(apkFile: File) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(
-            PackageInstaller.SessionParams.MODE_FULL_INSTALL,
-        ).apply {
-            setSize(apkFile.length())
-        }
-        val sessionId = installer.createSession(params)
-        val session = installer.openSession(sessionId)
-        try {
-            session.openWrite("termux-x11.apk", 0, apkFile.length()).use { output ->
-                FileInputStream(apkFile).use { input -> input.copyTo(output) }
-                session.fsync(output)
-            }
-            val resultIntent = Intent(context, InstallResultReceiver::class.java).apply {
-                action = ACTION_INSTALL_RESULT
-            }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-            val pendingIntent = PendingIntent.getBroadcast(context, sessionId, resultIntent, flags)
-            session.commit(pendingIntent.intentSender)
-            reportX11Progress(1.0, "Opening Termux:X11 installer...")
-        } finally {
-            session.close()
-        }
     }
 
     fun runShellCommand(distroId: String, command: String) {
@@ -718,22 +597,10 @@ class LinuxEngine private constructor(private val context: Context) {
         statsCollector.invalidateStorageSizes()
     }
 
-    private fun installHint(distroId: String, de: String): String = when {
-        distroId.startsWith("fedora") -> when (de) {
-            "kde" -> "sudo dnf install -y plasma-desktop"
-            "gnome" -> "sudo dnf install -y gnome-shell gnome-session"
-            else -> "sudo dnf install -y xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-terminal"
-        }
-        distroId.startsWith("arch") -> when (de) {
-            "kde" -> "sudo pacman -S --noconfirm plasma-desktop konsole"
-            "gnome" -> "sudo pacman -S --noconfirm gnome-shell gnome-session"
-            else -> "sudo pacman -S --noconfirm xfce4 xfce4-terminal"
-        }
-        else -> when (de) {
-            "kde" -> "sudo apt-get update && sudo apt-get install -y --no-install-recommends kde-plasma-desktop konsole"
-            "gnome" -> "sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-core"
-            else -> "sudo apt-get update && sudo apt-get install -y --no-install-recommends xfce4 xfce4-terminal"
-        }
+    private fun xfceInstallHint(distroId: String): String = when {
+        distroId.startsWith("fedora") -> "sudo dnf install -y xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-terminal"
+        distroId.startsWith("arch") -> "sudo pacman -S --noconfirm xfce4 xfce4-terminal"
+        else -> "sudo apt-get update && sudo apt-get install -y --no-install-recommends xfce4 xfce4-terminal"
     }
 
     private fun isSessionRunning(): Boolean {
@@ -754,23 +621,6 @@ class LinuxEngine private constructor(private val context: Context) {
         val missing = builder.missingBinaries()
         if (missing.isNotEmpty()) {
             throw IllegalStateException("Missing ARM64 binaries: ${missing.joinToString(", ")}")
-        }
-    }
-
-    private fun isPackageInstalled(packageName: String): Boolean {
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    packageName,
-                    PackageManager.PackageInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(packageName, 0)
-            }
-            true
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
         }
     }
 
@@ -798,10 +648,5 @@ class LinuxEngine private constructor(private val context: Context) {
 
         private const val TERMUX_X11_PACKAGE = "com.termux.x11"
         private const val TERMUX_X11_CHANGE_PREF = "com.termux.x11.CHANGE_PREFERENCE"
-        private const val TERMUX_X11_RELEASES_URL =
-            "https://github.com/termux/termux-x11/releases"
-        private const val TERMUX_X11_RELEASE_API =
-            "https://api.github.com/repos/termux/termux-x11/releases/latest"
-        private const val ACTION_INSTALL_RESULT = "dev.linuxmobile.app.INSTALL_RESULT"
     }
 }

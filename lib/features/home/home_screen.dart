@@ -41,7 +41,20 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 32),
           children: [
-            if (!snapshot.binariesReady) ...[
+            if (snapshot.nativeReady) ...[
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: true, icon: Icon(Icons.bolt_rounded), label: Text('Native')),
+                  ButtonSegment(value: false, icon: Icon(Icons.layers_outlined), label: Text('Distributions')),
+                ],
+                selected: {controller.useNative},
+                onSelectionChanged: controller.busy || snapshot.sessionRunning || controller.isInstalling
+                    ? null : (selection) => controller.selectRuntime(selection.first),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (!controller.useNative && !snapshot.binariesReady) ...[
               _BannerCard(
                 icon: Icons.build_circle_outlined,
                 color: scheme.tertiaryContainer,
@@ -63,6 +76,9 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
+            if (controller.useNative)
+              _NativeWorkspace(controller: controller)
+            else ...[
             DistroHeroCard(
               controller: controller,
               onOpenConsole: onOpenConsole,
@@ -93,7 +109,8 @@ class HomeScreen extends StatelessWidget {
                         minimumSize: const Size.fromHeight(46),
                         shape: const StadiumBorder(),
                       ),
-                      icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                      icon:
+                          const Icon(Icons.system_update_alt_rounded, size: 18),
                       label: const Text('Update Apps'),
                     ),
                   ),
@@ -112,15 +129,6 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ],
-            const SizedBox(height: 18),
-            _TipStrip(
-              icon: snapshot.sessionRunning
-                  ? Icons.screen_rotation_rounded
-                  : Icons.tips_and_updates_rounded,
-              text: snapshot.sessionRunning
-                  ? 'Tip: Rotate to landscape for full desktop view & use Direct Touch or Trackpad above.'
-                  : 'Tip: Pick a distro card below or tap the DE pill above. XFCE4 + 100% scale is fastest.',
-            ),
             const SizedBox(height: 22),
             Text(
               'Distributions',
@@ -215,8 +223,8 @@ class HomeScreen extends StatelessWidget {
                                                 .textTheme
                                                 .labelSmall
                                                 ?.copyWith(
-                                                  color: scheme
-                                                      .onSurfaceVariant,
+                                                  color:
+                                                      scheme.onSurfaceVariant,
                                                 ),
                                           ),
                                         ],
@@ -273,14 +281,13 @@ class HomeScreen extends StatelessWidget {
                   ),
                   _EnvRow(
                     icon: Icons.monitor_rounded,
-                    title: 'Termux:X11 Display',
+                    title: 'Embedded X11',
                     subtitle: snapshot.x11Installed
-                        ? 'Installed & auto-connects on :0'
-                        : 'Tap Hero card to install',
+                        ? 'Ready for native or PRoot sessions'
+                        : 'Missing ARM64 X11 library',
                     ok: snapshot.x11Installed,
-                    onTap: snapshot.x11Installed
-                        ? controller.openDisplay
-                        : controller.installTermuxX11,
+                    onTap:
+                        snapshot.x11Installed ? controller.openDisplay : null,
                   ),
                   Divider(
                     height: 1,
@@ -298,6 +305,60 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NativeWorkspace extends StatelessWidget {
+  const _NativeWorkspace({required this.controller});
+  final LinuxController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(Icons.terminal_rounded, color: scheme.onPrimaryContainer),
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Native workspace', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                    Text('ARM64  •  Wayland', style: text.bodySmall?.copyWith(color: scheme.primary)),
+                  ],
+                )),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const Text('Open Bash, browse files and edit notes offline. Everything is included in this app.'),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              onPressed: controller.busy ? null : controller.startNativeWorkspace,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Start'),
+            ),
+            const SizedBox(height: 14),
+            Text('For XFCE, Plasma Mobile or apt packages, choose Distributions. Your existing Linux files stay there.',
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -371,39 +432,6 @@ class _EnvRow extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TipStrip extends StatelessWidget {
-  const _TipStrip({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: scheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-            ),
-          ),
-        ],
       ),
     );
   }

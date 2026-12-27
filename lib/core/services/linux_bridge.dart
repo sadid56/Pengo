@@ -12,6 +12,21 @@ class LinuxBridge {
       .receiveBroadcastStream()
       .map((event) => Map<String, dynamic>.from(event as Map));
 
+  Future<void> startNativeWorkspace() =>
+      _methodChannel.invokeMethod<void>('startNativeWorkspace');
+
+  Future<bool> openTermux() async =>
+      await _methodChannel.invokeMethod<bool>('openTermux') ?? false;
+
+  Future<String?> nativeSession(String mode, DisplayConfig config,
+          {bool confirmDownload = false, bool setupConfirmed = false}) =>
+      _methodChannel.invokeMethod<String>('nativeSession', {
+        'mode': mode,
+        'confirmDownload': confirmDownload,
+        'setupConfirmed': setupConfirmed,
+        'config': config.toMap(),
+      });
+
   Future<RuntimeSnapshot> getRuntimeSnapshot(String distroId) async {
     final raw = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
       'getRuntimeSnapshot',
@@ -70,14 +85,6 @@ class LinuxBridge {
 
   Future<void> openX11Display() async {
     await _methodChannel.invokeMethod<void>('openX11Display');
-  }
-
-  Future<void> openX11Install() async {
-    await _methodChannel.invokeMethod<void>('openX11Install');
-  }
-
-  Future<String?> installTermuxX11() async {
-    return _methodChannel.invokeMethod<String>('installTermuxX11');
   }
 
   Future<void> openBatterySettings() async {

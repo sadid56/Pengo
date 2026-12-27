@@ -76,10 +76,10 @@ class RootfsInstaller(
     private fun isArch(distroId: String): Boolean = distroId.startsWith("arch")
 
     private fun displayName(distroId: String): String = when {
-        distroId.startsWith("debian") -> "Debian + GNOME Mobile"
-        distroId.startsWith("ubuntu") -> "Ubuntu + GNOME Mobile"
-        distroId.startsWith("fedora") -> "Fedora + GNOME Mobile"
-        else -> "Arch Linux + GNOME Mobile"
+        distroId.startsWith("debian") -> "Debian"
+        distroId.startsWith("ubuntu") -> "Ubuntu"
+        distroId.startsWith("fedora") -> "Fedora"
+        else -> "Arch Linux"
     }
 
     private fun resolveRootfsUrl(rawUrl: String): String {
@@ -362,7 +362,7 @@ class RootfsInstaller(
                 LogBus.log("Download interrupted (attempt $attempt/$maxAttempts): ${e.message}")
                 if (attempt == maxAttempts) {
                     throw IllegalStateException(
-                        "Download failed after $maxAttempts attempts. Tap Install again to resume.",
+                        "Download failed after $maxAttempts attempts. Tap Start to resume.",
                         e,
                     )
                 }

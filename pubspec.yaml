@@ -1,7 +1,7 @@
 name: linux_mobile
 description: Mobile-first Linux workspace for Android with Arch Linux and GNOME Mobile apps.
 publish_to: none
-version: 0.1.1+2
+version: 0.1.6+7
 
 environment:
   sdk: ^3.6.0

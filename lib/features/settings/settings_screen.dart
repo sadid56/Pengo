@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/display_config.dart';
 import '../../core/state/linux_controller.dart';
+import 'native_termux_card.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -30,6 +31,17 @@ class SettingsScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Reduce desktop resolution'),
+                    subtitle: const Text(
+                      'Off uses native pixels for sharp text. On renders fewer pixels for smoother motion but can soften text.',
+                    ),
+                    value: config.reduceResolution,
+                    onChanged: (value) => controller.updateDisplayConfig(
+                      config.copyWith(reduceResolution: value),
+                    ),
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -93,6 +105,17 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
+                SwitchListTile(
+                  title: const Text('Three-finger shortcuts'),
+                  subtitle: const Text(
+                    'Swipe up for Super, down for Escape, or sideways to switch apps. Disable to pass all touches to Linux.',
+                  ),
+                  value: config.shortcuts,
+                  onChanged: (value) => controller.updateDisplayConfig(
+                    config.copyWith(shortcuts: value),
+                  ),
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Mouse Helper'),
                   subtitle: const Text(
@@ -215,6 +238,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          const _SectionLabel('Advanced'),
+          NativeTermuxCard(controller: controller),
           const SizedBox(height: 16),
           const _SectionLabel('Android 12+ Stability'),
           Card(

@@ -23,3 +23,8 @@ plugins {
 }
 
 include(":app")
+
+include(":lorie", ":shell-loader:stub")
+project(":lorie").projectDir = file("vendor/lorie")
+project(":shell-loader").projectDir = file("vendor/shell-loader")
+project(":shell-loader:stub").projectDir = file("vendor/shell-loader/stub")

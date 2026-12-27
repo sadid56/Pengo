@@ -128,7 +128,7 @@ class ProotCommandBuilder(private val context: Context) {
         }
 
         when (gpuMode) {
-            "auto", "software" -> env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+            "software" -> env["LIBGL_ALWAYS_SOFTWARE"] = "1"
             "turnip" -> {
                 env["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
                 env["TU_DEBUG"] = "noconform"

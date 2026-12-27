@@ -34,15 +34,21 @@ enum GpuMode {
 
 enum DesktopEnvironment {
   xfce4('xfce4', 'XFCE4'),
-  kde('kde', 'KDE Plasma'),
-  gnome('gnome', 'GNOME'),
+  plasmaMobile('plasma-mobile', 'Plasma Mobile'),
+  phosh('phosh', 'Phosh'),
+  gnomeWayland('gnome-wayland', 'GNOME Wayland'),
   openbox('openbox', 'Minimal');
 
   const DesktopEnvironment(this.code, this.label);
   final String code;
   final String label;
 
-  static DesktopEnvironment fromCode(String? value) {
+  static DesktopEnvironment fromCode(String? value, {required bool isDebian}) {
+    if (!isDebian) {
+      return value == 'openbox' ? openbox : xfce4;
+    }
+    if (value == 'kde') return plasmaMobile;
+    if (value == 'gnome') return gnomeWayland;
     return DesktopEnvironment.values.firstWhere(
       (de) => de.code == value,
       orElse: () => DesktopEnvironment.xfce4,
@@ -52,6 +58,8 @@ enum DesktopEnvironment {
 
 class DisplayConfig {
   const DisplayConfig({
+    this.shortcuts = true,
+    this.reduceResolution = false,
     this.scalePercent = 100,
     this.touchMode = TouchInputMode.directTouch,
     this.gpuMode = GpuMode.auto,
@@ -66,6 +74,8 @@ class DisplayConfig {
     this.scaleTouchpad = true,
   });
 
+  final bool shortcuts;
+  final bool reduceResolution;
   final int scalePercent;
   final TouchInputMode touchMode;
   final GpuMode gpuMode;
@@ -82,6 +92,8 @@ class DisplayConfig {
   int get gdkScale => scalePercent >= 250 ? 3 : (scalePercent >= 175 ? 2 : 1);
 
   DisplayConfig copyWith({
+    bool? shortcuts,
+    bool? reduceResolution,
     int? scalePercent,
     TouchInputMode? touchMode,
     GpuMode? gpuMode,
@@ -96,6 +108,8 @@ class DisplayConfig {
     bool? scaleTouchpad,
   }) {
     return DisplayConfig(
+      shortcuts: shortcuts ?? this.shortcuts,
+      reduceResolution: reduceResolution ?? this.reduceResolution,
       scalePercent: scalePercent ?? this.scalePercent,
       touchMode: touchMode ?? this.touchMode,
       gpuMode: gpuMode ?? this.gpuMode,
@@ -112,6 +126,8 @@ class DisplayConfig {
   }
 
   Map<String, dynamic> toMap() => {
+        'shortcuts': shortcuts,
+        'reduceResolution': reduceResolution,
         'scalePercent': scalePercent,
         'gdkScale': gdkScale,
         'touchMode': touchMode.code,

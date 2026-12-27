@@ -34,7 +34,7 @@ class DistroHeroCard extends StatelessWidget {
                 ? ('Ready', scheme.primary)
                 : resumable
                     ? ('Paused', scheme.tertiary)
-                    : ('Not installed', scheme.onSurfaceVariant);
+                    : ('First start', scheme.onSurfaceVariant);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
@@ -100,14 +100,12 @@ class DistroHeroCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       running
-                          ? 'Active desktop session on Termux:X11'
+                          ? 'Desktop running'
                           : resumable
-                              ? (snapshot.rootfsExtracted
-                                  ? 'Rootfs extracted — tap Continue Setup'
-                                  : 'Install interrupted — tap Resume Install')
-                              : (!snapshot.x11Installed
-                                  ? 'Install Termux:X11 to launch desktop'
-                                  : profile.tagline),
+                              ? 'Start resumes setup and opens the desktop.'
+                              : snapshot.distroInstalled
+                                  ? profile.tagline
+                                  : 'Start downloads and sets up your desktop automatically. Wi-Fi recommended.',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -130,7 +128,7 @@ class DistroHeroCard extends StatelessWidget {
                 icon: Icons.desktop_windows_rounded,
                 label: '${controller.displayConfig.desktopEnvironment.label} ▾',
                 accent: brand,
-                onTap: installing || controller.busy
+                onTap: running || installing || controller.busy
                     ? null
                     : () async {
                         HapticFeedback.selectionClick();
@@ -163,46 +161,6 @@ class DistroHeroCard extends StatelessWidget {
               ),
             ],
           ),
-          if (!snapshot.x11Installed) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: controller.x11Installing
-                    ? null
-                    : () {
-                        HapticFeedback.lightImpact();
-                        controller.installTermuxX11();
-                      },
-                icon: controller.x11Installing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_rounded, size: 18),
-                label: Text(
-                  controller.x11Installing
-                      ? 'Installing Termux:X11...'
-                      : 'Install Termux:X11',
-                ),
-              ),
-            ),
-            if (controller.x11Installing) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  minHeight: 6,
-                  value: controller.x11Progress > 0
-                      ? controller.x11Progress
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 6),
-              _StatusLine(text: controller.statusMessage),
-            ],
-          ],
           if (installing) ...[
             const SizedBox(height: 16),
             _InstallStepper(
@@ -234,29 +192,11 @@ class DistroHeroCard extends StatelessWidget {
                   ),
                   onPressed: controller.busy || installing
                       ? null
-                      : () async {
+                      : () {
                           HapticFeedback.mediumImpact();
-                          if (snapshot.distroInstalled) {
-                            controller.toggleSession();
-                          } else if (resumable) {
-                            controller.installActiveDistro();
-                          } else {
-                            final picked = await showDesktopEnvironmentPicker(
-                              context,
-                              distro: profile,
-                              current:
-                                  controller.displayConfig.desktopEnvironment,
-                            );
-                            if (picked == null) return;
-                            await controller.updateDisplayConfig(
-                              controller.displayConfig.copyWith(
-                                desktopEnvironment: picked,
-                              ),
-                            );
-                            await controller.installActiveDistro();
-                          }
+                          controller.toggleSession();
                         },
-                  icon: installing
+                  icon: installing || controller.startingDesktop
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -265,15 +205,9 @@ class DistroHeroCard extends StatelessWidget {
                             color: Colors.white,
                           ),
                         )
-                      : Icon(
-                          snapshot.distroInstalled
-                              ? (running
-                                  ? Icons.stop_rounded
-                                  : Icons.play_arrow_rounded)
-                              : (resumable && snapshot.rootfsExtracted
-                                  ? Icons.play_arrow_rounded
-                                  : Icons.download_rounded),
-                        ),
+                      : Icon(running
+                          ? Icons.stop_rounded
+                          : Icons.play_arrow_rounded),
                   label: Text(
                     installing
                         ? switch (controller.installState) {
@@ -282,13 +216,11 @@ class DistroHeroCard extends StatelessWidget {
                             DistroInstallState.bootstrapping => 'Setting up...',
                             _ => 'Installing...',
                           }
-                        : snapshot.distroInstalled
-                            ? (running ? 'Stop Session' : 'Start Session')
-                            : (resumable
-                                ? (snapshot.rootfsExtracted
-                                    ? 'Continue Setup'
-                                    : 'Resume Install')
-                                : 'Install ${profile.name}'),
+                        : controller.startingDesktop
+                            ? 'Starting…'
+                            : running
+                                ? 'Stop'
+                                : 'Start',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),

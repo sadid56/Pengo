@@ -24,11 +24,9 @@ class LinuxController extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
 
   double progress = 0;
-  double x11Progress = 0;
-  String statusMessage = 'Ready to set up Debian + GNOME Mobile';
+  String statusMessage = 'Ready to set up Debian';
   String? errorMessage;
   bool busy = false;
-  bool x11Installing = false;
   String? removingDistroId;
 
   final List<String> _logs = <String>[];
@@ -64,12 +62,17 @@ class LinuxController extends ChangeNotifier {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    _preferNative = prefs.getBool('preferNative') ?? true;
+    activeProfile = DistroProfile.byId(prefs.getString('activeDistroId'));
     displayConfig = DisplayConfig(
-      scalePercent: prefs.getInt('scalePercent') ?? 200,
+      shortcuts: prefs.getBool('shortcuts') ?? true,
+      reduceResolution: prefs.getBool('reduceResolution') ?? false,
+      scalePercent: prefs.getInt('scalePercent') ?? 100,
       touchMode: TouchInputMode.fromCode(prefs.getString('touchMode')),
       gpuMode: GpuMode.fromCode(prefs.getString('gpuMode')),
-      desktopEnvironment:
-          DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment')),
+      desktopEnvironment: DesktopEnvironment.fromCode(
+          prefs.getString('desktopEnvironment'),
+          isDebian: activeProfile.id.startsWith('debian')),
       audioEnabled: prefs.getBool('audioEnabled') ?? true,
       borderlessApps: prefs.getBool('borderlessApps') ?? true,
       displayTarget: prefs.getString('displayTarget') ?? ':0',
@@ -85,29 +88,28 @@ class LinuxController extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
-    activeProfile = DistroProfile.byId(prefs.getString('activeDistroId'));
   }
 
   Future<void> selectDistro(DistroProfile profile) async {
     if (isInstalling || busy) return;
     if (activeProfile.id == profile.id) return;
     activeProfile = profile;
+    displayConfig = displayConfig.copyWith(
+      desktopEnvironment: DesktopEnvironment.fromCode(
+        displayConfig.desktopEnvironment.code,
+        isDebian: profile.id.startsWith('debian'),
+      ),
+    );
     progress = 0;
     errorMessage = null;
     installState = DistroInstallState.notInstalled;
-    statusMessage = 'Ready to set up ${profile.name} + GNOME Mobile';
+    statusMessage = 'Ready to set up ${profile.name}';
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('activeDistroId', profile.id);
+    await prefs.setString(
+        'desktopEnvironment', displayConfig.desktopEnvironment.code);
     await refreshStatus();
-  }
-
-  Future<void> selectAndInstallDistro(DistroProfile profile) async {
-    if (isInstalling || busy) return;
-    await selectDistro(profile);
-    if (!snapshot.distroInstalled) {
-      await installActiveDistro();
-    }
   }
 
   Future<void> updateDisplayConfig(DisplayConfig updated) async {
@@ -116,6 +118,8 @@ class LinuxController extends ChangeNotifier {
         updated.tapToMove != displayConfig.tapToMove ||
         updated.invertScrolling != displayConfig.invertScrolling ||
         updated.pointerCapture != displayConfig.pointerCapture ||
+        updated.shortcuts != displayConfig.shortcuts ||
+        updated.reduceResolution != displayConfig.reduceResolution ||
         updated.scaleTouchpad != displayConfig.scaleTouchpad;
     displayConfig = updated;
     notifyListeners();
@@ -123,6 +127,8 @@ class LinuxController extends ChangeNotifier {
       await _bridge.applyPointerPrefs(updated);
     }
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('shortcuts', updated.shortcuts);
+    await prefs.setBool('reduceResolution', updated.reduceResolution);
     await prefs.setInt('scalePercent', updated.scalePercent);
     await prefs.setString('touchMode', updated.touchMode.code);
     await prefs.setString('gpuMode', updated.gpuMode.code);
@@ -150,34 +156,31 @@ class LinuxController extends ChangeNotifier {
   Future<void> refreshStatus() async {
     try {
       snapshot = await _bridge.getRuntimeSnapshot(activeProfile.id);
-      if (snapshot.x11Installed) {
-        x11Installing = false;
-      }
       if (snapshot.distroInstalled) {
         installState = DistroInstallState.ready;
         statusMessage = snapshot.sessionRunning
-            ? '${activeProfile.name} + GNOME Mobile running'
-            : '${activeProfile.name} + GNOME Mobile installed';
+            ? '${activeProfile.name} • ${displayConfig.desktopEnvironment.label} running'
+            : '${activeProfile.name} installed';
       } else if (snapshot.installInProgress) {
         installState = _stateForStage(snapshot.installStage);
         progress = snapshot.installProgress;
-        statusMessage = snapshot.installMessage ??
-            'Installing ${activeProfile.name} + GNOME Mobile...';
+        statusMessage =
+            snapshot.installMessage ?? 'Installing ${activeProfile.name}...';
       } else if (snapshot.installResumable) {
         if (installState == DistroInstallState.ready) {
           installState = DistroInstallState.notInstalled;
         }
         if (installState != DistroInstallState.error) {
           statusMessage = snapshot.rootfsExtracted
-              ? 'Rootfs extracted — tap Continue Setup'
-              : 'Install interrupted — tap Resume Install';
+              ? 'Tap Start to finish setup'
+              : 'Tap Start to resume setup';
         }
       } else if (installState == DistroInstallState.ready ||
           installState == DistroInstallState.downloading ||
           installState == DistroInstallState.extracting ||
           installState == DistroInstallState.bootstrapping) {
         installState = DistroInstallState.notInstalled;
-        statusMessage = 'Ready to set up ${activeProfile.name} + GNOME Mobile';
+        statusMessage = 'Ready to set up ${activeProfile.name}';
       }
       errorMessage = null;
     } on PlatformException catch (e) {
@@ -192,59 +195,77 @@ class LinuxController extends ChangeNotifier {
     return _bridge.getSystemStats(activeProfile.id);
   }
 
-  Future<void> installActiveDistro() async {
-    if (busy || isInstalling) return;
-    if (snapshot.distroInstalled || installState == DistroInstallState.ready) {
-      await refreshStatus();
-      return;
-    }
+  bool _preferNative = true;
+  bool get useNative => _preferNative && snapshot.nativeReady &&
+      !snapshot.sessionRunning && !isInstalling;
+
+  Future<void> selectRuntime(bool native) async {
+    if (busy || isInstalling || snapshot.sessionRunning) return;
+    _preferNative = native;
+    errorMessage = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('preferNative', native);
+  }
+
+  Future<void> startNativeWorkspace() async {
+    if (busy || !useNative) return;
     busy = true;
     errorMessage = null;
-    progress = 0;
-    installState = DistroInstallState.downloading;
-    statusMessage = 'Preparing ${activeProfile.name} installation...';
     notifyListeners();
-
     try {
-      await _bridge.installDistro(
-        distroId: activeProfile.id,
-        rootfsUrl: activeProfile.rootfsUrl,
-        bootstrapAsset: activeProfile.bootstrapAsset,
-      );
-      await refreshStatus();
+      await _bridge.startNativeWorkspace();
     } on PlatformException catch (e) {
-      installState = DistroInstallState.error;
-      errorMessage = e.message ?? 'Installation failed';
-      _appendLog('[error] ${errorMessage!}');
+      errorMessage = e.message ?? 'Could not open the native workspace';
     } finally {
       busy = false;
       notifyListeners();
     }
   }
 
+  bool startingDesktop = false;
+
   Future<void> toggleSession() async {
-    if (busy) return;
+    if (busy || isInstalling) return;
     busy = true;
     errorMessage = null;
+    final profile = activeProfile;
+    final config = displayConfig;
     notifyListeners();
-
     try {
       if (snapshot.sessionRunning) {
         await _bridge.stopSession();
       } else {
-        await _bridge.startSession(
-          distroId: activeProfile.id,
-          config: displayConfig,
-        );
-        if (snapshot.x11Installed) {
-          await _bridge.openX11Display();
+        if (!snapshot.distroInstalled) {
+          progress = 0;
+          installState = DistroInstallState.downloading;
+          statusMessage = 'Preparing ${profile.name}…';
+          notifyListeners();
+          await _bridge.installDistro(
+            distroId: profile.id,
+            rootfsUrl: profile.rootfsUrl,
+            bootstrapAsset: profile.bootstrapAsset,
+          );
+          await refreshStatus();
+          if (!snapshot.distroInstalled) {
+            throw PlatformException(
+                code: 'SETUP',
+                message: errorMessage ??
+                    'Setup did not finish. Tap Start to resume.');
+          }
         }
+        startingDesktop = true;
+        notifyListeners();
+        await _bridge.startSession(distroId: profile.id, config: config);
+        await _bridge.openX11Display();
       }
       await refreshStatus();
     } on PlatformException catch (e) {
-      errorMessage = e.message ?? 'Session action failed';
+      if (!snapshot.distroInstalled) installState = DistroInstallState.error;
+      errorMessage = e.message ?? 'Could not complete the session action';
       _appendLog('[error] ${errorMessage!}');
     } finally {
+      startingDesktop = false;
       busy = false;
       notifyListeners();
     }
@@ -253,6 +274,8 @@ class LinuxController extends ChangeNotifier {
   Future<void> launchApp(LinuxApp app) async {
     if (busy) return;
     errorMessage = null;
+    busy = true;
+    notifyListeners();
     try {
       await _bridge.launchApp(
         distroId: activeProfile.id,
@@ -264,6 +287,33 @@ class LinuxController extends ChangeNotifier {
     } on PlatformException catch (e) {
       errorMessage = e.message ?? 'Could not launch ${app.name}';
       _appendLog('[error] ${errorMessage!}');
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  String? termuxStatus;
+  double? termuxProgress;
+
+  Future<bool> openTermux() => _bridge.openTermux();
+
+  Future<String?> nativeSession(String mode,
+      {bool confirmDownload = false, bool setupConfirmed = false}) async {
+    if (busy) return null;
+    busy = true;
+    termuxStatus =
+        confirmDownload ? 'Checking official releases…' : 'Checking Termux…';
+    notifyListeners();
+    try {
+      return await _bridge.nativeSession(mode, displayConfig,
+          confirmDownload: confirmDownload, setupConfirmed: setupConfirmed);
+    } on PlatformException catch (e) {
+      return e.message ?? 'Could not start Termux';
+    } finally {
+      busy = false;
+      termuxStatus = null;
+      termuxProgress = null;
       notifyListeners();
     }
   }
@@ -273,15 +323,6 @@ class LinuxController extends ChangeNotifier {
       await _bridge.openX11Display();
     } on PlatformException catch (e) {
       errorMessage = e.message ?? 'Could not open display surface';
-      notifyListeners();
-    }
-  }
-
-  Future<void> openX11Install() async {
-    try {
-      await _bridge.openX11Install();
-    } on PlatformException catch (e) {
-      errorMessage = e.message ?? 'Could not open Termux:X11 download page';
       notifyListeners();
     }
   }
@@ -330,34 +371,6 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  Future<void> installTermuxX11() async {
-    if (x11Installing) return;
-    errorMessage = null;
-    x11Installing = true;
-    x11Progress = 0;
-    statusMessage = 'Fetching latest Termux:X11 release...';
-    notifyListeners();
-    try {
-      final outcome = await _bridge.installTermuxX11();
-      if (outcome == 'already') {
-        x11Installing = false;
-        statusMessage = 'Termux:X11 is already installed';
-        await refreshStatus();
-      } else if (outcome == 'permission') {
-        x11Installing = false;
-        statusMessage =
-            'Allow "Install unknown apps" for Linux Mobile, then tap again';
-      } else {
-        statusMessage = 'Downloading Termux:X11...';
-      }
-    } on PlatformException catch (e) {
-      x11Installing = false;
-      errorMessage = e.message ?? 'Could not install Termux:X11';
-      _appendLog('[error] ${errorMessage!}');
-    }
-    notifyListeners();
-  }
-
   Future<void> runCommand(String command) async {
     final trimmed = command.trim();
     if (trimmed.isEmpty) return;
@@ -394,13 +407,12 @@ class LinuxController extends ChangeNotifier {
         final stage = event['stage'] as String?;
         final value = (event['value'] as num?)?.toDouble() ?? progress;
         final message = event['message'] as String?;
-        if (stage == 'x11') {
-          x11Progress = value.clamp(0.0, 1.0);
-          if (message != null) statusMessage = message;
-          if (value >= 1.0 || (message?.contains('failed') ?? false)) {
-            x11Installing = false;
+        if (stage == 'termux') {
+          if (termuxStatus != null) {
+            termuxStatus = message;
+            termuxProgress = value.clamp(0.0, 1.0);
+            notifyListeners();
           }
-          notifyListeners();
           return;
         }
         progress = value.clamp(0.0, 1.0);

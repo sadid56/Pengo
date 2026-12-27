@@ -33,7 +33,8 @@ class _DePickerSheetState extends State<_DePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final options = <(DesktopEnvironment, String, String, String, Color, IconData)>[
+    final options =
+        <(DesktopEnvironment, String, String, String, Color, IconData)>[
       (
         DesktopEnvironment.xfce4,
         'XFCE4',
@@ -50,26 +51,36 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         const Color(0xFF3584E4),
         Icons.apps_rounded,
       ),
-      (
-        DesktopEnvironment.kde,
-        'KDE Plasma',
-        'Rich modern desktop. Needs more RAM & storage.',
-        'Heavy',
-        const Color(0xFFE66100),
-        Icons.auto_awesome_rounded,
-      ),
-      (
-        DesktopEnvironment.gnome,
-        'GNOME',
-        'GNOME Shell session. Experimental on PRoot/X11.',
-        'Beta',
-        scheme.tertiary,
-        Icons.dashboard_rounded,
-      ),
+      if (widget.distro.id.startsWith('debian')) ...[
+        (
+          DesktopEnvironment.plasmaMobile,
+          'Plasma Mobile',
+          'Nested KWin Wayland. First start installs KDE packages.',
+          'Experimental',
+          const Color(0xFF3584E4),
+          Icons.phone_android_rounded,
+        ),
+        (
+          DesktopEnvironment.phosh,
+          'Phosh',
+          'Touch-first GTK mobile shell running on Phoc.',
+          'Experimental',
+          scheme.tertiary,
+          Icons.gesture_rounded,
+        ),
+        (
+          DesktopEnvironment.gnomeWayland,
+          'GNOME Wayland',
+          'Nested desktop shell. First start installs GNOME packages.',
+          'Experimental',
+          scheme.primary,
+          Icons.dashboard_rounded,
+        ),
+      ],
     ];
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -127,7 +138,8 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                                     color: badgeColor.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Icon(icon, size: 20, color: badgeColor),
+                                  child:
+                                      Icon(icon, size: 20, color: badgeColor),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(

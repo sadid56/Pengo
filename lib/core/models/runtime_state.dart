@@ -9,6 +9,7 @@ enum DistroInstallState {
 
 class RuntimeSnapshot {
   const RuntimeSnapshot({
+    this.nativeReady = false,
     this.binariesReady = false,
     this.missingBinaries = const <String>[],
     this.x11Installed = false,
@@ -24,6 +25,7 @@ class RuntimeSnapshot {
     this.archAbi = 'arm64-v8a',
   });
 
+  final bool nativeReady;
   final bool binariesReady;
   final List<String> missingBinaries;
   final bool x11Installed;
@@ -43,6 +45,7 @@ class RuntimeSnapshot {
         .map((e) => e.toString())
         .toList();
     return RuntimeSnapshot(
+      nativeReady: map['nativeReady'] == true,
       binariesReady: map['binariesReady'] == true,
       missingBinaries: missing,
       x11Installed: map['x11Installed'] == true,

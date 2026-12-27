@@ -6,16 +6,17 @@ class DistroProfile {
     required this.name,
     required this.environmentName,
     required this.tagline,
-    required this.rootfsUrl,
     required this.bootstrapAsset,
     required this.available,
   });
+
+  static const _releaseBaseUrl =
+      'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest';
 
   final String id;
   final String name;
   final String environmentName;
   final String tagline;
-  final String rootfsUrl;
   final String bootstrapAsset;
   final bool available;
 
@@ -35,8 +36,6 @@ class DistroProfile {
   }
 
   String rootfsUrlFor(DesktopEnvironment de) {
-    const base =
-        'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest';
     final distroKey = id.substring(0, id.indexOf('-'));
     final deKey = switch (de) {
       DesktopEnvironment.phosh => 'phosh',
@@ -44,7 +43,7 @@ class DistroProfile {
       DesktopEnvironment.gnomeWayland => 'gnome',
       _ => 'xfce4',
     };
-    return '$base/$distroKey-$deKey-arm64.tar.gz';
+    return '$_releaseBaseUrl/$distroKey-$deKey-arm64.tar.gz';
   }
 
   (String, String) get listPackagesCommand {
@@ -61,9 +60,7 @@ class DistroProfile {
     id: 'debian-gnome',
     name: 'Debian',
     environmentName: 'Linux Desktop',
-    tagline: 'Pre-built Trixie 13 ARM64 with XFCE4 & Firefox',
-    rootfsUrl:
-        'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest/debian-xfce4-arm64.tar.gz',
+    tagline: 'Pre-built Trixie 13 ARM64 desktop',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
   );
@@ -72,9 +69,7 @@ class DistroProfile {
     id: 'ubuntu-gnome',
     name: 'Ubuntu',
     environmentName: 'Linux Desktop',
-    tagline: 'Latest Resolute 26.04 LTS ARM64 base',
-    rootfsUrl:
-        'https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/',
+    tagline: 'Pre-built Resolute 26.04 LTS ARM64 desktop',
     bootstrapAsset: 'bootstrap_ubuntu_gnome.sh',
     available: true,
   );
@@ -83,9 +78,7 @@ class DistroProfile {
     id: 'fedora-gnome',
     name: 'Fedora',
     environmentName: 'Linux Desktop',
-    tagline: 'Latest Fedora 45 ARM64 base',
-    rootfsUrl:
-        'https://images.linuxcontainers.org/images/fedora/45/arm64/default/',
+    tagline: 'Pre-built Fedora 45 ARM64 desktop',
     bootstrapAsset: 'bootstrap_fedora_gnome.sh',
     available: true,
   );
@@ -94,9 +87,7 @@ class DistroProfile {
     id: 'arch-gnome',
     name: 'Arch Linux',
     environmentName: 'Linux Desktop',
-    tagline: 'Rolling release ARM64 base',
-    rootfsUrl:
-        'http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz',
+    tagline: 'Pre-built Rolling ARM64 desktop',
     bootstrapAsset: 'bootstrap_arch_gnome.sh',
     available: true,
   );

@@ -108,7 +108,7 @@ class SettingsScreen extends StatelessWidget {
                 SwitchListTile(
                   title: const Text('Three-finger shortcuts'),
                   subtitle: const Text(
-                    'Swipe up for Super, down for Escape, or sideways to switch apps. Disable to pass all touches to Linux.',
+                    'Tap to show the keyboard button. Swipe up for Super, down for Escape, or sideways to switch apps. Disable to pass all touches to Linux.',
                   ),
                   value: config.shortcuts,
                   onChanged: (value) => controller.updateDisplayConfig(

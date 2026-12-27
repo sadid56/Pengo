@@ -67,7 +67,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(bridge.archive, endsWith('/debian-${de.code}-arm64.tar.gz'));
       expect(bridge.calls,
-          ['install debian-gnome', 'start ${de.code}', 'display']);
+          ['install debian-${de.code}', 'start ${de.code}', 'display']);
       expect(find.text('Stop'), findsOneWidget);
     });
   }
@@ -84,13 +84,13 @@ void main() {
     final bridge = _DesktopBridge()..failSetup = true;
     final controller = LinuxController(bridge);
     await controller.toggleSession();
-    expect(bridge.calls, ['install debian-gnome']);
+    expect(bridge.calls, ['install debian-xfce4']);
     expect(controller.errorMessage, 'Offline');
     bridge.failSetup = false;
     await Future.wait([controller.toggleSession(), controller.toggleSession()]);
     expect(bridge.calls, [
-      'install debian-gnome',
-      'install debian-gnome',
+      'install debian-xfce4',
+      'install debian-xfce4',
       'start xfce4',
       'display'
     ]);

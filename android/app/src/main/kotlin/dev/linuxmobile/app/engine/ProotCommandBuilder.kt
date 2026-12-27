@@ -110,7 +110,7 @@ class ProotCommandBuilder(private val context: Context) {
         env["G_SLICE"] = "always-malloc"
         env["ADW_DISABLE_PORTAL"] = "1"
         env["GTK_CSD"] = "1"
-        env["GTK_A11Y"] = "none"
+        if (!asRoot) env["QT_LINUX_ACCESSIBILITY_ALWAYS_ON"] = "1"
         env["GSK_RENDERER"] = "cairo"
         env["XDG_SESSION_TYPE"] = "x11"
         env["GDK_BACKEND"] = "x11"

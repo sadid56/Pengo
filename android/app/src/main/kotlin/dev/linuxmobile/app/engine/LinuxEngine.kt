@@ -156,7 +156,7 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private val mobilePackages = mapOf(
         "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard",
-        "phosh" to "phosh phoc dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
+        "phosh" to "phosh phoc python3-gi dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
     )
 
     private fun mobileInstallCommand(distroId: String, mode: String): String? {
@@ -164,7 +164,7 @@ class LinuxEngine private constructor(private val context: Context) {
             distroId.startsWith("arch") -> {
                 val pkgs = when (mode) {
                     "plasma-mobile" -> "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"
-                    "phosh" -> "phosh phoc gnome-settings-daemon librsvg xorg-xrandr"
+                    "phosh" -> "phosh phoc python-gobject gnome-settings-daemon librsvg xorg-xrandr"
                     else -> return null
                 }
                 "pacman -Sy --noconfirm --needed $pkgs"
@@ -172,7 +172,7 @@ class LinuxEngine private constructor(private val context: Context) {
             distroId.startsWith("fedora") -> {
                 val pkgs = when (mode) {
                     "plasma-mobile" -> "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr"
-                    "phosh" -> "phosh phoc dbus-tools gnome-settings-daemon librsvg2 xrandr"
+                    "phosh" -> "phosh phoc python3-gobject dbus-tools gnome-settings-daemon librsvg2 xrandr"
                     else -> return null
                 }
                 "dnf install -y $pkgs"
@@ -191,6 +191,10 @@ class LinuxEngine private constructor(private val context: Context) {
         val marker = File(root, "var/lib/linux-mobile/$mode.ready")
         val verify = mode == "phosh"
         if (verify) {
+            val power = File(builder.sharedTmpDir, "phosh_power.py")
+            context.assets.open(power.name).use { input ->
+                power.outputStream().use { input.copyTo(it) }
+            }
             val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
             context.assets.open(script.name).use { input ->
                 script.outputStream().use { input.copyTo(it) }
@@ -247,6 +251,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val rootfsDir = installer.distroDir(distroId)
         val hasXfce = File(rootfsDir, "usr/bin/startxfce4").exists()
         val sessionCmd = when (requestedDe) {
+            "lxqt" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt exec startlxqt"
             "plasma-mobile" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE exec startplasma-x11"
             "phosh" -> {
                 val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
@@ -265,7 +270,17 @@ class LinuxEngine private constructor(private val context: Context) {
                 }
             }
         }
-        val audioCmd = if (audioEnabled) {
+        val phoshAudio = requestedDe == "phosh" && audioEnabled
+        val pipeName = "phosh-${System.nanoTime()}.pcm"
+        val audioCmd = if (phoshAudio) {
+            // Match the socket used by PRoot clients. The guest has no Android sound device.
+            "mkdir -p /tmp/pulse && chmod 700 /tmp/pulse && " +
+                "PULSE_RUNTIME_PATH=/tmp/pulse pulseaudio -n --daemonize=yes " +
+                "--log-target=stderr --exit-idle-time=-1 --use-pid-file=no " +
+                "-L module-native-protocol-unix " +
+                "-L 'module-pipe-sink sink_name=Android file=/tmp/$pipeName format=s16le rate=48000 channels=2' " +
+                "-L module-suspend-on-idle || echo '[audio] PulseAudio startup failed'; "
+        } else if (audioEnabled) {
             "pulseaudio --daemonize=yes --exit-idle-time=-1 >/dev/null 2>&1 || true; "
         } else {
             ""
@@ -281,9 +296,15 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
+        val focusScript = File(builder.sharedTmpDir, "typing_focus.py")
+        context.assets.open(focusScript.name).use { input ->
+            focusScript.outputStream().use { input.copyTo(it) }
+        }
+        File(builder.sharedTmpDir, "lm-typing-focus").delete()
         val initCmd =
             "rm -f $socketPath && dbus-daemon --session --address=unix:path=$socketPath --fork && " +
                 "${audioCmd}xsetroot -solid '#1E1E2E' >/dev/null 2>&1 || true; " +
+                "if command -v python3 >/dev/null; then python3 -I /tmp/typing_focus.py & fi; " +
                 "${xfceSetup}exec $sessionCmd"
 
         val pb = builder.buildProcess(
@@ -293,8 +314,17 @@ class LinuxEngine private constructor(private val context: Context) {
             displayConfig = config,
         )
 
+        if (requestedDe == "phosh") {
+            pb.environment()["LM_BRIGHTNESS"] =
+                dev.linuxmobile.app.PhoshControls.initial(context).toString()
+        }
         val process = pb.start()
         wmProcess = process
+        if (phoshAudio) executor.execute {
+            PhoshAudio.play(File(builder.sharedTmpDir, pipeName)) {
+                wmProcess === process && process.isAlive
+            }
+        }
         childProcesses.add(process)
         val label = "${distroId.substringBefore('-')} • $requestedDe"
         activeAppName = requestedDe
@@ -608,6 +638,9 @@ class LinuxEngine private constructor(private val context: Context) {
 
     fun applyPointerPrefs(config: Map<String, Any?>) {
         context.getSharedPreferences("desktop", 0).edit()
+            .putBoolean("phosh", config["desktopEnvironment"] == "phosh")
+            .putBoolean("phoshDirect", config["desktopEnvironment"] == "phosh" &&
+                config["touchMode"] != "trackpad")
             .putBoolean("shortcuts", config["shortcuts"] != false).apply()
         val touchMode = if ((config["touchMode"] as? String) == "trackpad") "1" else "3"
         val mouseHelper = (config["mouseHelper"] as? Boolean) ?: false

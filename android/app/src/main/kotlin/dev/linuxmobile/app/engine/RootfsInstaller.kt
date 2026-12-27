@@ -185,8 +185,9 @@ class RootfsInstaller(
 
         configureBaseFiles(targetDir)
         ensureNotCancelled()
-        val isPrebuilt = File(targetDir, "usr/bin/startxfce4").exists() &&
-            File(targetDir, "home/mobile").isDirectory
+        val isPrebuilt = File(targetDir, "var/lib/linux-mobile/prebuilt.ready").exists() ||
+            (File(targetDir, "usr/bin/startxfce4").exists() &&
+                File(targetDir, "home/mobile").isDirectory)
         if (isPrebuilt) {
             LogBus.log("Pre-built desktop image detected — skipping package bootstrap!")
             reportProgress("bootstrapping", 0.96, "Finishing pre-built desktop setup…")

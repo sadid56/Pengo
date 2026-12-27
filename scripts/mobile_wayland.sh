@@ -62,13 +62,20 @@ case "$1" in
 mode = ${width:-720}x${height:-1600}
 scale = $scale
 EOF
+    if [ -n "${LM_BRIGHTNESS:-}" ] && [ -r /tmp/phosh_power.py ]; then
+      if python3 -I -c 'from gi.repository import Gio' 2>/dev/null; then
+        python3 -I /tmp/phosh_power.py &
+      else
+        echo "[phosh] Python GI unavailable. Hold keyboard button for brightness." >&2
+      fi
+    fi
     export LM_PHOSH_BIN="$phosh_bin" LM_PARENT_DISPLAY="$DISPLAY"
     if [ "${2:-direct}" = direct ]; then
-      # Transparent 1x1 Xcursor for wlroots and clients, local to this session.
+      # Transparent 2x2 Xcursor for wlroots and clients, local to this session.
       export XCURSOR_PATH="$XDG_RUNTIME_DIR/touch-icons" XCURSOR_THEME=default
       cursors="$XCURSOR_PATH/default/cursors"
       mkdir -p "$cursors"
-      printf '%s' 'WGN1chAAAAAAAAEAAQAAAAIA/f8YAAAAHAAAACQAAAACAP3/GAAAAAEAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAA=' |
+      printf '%s' 'WGN1chAAAAAAAAEAAQAAAAIA/f8YAAAAHAAAACQAAAACAP3/GAAAAAEAAAACAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' |
         base64 -d > "$cursors/left_ptr"
       for name in default arrow pointer hand1 hand2 text xterm watch wait progress \
         left_ptr_watch crosshair move grab grabbing help not-allowed ew-resize ns-resize; do

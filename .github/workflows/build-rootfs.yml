@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       distro:
-        description: "Target to build (all, debian, ubuntu, fedora, arch)"
+        description: "Target distro (all, debian, ubuntu, fedora, arch)"
         required: true
         default: "all"
         type: choice
@@ -15,13 +15,14 @@ on:
           - fedora
           - arch
       de:
-        description: "Desktop environment (all, xfce4, phosh, plasma)"
+        description: "Desktop environment (all, xfce4, lxqt, phosh, plasma)"
         required: true
         default: "all"
         type: choice
         options:
           - all
           - xfce4
+          - lxqt
           - phosh
           - plasma
   schedule:
@@ -46,15 +47,36 @@ jobs:
         run: |
           MATRIX="$(jq -cn --arg event "$EVENT_NAME" --arg distro "$TARGET_DISTRO" --arg de "$TARGET_DE" '
             [
-              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", script: "scripts/bootstrap_debian_gnome.sh", pm: "apt"},
-              {id: "ubuntu", name: "Ubuntu Resolute 26.04", url: "https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/", script: "scripts/bootstrap_ubuntu_gnome.sh", pm: "apt"},
-              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", script: "scripts/bootstrap_fedora_gnome.sh", pm: "dnf"},
-              {id: "arch", name: "Arch Linux ARM", url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", script: "scripts/bootstrap_arch_gnome.sh", pm: "pacman"}
+              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
+              {id: "ubuntu", name: "Ubuntu Resolute 26.04", url: "https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo epiphany-browser"},
+              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo firefox"},
+              {id: "arch", name: "Arch Linux ARM", url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
             ] as $distros
             | [
-              {de: "xfce4", label: "XFCE4", marker: "", apt: "", dnf: "", pacman: ""},
-              {de: "phosh", label: "Phosh", marker: "phosh", apt: "phosh phoc dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common x11-xserver-utils", dnf: "phosh phoc dbus-tools gnome-settings-daemon librsvg2 xrandr", pacman: "phosh phoc gnome-settings-daemon librsvg xorg-xrandr"},
-              {de: "plasma", label: "Plasma Mobile", marker: "plasma-mobile", apt: "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard x11-xserver-utils", dnf: "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr", pacman: "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"}
+              {
+                de: "xfce4", label: "XFCE4", marker: "",
+                apt: "xfce4 xfce4-terminal thunar",
+                dnf: "xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-settings xfce4-terminal thunar",
+                pacman: "xfce4 xfce4-terminal thunar"
+              },
+              {
+                de: "lxqt", label: "LXQt", marker: "lxqt",
+                apt: "lxqt openbox pcmanfm-qt qterminal",
+                dnf: "lxqt-session lxqt-panel pcmanfm-qt qterminal openbox",
+                pacman: "lxqt openbox pcmanfm-qt qterminal"
+              },
+              {
+                de: "phosh", label: "Phosh", marker: "phosh",
+                apt: "phosh phoc gnome-settings-daemon-common gnome-settings-daemon librsvg2-common nautilus gnome-console",
+                dnf: "phosh phoc gnome-settings-daemon librsvg2 nautilus gnome-console",
+                pacman: "phosh phoc gnome-settings-daemon librsvg nautilus gnome-console"
+              },
+              {
+                de: "plasma", label: "KDE Plasma", marker: "plasma-mobile",
+                apt: "plasma-desktop plasma-workspace kwin-x11 qt6-wayland dolphin konsole",
+                dnf: "plasma-desktop plasma-workspace kwin-x11 dolphin konsole",
+                pacman: "plasma-desktop plasma-workspace kwin-x11 dolphin konsole"
+              }
             ] as $des
             | [ $distros[] as $d | $des[] as $e | {
                 id: ($d.id + "-" + $e.de),
@@ -62,10 +84,9 @@ jobs:
                 de: $e.de,
                 name: ($d.name + " (" + $e.label + ")"),
                 url: $d.url,
-                script: $d.script,
                 pm: $d.pm,
-                extra_de: $e.marker,
-                extra_pkgs: (if $d.pm == "apt" then $e.apt elif $d.pm == "dnf" then $e.dnf else $e.pacman end),
+                marker: $e.marker,
+                pkgs: ($d.base + " " + (if $d.pm == "apt" then $e.apt elif $d.pm == "dnf" then $e.dnf else $e.pacman end)),
                 archive: ($d.id + "-" + $e.de + "-arm64.tar.gz")
               } ]
             | map(select($event == "schedule" or (($distro == "all" or .distro == $distro) and ($de == "all" or .de == $de))))
@@ -114,45 +135,83 @@ jobs:
           sudo mkdir -p work/rootfs/etc work/rootfs/tmp work/rootfs/dev work/rootfs/proc work/rootfs/sys
           sudo rm -f work/rootfs/etc/resolv.conf
           printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee work/rootfs/etc/resolv.conf >/dev/null
-          sudo cp "${{ matrix.script }}" work/rootfs/tmp/bootstrap.sh
-          sudo chmod +x work/rootfs/tmp/bootstrap.sh
 
-      - name: Run bootstrap inside native ARM64 chroot
+      - name: Install dedicated DE packages in native ARM64 chroot
         run: |
           set -euo pipefail
           sudo mount --bind /dev work/rootfs/dev
           sudo mount --bind /proc work/rootfs/proc
           sudo mount --bind /sys work/rootfs/sys
           trap 'sudo umount -lf work/rootfs/sys work/rootfs/proc work/rootfs/dev 2>/dev/null || true' EXIT
-          sudo chroot work/rootfs /bin/sh /tmp/bootstrap.sh
-          EXTRA_DE="${{ matrix.extra_de }}"
-          EXTRA_PKGS="${{ matrix.extra_pkgs }}"
+
           PM="${{ matrix.pm }}"
-          if [ -n "$EXTRA_DE" ] && [ -n "$EXTRA_PKGS" ]; then
-            echo "Installing extra DE packages for $EXTRA_DE ($PM): $EXTRA_PKGS"
-            case "$PM" in
-              apt)
-                sudo chroot work/rootfs /bin/sh -c "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends $EXTRA_PKGS && apt-get clean && rm -rf /var/lib/apt/lists/*"
-                ;;
-              dnf)
-                sudo chroot work/rootfs /bin/sh -c "dnf install -y --setopt=install_weak_deps=False $EXTRA_PKGS && dnf clean all"
-                ;;
-              pacman)
-                sudo chroot work/rootfs /bin/sh -c "pacman -Sy --noconfirm --needed $EXTRA_PKGS && pacman -Scc --noconfirm"
-                ;;
-            esac
-            if [[ "$EXTRA_DE" == phosh ]]; then
-              sudo chroot work/rootfs /bin/sh -s -- "$EXTRA_DE" --check < scripts/mobile_wayland.sh
+          PKGS="${{ matrix.pkgs }}"
+          DE="${{ matrix.de }}"
+          MARKER="${{ matrix.marker }}"
+
+          case "$PM" in
+            apt)
+              sudo chroot work/rootfs /bin/sh -c "
+                set -eu
+                export DEBIAN_FRONTEND=noninteractive
+                export TMPDIR=/tmp
+                echo 'APT::Sandbox::User \"root\";' > /etc/apt/apt.conf.d/99linux-mobile
+                apt-get update -o Acquire::Check-Valid-Until=false
+                apt-get install -y --no-install-recommends $PKGS
+                apt-get clean
+                rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+              "
+              ;;
+            dnf)
+              sudo chroot work/rootfs /bin/sh -c "
+                set -eu
+                export TMPDIR=/tmp
+                dnf install -y --setopt=install_weak_deps=False $PKGS
+                dnf clean all
+                rm -rf /var/cache/dnf/*
+              "
+              ;;
+            pacman)
+              sudo chroot work/rootfs /bin/sh -c "
+                set -eu
+                export TMPDIR=/tmp
+                sed -i 's/^CheckSpace/#CheckSpace/' /etc/pacman.conf
+                grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+                grep -q '^IgnorePkg' /etc/pacman.conf || sed -i '/^\[options\]/a IgnorePkg = linux-aarch64 linux-firmware linux-firmware-* mkinitcpio' /etc/pacman.conf
+                pacman-key --init
+                pacman-key --populate archlinuxarm
+                pacman -Syu --noconfirm --needed $PKGS
+                pacman -Scc --noconfirm
+                rm -rf /var/cache/pacman/pkg/*
+              "
+              ;;
+          esac
+
+          # Create unprivileged mobile user with passwordless sudo
+          sudo chroot work/rootfs /bin/sh -c "
+            set -eu
+            getent group mobile >/dev/null 2>&1 || groupadd -g 1050 mobile
+            if ! id -u mobile >/dev/null 2>&1; then
+              if [ '$PM' = 'apt' ]; then
+                useradd -m -u 1050 -g 1050 -G sudo -s /bin/bash mobile
+              else
+                useradd -m -u 1050 -g 1050 -G wheel -s /bin/bash mobile
+              fi
+              echo 'mobile ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/mobile
+              chmod 440 /etc/sudoers.d/mobile
             fi
-            sudo mkdir -p "work/rootfs/var/lib/linux-mobile"
-            printf '%s\n' "$EXTRA_PKGS" | sudo tee "work/rootfs/var/lib/linux-mobile/${EXTRA_DE}.ready" >/dev/null
+            mkdir -p /home/mobile/.config/gtk-3.0 /home/mobile/.config/gtk-4.0
+            printf '[Settings]\ngtk-application-prefer-dark-theme=1\ngtk-icon-theme-name=Adwaita\ngtk-decoration-layout=:close\n' > /home/mobile/.config/gtk-3.0/settings.ini
+            cp /home/mobile/.config/gtk-3.0/settings.ini /home/mobile/.config/gtk-4.0/settings.ini
+            chown -R 1050:1050 /home/mobile/.config
+          "
+
+          # Mark image as pre-built so the app skips on-device bootstrap
+          sudo mkdir -p work/rootfs/var/lib/linux-mobile
+          printf '%s\n' "$DE" | sudo tee work/rootfs/var/lib/linux-mobile/prebuilt.ready >/dev/null
+          if [ -n "$MARKER" ]; then
+            printf '%s\n' "$PKGS" | sudo tee "work/rootfs/var/lib/linux-mobile/${MARKER}.ready" >/dev/null
           fi
-          sudo rm -f work/rootfs/tmp/bootstrap.sh
-          sudo rm -rf \
-            work/rootfs/var/cache/pacman/pkg/* \
-            work/rootfs/var/cache/apt/archives/*.deb \
-            work/rootfs/var/cache/dnf/* \
-            work/rootfs/var/lib/apt/lists/*
 
       - name: Pack pre-built archive & compute SHA-256
         run: |
@@ -220,7 +279,7 @@ jobs:
             gh release create "$TAG" \
               --repo "$REPO" \
               --title "Pre-built ARM64 Rootfs Images" \
-              --notes "Automated pre-built ARM64 rootfs archives (XFCE4 + Firefox + fonts) with SHA-256 checksums."
+              --notes "Automated isolated pre-built ARM64 rootfs archives (XFCE4 / Phosh / KDE Plasma) with SHA-256 checksums."
           fi
           echo "Uploading manifest.json..."
           gh release upload "$TAG" artifacts/manifest.json --repo "$REPO" --clobber

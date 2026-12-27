@@ -35,7 +35,10 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         if (callback !is DesktopGestures) {
             activity.window.callback = DesktopGestures(activity, callback)
         }
+        PhoshControls.attach(activity)
         attachKeyboardToggle(activity)
+        keyboard?.stop()
+        keyboard = KeyboardHint(activity).also { it.start() }
         attachLoadingOverlay(activity)
         enableImmersiveFullscreen(activity)
     }
@@ -136,6 +139,9 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         handler.postDelayed(check, 300)
     }
 
+    private var keyboard: KeyboardHint? = null
+    internal fun revealKeyboard() { keyboard?.reveal() }
+
     private fun attachKeyboardToggle(activity: DisplayActivity) {
         val decor = activity.window.decorView as? ViewGroup ?: return
         if (decor.findViewWithTag<ImageButton>(TAG_KBD_BTN) != null) return
@@ -144,6 +150,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val margin = (14 * d).toInt()
         val btn = ImageButton(activity).apply {
             tag = TAG_KBD_BTN
+            visibility = View.GONE
             setImageResource(android.R.drawable.ic_menu_edit)
             imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             background = GradientDrawable().apply {
@@ -152,7 +159,14 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                 setStroke((1 * d).toInt(), Color.argb(70, 255, 255, 255))
             }
             contentDescription = "Toggle Keyboard"
-            setOnClickListener { activity.toggleKeyboardVisibility() }
+            setOnClickListener {
+                visibility = View.GONE
+                activity.toggleKeyboardVisibility()
+            }
+            if (activity.getSharedPreferences("desktop", 0).getBoolean("phosh", false)) {
+                contentDescription = "Keyboard. Hold for Phosh controls"
+                setOnLongClickListener { PhoshControls.show(activity); true }
+            }
         }
         val params = FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = margin
@@ -162,7 +176,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     }
 
     companion object {
-        private const val TAG_KBD_BTN = "lm_kbd_toggle"
+        internal const val TAG_KBD_BTN = "lm_kbd_toggle"
         private const val TAG_LOADING = "lm_loading_overlay"
         @Volatile
         private var displayRef: java.lang.ref.WeakReference<DisplayActivity>? = null
@@ -187,7 +201,14 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
 
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
-    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) {
+        if (activity is DisplayActivity) {
+            keyboard?.stop()
+            keyboard = null
+            PhoshControls.detach()
+            (activity.window.callback as? DesktopGestures)?.clearPending()
+        }
+    }
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) {
@@ -213,13 +234,85 @@ private class DesktopGestures(
 ) : Window.Callback by delegate {
     private var tracking = false
     private var fired = false
+    private var tapCandidate = false
     private var startX = 0f
     private var startY = 0f
     private val threshold = 64f * display.resources.displayMetrics.density
 
+    private val density = display.resources.displayMetrics.density
+    private val slop = android.view.ViewConfiguration.get(display).scaledTouchSlop
+    private val handler = Handler(Looper.getMainLooper())
+    private var pending: MotionEvent? = null
+    private var edgeY = 0f
+    private val releaseDown = Runnable { forwardDown(false) }
+
+    fun clearPending() {
+        handler.removeCallbacks(releaseDown)
+        pending?.recycle()
+        pending = null
+    }
+
+    private fun forwardDown(asSwipe: Boolean) {
+        val down = pending ?: return
+        pending = null
+        handler.removeCallbacks(releaseDown)
+        if (asSwipe) down.setLocation(down.x, edgeY)
+        try {
+            delegate.dispatchTouchEvent(down)
+        } finally {
+            down.recycle()
+        }
+    }
+
+    // Start inside the mandatory system gesture area's inner boundary.
+    // Only inward drags get an edge origin. Taps and long presses retain their coordinates.
+    private fun queuePhoshDown(e: MotionEvent): Boolean {
+        if (!display.getSharedPreferences("desktop", 0).getBoolean("phoshDirect", false) ||
+            e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER) return false
+        val view = display.lorieView
+        if (!view.connected() || view.height < 200 * density) return false
+        val rect = android.graphics.Rect()
+        if (!view.getGlobalVisibleRect(rect)) return false
+        val decor = display.window.decorView
+        if (e.x !in (rect.left + rect.width() * .25f)..(rect.left + rect.width() * .75f)) return false
+        val insets = decor.rootWindowInsets
+        if (android.os.Build.VERSION.SDK_INT >= 30 &&
+            insets?.isVisible(android.view.WindowInsets.Type.ime()) == true) return false
+        @Suppress("DEPRECATION")
+        val mandatory = if (android.os.Build.VERSION.SDK_INT >= 29)
+            insets?.mandatorySystemGestureInsets else null
+        val top = maxOf(28 * density, (mandatory?.top ?: 0) + 4 * density)
+        val bottom = maxOf(28 * density, (mandatory?.bottom ?: 0) + 4 * density)
+        val band = 28 * density
+        edgeY = when {
+            rect.top <= top && e.y in top..(top + band) -> rect.top + 1f
+            decor.height - rect.bottom <= bottom &&
+                decor.height - e.y in bottom..(bottom + band) -> rect.bottom - 2f
+            else -> return false
+        }
+        pending = MotionEvent.obtain(e)
+        handler.postDelayed(releaseDown, 150)
+        return true
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN) tracking = false
+        if (action == MotionEvent.ACTION_DOWN) {
+            tracking = false
+            clearPending()
+            if (queuePhoshDown(event)) return true
+        }
+        pending?.let { down ->
+            if (action == MotionEvent.ACTION_CANCEL) {
+                clearPending()
+                return true
+            }
+            val dx = abs(event.x - down.x)
+            val dy = event.y - down.y
+            if (action == MotionEvent.ACTION_MOVE && maxOf(dx, abs(dy)) < slop) return true
+            val inward = if (edgeY < down.y) dy else -dy
+            forwardDown(action == MotionEvent.ACTION_MOVE && inward >= slop && inward > dx)
+        }
         if (!tracking && action == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 3 &&
             display.getSharedPreferences("desktop", 0).getBoolean("shortcuts", true) &&
             display.lorieView.connected()
@@ -230,15 +323,21 @@ private class DesktopGestures(
             cancel.recycle()
             tracking = true
             fired = false
+            tapCandidate = true
             startX = centerX(event)
             startY = centerY(event)
         }
         if (!tracking) return delegate.dispatchTouchEvent(event)
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) tracking = false
+        if (action == MotionEvent.ACTION_POINTER_UP && event.pointerCount == 3 &&
+            tapCandidate && !fired && event.eventTime - event.downTime < 400) {
+            (display.application as? DesktopApplication)?.revealKeyboard()
+        }
         if (event.pointerCount != 3 || action == MotionEvent.ACTION_POINTER_UP) fired = true
         if (action == MotionEvent.ACTION_MOVE && !fired) {
             val dx = centerX(event) - startX
             val dy = centerY(event) - startY
+            if (maxOf(abs(dx), abs(dy)) > slop) tapCandidate = false
             if (maxOf(abs(dx), abs(dy)) >= threshold) {
                 fired = true
                 when {

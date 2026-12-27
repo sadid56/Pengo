@@ -108,6 +108,8 @@ class LinuxController extends ChangeNotifier {
   }
 
   Future<void> updateDisplayConfig(DisplayConfig updated) async {
+    final deChanged =
+        updated.desktopEnvironment != displayConfig.desktopEnvironment;
     final pointerChanged = updated.touchMode != displayConfig.touchMode ||
         updated.mouseHelper != displayConfig.mouseHelper ||
         updated.tapToMove != displayConfig.tapToMove ||
@@ -118,7 +120,9 @@ class LinuxController extends ChangeNotifier {
         updated.scaleTouchpad != displayConfig.scaleTouchpad;
     displayConfig = updated;
     notifyListeners();
-    if (pointerChanged) {
+    if (deChanged) {
+      await refreshStatus();
+    } else if (pointerChanged) {
       await _bridge.applyPointerPrefs(updated);
     }
     final prefs = await SharedPreferences.getInstance();
@@ -148,9 +152,12 @@ class LinuxController extends ChangeNotifier {
     await prefs.setString('themeMode', mode.name);
   }
 
+  String get activeContainerId =>
+      activeProfile.containerIdFor(displayConfig.desktopEnvironment);
+
   Future<void> refreshStatus() async {
     try {
-      snapshot = await _bridge.getRuntimeSnapshot(activeProfile.id);
+      snapshot = await _bridge.getRuntimeSnapshot(activeContainerId);
       if (snapshot.distroInstalled) {
         installState = DistroInstallState.ready;
         statusMessage = snapshot.sessionRunning
@@ -187,7 +194,7 @@ class LinuxController extends ChangeNotifier {
   }
 
   Future<SystemStats> fetchSystemStats() {
-    return _bridge.getSystemStats(activeProfile.id);
+    return _bridge.getSystemStats(activeContainerId);
   }
 
   bool _preferNative = true;
@@ -222,7 +229,7 @@ class LinuxController extends ChangeNotifier {
   }
 
   Future<void> cancelInstall() async {
-    final distroId = activeProfile.id;
+    final distroId = activeContainerId;
     progress = 0;
     installState = DistroInstallState.notInstalled;
     statusMessage = '';
@@ -262,7 +269,7 @@ class LinuxController extends ChangeNotifier {
           statusMessage = 'Preparing ${profile.name}…';
           notifyListeners();
           await _bridge.installDistro(
-            distroId: profile.id,
+            distroId: profile.containerIdFor(config.desktopEnvironment),
             rootfsUrl: profile.rootfsUrlFor(config.desktopEnvironment),
             bootstrapAsset: profile.bootstrapAsset,
           );
@@ -276,7 +283,10 @@ class LinuxController extends ChangeNotifier {
         }
         startingDesktop = true;
         notifyListeners();
-        await _bridge.startSession(distroId: profile.id, config: config);
+        await _bridge.startSession(
+          distroId: profile.containerIdFor(config.desktopEnvironment),
+          config: config,
+        );
         await _bridge.openX11Display();
       }
       await refreshStatus();
@@ -353,7 +363,7 @@ class LinuxController extends ChangeNotifier {
     notifyListeners();
     try {
       await _bridge.removeDistro(distroId);
-      if (distroId == activeProfile.id) {
+      if (distroId == activeContainerId) {
         installState = DistroInstallState.notInstalled;
         progress = 0;
         statusMessage = '${activeProfile.name} removed';
@@ -376,7 +386,7 @@ class LinuxController extends ChangeNotifier {
     _appendLog('\$ $trimmed');
     try {
       await _bridge.runShellCommand(
-        distroId: activeProfile.id,
+        distroId: activeContainerId,
         command: trimmed,
       );
     } on PlatformException catch (e) {
@@ -385,7 +395,7 @@ class LinuxController extends ChangeNotifier {
   }
 
   Future<void> removeActiveDistro() async {
-    await removeDistro(activeProfile.id);
+    await removeDistro(activeContainerId);
   }
 
   void clearLogs() {

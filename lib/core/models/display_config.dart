@@ -34,6 +34,7 @@ enum GpuMode {
 
 enum DesktopEnvironment {
   xfce4('xfce4', 'XFCE4'),
+  lxqt('lxqt', 'LXQt'),
   plasmaMobile('plasma-mobile', 'KDE Plasma'),
   phosh('phosh', 'Phosh');
 

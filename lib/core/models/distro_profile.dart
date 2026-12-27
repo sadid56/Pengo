@@ -29,14 +29,19 @@ class DistroProfile {
     return 'Rolling';
   }
 
-  String rootfsUrlFor(DesktopEnvironment de) {
+  String containerIdFor(DesktopEnvironment de) {
     final distroKey = id.substring(0, id.indexOf('-'));
     final deKey = switch (de) {
+      DesktopEnvironment.lxqt => 'lxqt',
       DesktopEnvironment.phosh => 'phosh',
       DesktopEnvironment.plasmaMobile => 'plasma',
       _ => 'xfce4',
     };
-    return '$_releaseBaseUrl/$distroKey-$deKey-arm64.tar.gz';
+    return '$distroKey-$deKey';
+  }
+
+  String rootfsUrlFor(DesktopEnvironment de) {
+    return '$_releaseBaseUrl/${containerIdFor(de)}-arm64.tar.gz';
   }
 
   (String, String) get listPackagesCommand {

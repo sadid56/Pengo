@@ -58,6 +58,14 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         Icons.desktop_windows_rounded,
       ),
       (
+        DesktopEnvironment.lxqt,
+        'LXQt',
+        'Fast & modern Qt desktop with low RAM usage.',
+        'Light',
+        const Color(0xFF00B4D8),
+        Icons.speed_rounded,
+      ),
+      (
         DesktopEnvironment.plasmaMobile,
         'KDE Plasma',
         'Full KDE desktop running directly on X11.',

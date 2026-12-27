@@ -142,41 +142,16 @@ class DistroHeroCard extends StatelessWidget {
                           onRemoveDistro: controller.removeActiveDistro,
                         );
                         if (picked == null || picked == current) return;
-                        if (snapshot.distroInstalled && context.mounted) {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (dialogContext) => AlertDialog(
-                              title: Text('Switch to ${picked.label}?'),
-                              content: Text(
-                                'Your installed apps and files in ${profile.name} will be kept.\n\n'
-                                'If ${picked.label} is not installed yet, its packages will be downloaded on next Start (requires extra storage).',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogContext, false),
-                                  child: const Text('Cancel'),
-                                ),
-                                FilledButton(
-                                  onPressed: () =>
-                                      Navigator.pop(dialogContext, true),
-                                  child: const Text('Switch DE'),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed != true) return;
-                        }
                         await controller.updateDisplayConfig(
                           controller.displayConfig.copyWith(
                             desktopEnvironment: picked,
                           ),
                         );
-                        if (snapshot.distroInstalled && context.mounted) {
+                        if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                '${picked.label} selected. Tap Start to launch.',
+                                '${picked.label} selected.',
                               ),
                             ),
                           );

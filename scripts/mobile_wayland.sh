@@ -13,6 +13,8 @@ height=${size#* }
 case "$1" in
   plasma-mobile)
     export XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=wayland QT_SCALE_FACTOR=2
+    export QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1
+    export PLASMA_PLATFORM=phone:handset
     exec kwin_wayland --width "${width:-720}" --height "${height:-1280}" --xwayland \
       "plasmashell -p org.kde.plasma.mobileshell"
     ;;

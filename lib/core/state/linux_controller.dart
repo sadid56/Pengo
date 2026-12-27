@@ -94,7 +94,9 @@ class LinuxController extends ChangeNotifier {
     final nextDe =
         profile.id == 'kali' && currentDe != DesktopEnvironment.openbox
             ? DesktopEnvironment.xfce4
-            : (profile.id != 'debian' && currentDe == DesktopEnvironment.phosh)
+            : (profile.id != 'debian' &&
+                    (currentDe == DesktopEnvironment.phosh ||
+                        currentDe == DesktopEnvironment.plasmaMobile))
                 ? DesktopEnvironment.xfce4
                 : DesktopEnvironment.fromCode(currentDe.code);
     displayConfig = displayConfig.copyWith(

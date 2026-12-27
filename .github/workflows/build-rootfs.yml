@@ -69,7 +69,7 @@ jobs:
               {
                 de: "lxqt", label: "LXQt", marker: "lxqt",
                 apt: "lxqt openbox pcmanfm-qt qterminal",
-                dnf: "lxqt-session lxqt-panel pcmanfm-qt qterminal openbox",
+                dnf: "lxqt-session lxqt-x11-session lxqt-panel pcmanfm-qt qterminal openbox",
                 pacman: "lxqt openbox pcmanfm-qt qterminal"
               },
               {
@@ -97,7 +97,7 @@ jobs:
                 archive: ($d.id + "-" + $e.de + "-arm64.tar.gz")
               } ]
             | map(select(.distro != "kali" or .de == "xfce4" or .de == "openbox"))
-            | map(select((.distro != "arch" and .distro != "fedora") or .de != "phosh"))
+            | map(select((.distro != "arch" and .distro != "fedora") or (.de != "phosh" and .de != "plasma")))
             | map(select($event == "schedule" or (($distro == "all" or .distro == $distro) and ($de == "all" or .de == $de))))
             | {include: .}
           ')"

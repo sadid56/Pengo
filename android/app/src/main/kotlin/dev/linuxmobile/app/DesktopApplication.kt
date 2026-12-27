@@ -150,17 +150,17 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val margin = (14 * d).toInt()
         val btn = ImageButton(activity).apply {
             tag = TAG_KBD_BTN
-            visibility = View.GONE
+            visibility = View.VISIBLE
+            alpha = 0.6f
             setImageResource(android.R.drawable.ic_menu_edit)
             imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(145, 25, 32, 44))
-                setStroke((1 * d).toInt(), Color.argb(70, 255, 255, 255))
+                setColor(Color.argb(170, 25, 32, 44))
+                setStroke((1 * d).toInt(), Color.argb(90, 255, 255, 255))
             }
             contentDescription = "Toggle Keyboard"
             setOnClickListener {
-                visibility = View.GONE
                 activity.toggleKeyboardVisibility()
             }
             if (activity.getSharedPreferences("desktop", 0).getBoolean("phosh", false)) {

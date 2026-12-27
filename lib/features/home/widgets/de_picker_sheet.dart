@@ -74,15 +74,15 @@ class _DePickerSheetState extends State<_DePickerSheet> {
           const Color(0xFF00B4D8),
           Icons.speed_rounded,
         ),
-        (
-          DesktopEnvironment.plasmaMobile,
-          'KDE Plasma',
-          'Full KDE desktop running directly on X11.',
-          'Desktop',
-          const Color(0xFF3584E4),
-          Icons.desktop_mac_rounded,
-        ),
-        if (widget.distro.id == 'debian')
+        if (widget.distro.id == 'debian') ...[
+          (
+            DesktopEnvironment.plasmaMobile,
+            'KDE Plasma',
+            'Full KDE desktop running directly on X11.',
+            'Desktop',
+            const Color(0xFF3584E4),
+            Icons.desktop_mac_rounded,
+          ),
           (
             DesktopEnvironment.phosh,
             'Phosh',
@@ -91,6 +91,7 @@ class _DePickerSheetState extends State<_DePickerSheet> {
             scheme.tertiary,
             Icons.gesture_rounded,
           ),
+        ],
       ],
     ];
 

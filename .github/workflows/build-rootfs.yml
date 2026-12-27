@@ -181,12 +181,14 @@ jobs:
       - name: Create/update rootfs-latest release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           TAG="rootfs-latest"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" \
+              --repo "$REPO" \
               --title "Pre-built ARM64 Rootfs Images" \
               --notes "Automated pre-built ARM64 rootfs archives (XFCE4 + Firefox + fonts) with SHA-256 checksums."
           fi
-          gh release upload "$TAG" artifacts/*.tar.gz artifacts/manifest.json --clobber
+          gh release upload "$TAG" artifacts/*.tar.gz artifacts/manifest.json --repo "$REPO" --clobber

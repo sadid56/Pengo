@@ -86,7 +86,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install build tools
         run: |
@@ -147,6 +147,11 @@ jobs:
             printf '%s\n' "$EXTRA_PKGS" | sudo tee "work/rootfs/var/lib/linux-mobile/${EXTRA_DE}.ready" >/dev/null
           fi
           sudo rm -f work/rootfs/tmp/bootstrap.sh
+          sudo rm -rf \
+            work/rootfs/var/cache/pacman/pkg/* \
+            work/rootfs/var/cache/apt/archives/*.deb \
+            work/rootfs/var/cache/dnf/* \
+            work/rootfs/var/lib/apt/lists/*
 
       - name: Pack pre-built archive & compute SHA-256
         run: |
@@ -172,7 +177,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rootfs-${{ matrix.id }}
           path: dist/*
@@ -183,7 +188,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download built artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
@@ -216,4 +221,12 @@ jobs:
               --title "Pre-built ARM64 Rootfs Images" \
               --notes "Automated pre-built ARM64 rootfs archives (XFCE4 + Firefox + fonts) with SHA-256 checksums."
           fi
-          gh release upload "$TAG" artifacts/*.tar.gz artifacts/manifest.json --repo "$REPO" --clobber
+          gh release upload "$TAG" artifacts/manifest.json --repo "$REPO" --clobber
+          for f in artifacts/*.tar.gz; do
+            SZ=$(stat -c%s "$f")
+            if [ "$SZ" -ge 2147483648 ]; then
+              echo "::warning::Skipping $(basename "$f") ($SZ bytes > 2 GiB GitHub limit)"
+              continue
+            fi
+            gh release upload "$TAG" "$f" --repo "$REPO" --clobber
+          done

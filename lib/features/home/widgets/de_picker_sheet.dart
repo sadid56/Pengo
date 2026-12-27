@@ -204,6 +204,53 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
+                                if (widget.distroInstalled &&
+                                    de == widget.initial &&
+                                    widget.onRemoveDistro != null)
+                                  IconButton(
+                                    onPressed: () async {
+                                      HapticFeedback.mediumImpact();
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialogContext) => AlertDialog(
+                                          title: Text(
+                                            'Remove ${widget.distro.name} ($title)?',
+                                          ),
+                                          content: Text(
+                                            'This deletes ${widget.distro.name} and its installed $title desktop so you can start fresh.',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.pop(
+                                                  dialogContext, false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            FilledButton(
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor: scheme.error,
+                                                foregroundColor: Colors.white,
+                                              ),
+                                              onPressed: () => Navigator.pop(
+                                                  dialogContext, true),
+                                              child: const Text('Remove'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed != true ||
+                                          !context.mounted) {
+                                        return;
+                                      }
+                                      Navigator.pop(context);
+                                      await widget.onRemoveDistro!();
+                                    },
+                                    tooltip: 'Remove $title',
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 20,
+                                      color: scheme.error,
+                                    ),
+                                  ),
                                 Icon(
                                   selected
                                       ? Icons.check_circle_rounded
@@ -247,53 +294,6 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                 ),
               ),
             ),
-            if (widget.distroInstalled && widget.onRemoveDistro != null) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    foregroundColor: scheme.error,
-                    side: BorderSide(
-                      color: scheme.error.withValues(alpha: 0.45),
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: Text('Remove ${widget.distro.name}?'),
-                        content: Text(
-                          'This removes ${widget.distro.name} and its installed desktop so you can start fresh.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () =>
-                                Navigator.pop(dialogContext, false),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: scheme.error,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => Navigator.pop(dialogContext, true),
-                            child: const Text('Remove'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed != true || !context.mounted) return;
-                    Navigator.pop(context);
-                    await widget.onRemoveDistro!();
-                  },
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: Text('Remove ${widget.distro.name} & DE'),
-                ),
-              ),
-            ],
           ],
         ),
       ),

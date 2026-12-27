@@ -156,7 +156,7 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private val mobilePackages = mapOf(
         "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard",
-        "phosh" to "phosh phoc gnome-settings-daemon-common gnome-settings-daemon",
+        "phosh" to "phosh phoc gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
         "gnome-wayland" to "gnome-shell gnome-session-bin xwayland",
     )
 

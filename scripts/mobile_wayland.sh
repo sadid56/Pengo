@@ -21,16 +21,17 @@ case "$1" in
   phosh)
     export XDG_CURRENT_DESKTOP=Phosh:GNOME WLR_BACKENDS=x11 WLR_RENDERER=pixman
     export WLR_LIBINPUT_NO_DEVICES=1 WLR_NO_HARDWARE_CURSORS=1
-    phosh_bin="/usr/libexec/phosh"
-    if [ ! -x "$phosh_bin" ] && [ -x /usr/bin/phosh ]; then
-      phosh_bin="/usr/bin/phosh"
-    fi
+    # Hide cursor in Phosh for clean direct-touch feel
     cat > /tmp/phoc.ini <<EOF
 [output:X11-1]
 mode = ${width:-720}x${height:-1600}
 scale = 2
 EOF
-    exec phoc -C /tmp/phoc.ini -E "$phosh_bin --unlocked"
+    phosh_bin="/usr/libexec/phosh"
+    if [ ! -x "$phosh_bin" ] && [ -x /usr/bin/phosh ]; then
+      phosh_bin="/usr/bin/phosh"
+    fi
+    exec phoc -C /tmp/phoc.ini -E "gsettings set org.gnome.desktop.interface cursor-theme '' >/dev/null 2>&1 || true; exec $phosh_bin --unlocked"
     ;;
   gnome-wayland)
     export XDG_CURRENT_DESKTOP=GNOME MUTTER_DEBUG_DUMMY_MODE_SPECS="${width:-720}x${height:-1280}"

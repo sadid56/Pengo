@@ -35,6 +35,7 @@ install_packages() {
     noto-fonts \
     ttf-dejavu \
     adwaita-icon-theme \
+    papirus-icon-theme \
     xdg-utils \
     mesa \
     vulkan-swrast \

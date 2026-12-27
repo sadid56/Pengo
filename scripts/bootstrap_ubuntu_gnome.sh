@@ -28,6 +28,7 @@ install_packages() {
     fonts-noto-core \
     fonts-dejavu-core \
     adwaita-icon-theme \
+    papirus-icon-theme \
     xdg-utils \
     libgl1-mesa-dri \
     mesa-vulkan-drivers \

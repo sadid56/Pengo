@@ -23,6 +23,7 @@ install_packages() {
     google-noto-sans-fonts \
     dejavu-sans-fonts \
     adwaita-icon-theme \
+    papirus-icon-theme \
     xdg-utils \
     mesa-dri-drivers \
     mesa-vulkan-drivers \

@@ -125,13 +125,27 @@ class DistroHeroCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _MetaPill(
-                icon: Icons.desktop_windows_rounded,
-                label: '${controller.displayConfig.desktopEnvironment.label} ▾',
+                icon: snapshot.distroInstalled
+                    ? Icons.lock_outline_rounded
+                    : Icons.desktop_windows_rounded,
+                label: snapshot.distroInstalled
+                    ? controller.displayConfig.desktopEnvironment.label
+                    : '${controller.displayConfig.desktopEnvironment.label} ▾',
                 accent: brand,
                 onTap: running || installing || controller.busy
                     ? null
                     : () async {
                         HapticFeedback.selectionClick();
+                        if (snapshot.distroInstalled) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${controller.displayConfig.desktopEnvironment.label} is locked for ${profile.name}. Remove the distro in Settings to choose another DE.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
                         final picked = await showDesktopEnvironmentPicker(
                           context,
                           distro: profile,

@@ -2,10 +2,16 @@ package dev.linuxmobile.app
 
 import android.app.Activity
 import android.app.Application.ActivityLifecycleCallbacks
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.view.Window
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import com.termux.x11.LorieApp
 import com.termux.x11.MainActivity as DisplayActivity
 import kotlin.math.abs
@@ -18,9 +24,52 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
 
     override fun onActivityResumed(activity: Activity) {
         if (activity !is DisplayActivity) return
+        displayRef = java.lang.ref.WeakReference(activity)
         val callback = activity.window.callback ?: return
         if (callback !is DesktopGestures) {
             activity.window.callback = DesktopGestures(activity, callback)
+        }
+        attachKeyboardToggle(activity)
+    }
+
+    private fun attachKeyboardToggle(activity: DisplayActivity) {
+        val decor = activity.window.decorView as? ViewGroup ?: return
+        if (decor.findViewWithTag<ImageButton>(TAG_KBD_BTN) != null) return
+        val d = activity.resources.displayMetrics.density
+        val size = (44 * d).toInt()
+        val margin = (14 * d).toInt()
+        val btn = ImageButton(activity).apply {
+            tag = TAG_KBD_BTN
+            setImageResource(android.R.drawable.ic_menu_edit)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(145, 25, 32, 44))
+                setStroke((1 * d).toInt(), Color.argb(70, 255, 255, 255))
+            }
+            contentDescription = "Toggle Keyboard"
+            setOnClickListener { activity.toggleKeyboardVisibility() }
+        }
+        val params = FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = margin
+            bottomMargin = margin
+        }
+        decor.addView(btn, params)
+    }
+
+    companion object {
+        private const val TAG_KBD_BTN = "lm_kbd_toggle"
+        @Volatile
+        private var displayRef: java.lang.ref.WeakReference<DisplayActivity>? = null
+
+        fun closeDisplay() {
+            val activity = displayRef?.get() ?: return
+            displayRef = null
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    activity.finish()
+                }
+            }
         }
     }
 

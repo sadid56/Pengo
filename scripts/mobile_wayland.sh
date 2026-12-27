@@ -4,7 +4,10 @@ set -eu
 unset GDK_BACKEND QT_QPA_PLATFORM WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=wayland
 export GDK_SCALE=1 QT_SCALE_FACTOR=1
-size=$(xrandr --current | awk '/ current / {gsub(/,/, "", $10); print $8 " " $10; exit}')
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-mobile}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+size=$(xrandr --current 2>/dev/null | awk '/ current / {gsub(/,/, "", $10); print $8 " " $10; exit}' || true)
 width=${size% *}
 height=${size#* }
 case "$1" in
@@ -16,7 +19,11 @@ case "$1" in
   phosh)
     export XDG_CURRENT_DESKTOP=Phosh:GNOME WLR_BACKENDS=x11 WLR_RENDERER=pixman
     export WLR_LIBINPUT_NO_DEVICES=1
-    exec phoc -E /usr/libexec/phosh
+    phosh_bin="/usr/libexec/phosh"
+    if [ ! -x "$phosh_bin" ] && [ -x /usr/bin/phosh ]; then
+      phosh_bin="/usr/bin/phosh"
+    fi
+    exec phoc -E "$phosh_bin"
     ;;
   gnome-wayland)
     export XDG_CURRENT_DESKTOP=GNOME MUTTER_DEBUG_DUMMY_MODE_SPECS="${width:-720}x${height:-1280}"

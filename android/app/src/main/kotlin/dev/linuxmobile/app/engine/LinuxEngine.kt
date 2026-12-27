@@ -221,7 +221,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val x11Socket = File(builder.sharedTmpDir, ".X11-unix/X0")
         if (hasEmbeddedDisplay() && !isX11ServerAlive()) {
             startX11Server(distroId)
-            waitForFile(x11Socket, timeoutMs = 5000L)
+            waitForFile(x11Socket, timeoutMs = 15000L)
             check(x11Socket.exists() && isX11ServerAlive()) { "Embedded X11 failed. Check Console." }
         }
 
@@ -261,7 +261,10 @@ class LinuxEngine private constructor(private val context: Context) {
             // Update existing profiles through the session bus before xfwm starts.
             "if command -v xfconf-query >/dev/null; then " +
                 "xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false; " +
-                "xfconf-query -c xsettings -p /Net/EnableAnimations -n -t bool -s false; fi; "
+                "xfconf-query -c xsettings -p /Net/EnableAnimations -n -t bool -s false; " +
+                "xfconf-query -c xfce4-desktop -p /desktop-icons/single-click -n -t bool -s true; " +
+                "if [ -d /usr/share/icons/Papirus ]; then " +
+                "xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s Papirus; fi; fi; "
         } else {
             ""
         }
@@ -294,6 +297,17 @@ class LinuxEngine private constructor(private val context: Context) {
                 activeAppName = null
                 stopForegroundService()
                 LogBus.stateChanged()
+                dev.linuxmobile.app.DesktopApplication.closeDisplay()
+                runCatching {
+                    val backIntent = Intent(context, dev.linuxmobile.app.MainActivity::class.java).apply {
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                        )
+                    }
+                    context.startActivity(backIntent)
+                }
             }
         }
 
@@ -302,22 +316,27 @@ class LinuxEngine private constructor(private val context: Context) {
     }
 
     fun stopSession() {
-        val processes = synchronized(childProcesses) { childProcesses.toList() }
-        processes.forEach { proc ->
-            runCatching { proc.destroy() }
+        val x11 = x11ServerProcess
+        val processes = synchronized(childProcesses) {
+            val copy = childProcesses.filter { it !== x11 }
+            childProcesses.retainAll { it === x11 }
+            copy
         }
-        processes.forEach { proc ->
-            runCatching {
-                if (proc.isAlive) proc.destroyForcibly()
-            }
-        }
-        childProcesses.clear()
-        runCatching { x11ServerProcess?.destroyForcibly() }
-        x11ServerProcess = null
-        runCatching { File(builder.sharedTmpDir, ".X11-unix/X0").delete() }
         wmProcess = null
         activeAppName = null
-        stopForegroundService()
+
+        executor.execute {
+            processes.forEach { proc ->
+                runCatching { proc.destroy() }
+            }
+            runCatching { Thread.sleep(150) }
+            processes.forEach { proc ->
+                if (proc.isAlive) runCatching { proc.destroyForcibly() }
+            }
+        }
+
+        runCatching { dev.linuxmobile.app.DesktopApplication.closeDisplay() }
+        runCatching { stopForegroundService() }
         LogBus.log("Stopped Linux session")
         LogBus.stateChanged()
     }
@@ -548,10 +567,16 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("scaleTouchpad", scaleTouchpad.toString())
             val reduced = config["reduceResolution"] == true
             putExtra("displayResolutionMode", if (reduced) "scaled" else "native")
-            // X11 divides each dimension by the scale (1.3 gives ~59% of native pixels).
-            if (reduced) putExtra("displayScale", "130")
+            // Keep 1:1 native pixels when reduced resolution is off so icons/text stay crisp.
+            putExtra("displayScale", if (reduced) "130" else "100")
+            putExtra("showAdditionalKbd", "false")
+            putExtra("additionalKbdVisible", "false")
+            putExtra("showIMEWhileExternalConnected", "true")
+            putExtra("clipboardEnable", "true")
             putExtra("fullscreen", "true")
-            putExtra("forceOrientation", "auto")
+            val de = (config["desktopEnvironment"] as? String) ?: "xfce4"
+            val orientation = if (de == "phosh" || de == "plasma-mobile") "portrait" else "landscape"
+            putExtra("forceOrientation", orientation)
         }
         context.sendBroadcast(intent)
     }
@@ -658,7 +683,9 @@ class LinuxEngine private constructor(private val context: Context) {
     }
 
     private fun stopForegroundService() {
-        context.stopService(Intent(context, LinuxSessionService::class.java))
+        runCatching {
+            context.stopService(Intent(context, LinuxSessionService::class.java))
+        }
     }
 
     companion object {

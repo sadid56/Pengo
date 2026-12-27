@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       distro:
-        description: "Distro to build (all, debian, ubuntu, fedora, arch)"
+        description: "Target to build (all, debian, ubuntu, fedora, arch)"
         required: true
-        default: "debian"
+        default: "all"
         type: choice
         options:
           - all
@@ -14,6 +14,17 @@ on:
           - ubuntu
           - fedora
           - arch
+      de:
+        description: "Desktop environment (all, xfce4, phosh, plasma, gnome)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - xfce4
+          - phosh
+          - plasma
+          - gnome
   schedule:
     # Rebuild monthly on the 1st at 03:00 UTC
     - cron: "0 3 1 * *"
@@ -31,40 +42,35 @@ jobs:
       - id: set
         env:
           EVENT_NAME: ${{ github.event_name }}
-          TARGET: ${{ inputs.distro }}
+          TARGET_DISTRO: ${{ inputs.distro }}
+          TARGET_DE: ${{ inputs.de }}
         run: |
-          MATRIX="$(jq -cn --arg event "$EVENT_NAME" --arg target "$TARGET" '
+          MATRIX="$(jq -cn --arg event "$EVENT_NAME" --arg distro "$TARGET_DISTRO" --arg de "$TARGET_DE" '
             [
-              {
-                id: "debian",
-                name: "Debian Trixie 13",
-                url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/",
-                script: "scripts/bootstrap_debian_gnome.sh",
-                archive: "debian-xfce4-arm64.tar.gz"
-              },
-              {
-                id: "ubuntu",
-                name: "Ubuntu Resolute 26.04",
-                url: "https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/",
-                script: "scripts/bootstrap_ubuntu_gnome.sh",
-                archive: "ubuntu-xfce4-arm64.tar.gz"
-              },
-              {
-                id: "fedora",
-                name: "Fedora 45",
-                url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/",
-                script: "scripts/bootstrap_fedora_gnome.sh",
-                archive: "fedora-xfce4-arm64.tar.gz"
-              },
-              {
-                id: "arch",
-                name: "Arch Linux ARM",
-                url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz",
-                script: "scripts/bootstrap_arch_gnome.sh",
-                archive: "arch-xfce4-arm64.tar.gz"
-              }
-            ]
-            | map(select($event == "schedule" or $target == "all" or .id == $target))
+              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", script: "scripts/bootstrap_debian_gnome.sh", pm: "apt"},
+              {id: "ubuntu", name: "Ubuntu Resolute 26.04", url: "https://images.linuxcontainers.org/images/ubuntu/resolute/arm64/default/", script: "scripts/bootstrap_ubuntu_gnome.sh", pm: "apt"},
+              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", script: "scripts/bootstrap_fedora_gnome.sh", pm: "dnf"},
+              {id: "arch", name: "Arch Linux ARM", url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", script: "scripts/bootstrap_arch_gnome.sh", pm: "pacman"}
+            ] as $distros
+            | [
+              {de: "xfce4", label: "XFCE4", marker: "", apt: "", dnf: "", pacman: ""},
+              {de: "phosh", label: "Phosh", marker: "phosh", apt: "phosh phoc x11-xserver-utils", dnf: "phosh phoc xrandr", pacman: "phosh phoc xorg-xrandr"},
+              {de: "plasma", label: "Plasma Mobile", marker: "plasma-mobile", apt: "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland x11-xserver-utils", dnf: "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr", pacman: "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"},
+              {de: "gnome", label: "GNOME Wayland", marker: "gnome-wayland", apt: "gnome-shell gnome-session-bin xwayland x11-xserver-utils", dnf: "gnome-shell gnome-session-wayland-session xorg-x11-server-Xwayland xrandr", pacman: "gnome-shell gnome-session xorg-xwayland xorg-xrandr"}
+            ] as $des
+            | [ $distros[] as $d | $des[] as $e | {
+                id: ($d.id + "-" + $e.de),
+                distro: $d.id,
+                de: $e.de,
+                name: ($d.name + " (" + $e.label + ")"),
+                url: $d.url,
+                script: $d.script,
+                pm: $d.pm,
+                extra_de: $e.marker,
+                extra_pkgs: (if $d.pm == "apt" then $e.apt elif $d.pm == "dnf" then $e.dnf else $e.pacman end),
+                archive: ($d.id + "-" + $e.de + "-arm64.tar.gz")
+              } ]
+            | map(select($event == "schedule" or (($distro == "all" or .distro == $distro) and ($de == "all" or .de == $de))))
             | {include: .}
           ')"
           printf 'matrix=%s\n' "$MATRIX" >> "$GITHUB_OUTPUT"
@@ -121,6 +127,25 @@ jobs:
           sudo mount --bind /sys work/rootfs/sys
           trap 'sudo umount -lf work/rootfs/sys work/rootfs/proc work/rootfs/dev 2>/dev/null || true' EXIT
           sudo chroot work/rootfs /bin/sh /tmp/bootstrap.sh
+          EXTRA_DE="${{ matrix.extra_de }}"
+          EXTRA_PKGS="${{ matrix.extra_pkgs }}"
+          PM="${{ matrix.pm }}"
+          if [ -n "$EXTRA_DE" ] && [ -n "$EXTRA_PKGS" ]; then
+            echo "Installing extra DE packages for $EXTRA_DE ($PM): $EXTRA_PKGS"
+            case "$PM" in
+              apt)
+                sudo chroot work/rootfs /bin/sh -c "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends $EXTRA_PKGS && apt-get clean && rm -rf /var/lib/apt/lists/*"
+                ;;
+              dnf)
+                sudo chroot work/rootfs /bin/sh -c "dnf install -y --setopt=install_weak_deps=False $EXTRA_PKGS && dnf clean all"
+                ;;
+              pacman)
+                sudo chroot work/rootfs /bin/sh -c "pacman -Sy --noconfirm --needed $EXTRA_PKGS && pacman -Scc --noconfirm"
+                ;;
+            esac
+            sudo mkdir -p "work/rootfs/var/lib/linux-mobile"
+            printf '%s\n' "$EXTRA_PKGS" | sudo tee "work/rootfs/var/lib/linux-mobile/${EXTRA_DE}.ready" >/dev/null
+          fi
           sudo rm -f work/rootfs/tmp/bootstrap.sh
 
       - name: Pack pre-built archive & compute SHA-256

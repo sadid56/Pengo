@@ -446,6 +446,32 @@ class LinuxEngine private constructor(private val context: Context) {
         LogBus.stateChanged()
     }
 
+    fun cancelInstall(distroId: String) {
+        installer.cancel()
+        installInProgress = false
+        installStage = null
+        installProgress = 0.0
+        installMessage = "Cancelling setup…"
+        LogBus.log("Cancelling setup for $distroId and clearing partial files…")
+        LogBus.stateChanged()
+        executor.execute {
+            runCatching { Thread.sleep(300) }
+            runCatching { installer.remove(distroId) }
+            val downloadsDir = File(context.filesDir, "downloads")
+            if (downloadsDir.isDirectory) {
+                downloadsDir.listFiles { file ->
+                    file.name.startsWith("$distroId-rootfs")
+                }?.forEach { file ->
+                    runCatching { file.delete() }
+                }
+            }
+            installMessage = null
+            runCatching { stopForegroundService() }
+            LogBus.log("Cancelled and cleared partial setup for $distroId")
+            LogBus.stateChanged()
+        }
+    }
+
     fun launchAppAsync(
         distroId: String,
         appName: String,

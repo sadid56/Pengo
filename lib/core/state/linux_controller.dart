@@ -221,6 +221,24 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
+  Future<void> cancelInstall() async {
+    final distroId = activeProfile.id;
+    progress = 0;
+    installState = DistroInstallState.notInstalled;
+    statusMessage = '';
+    errorMessage = null;
+    busy = false;
+    notifyListeners();
+    try {
+      await _bridge.cancelInstall(distroId);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await refreshStatus();
+    } on PlatformException catch (e) {
+      errorMessage = e.message ?? 'Could not cancel setup';
+      notifyListeners();
+    }
+  }
+
   bool startingDesktop = false;
 
   Future<void> toggleSession() async {
@@ -241,7 +259,7 @@ class LinuxController extends ChangeNotifier {
           notifyListeners();
           await _bridge.installDistro(
             distroId: profile.id,
-            rootfsUrl: profile.rootfsUrl,
+            rootfsUrl: profile.rootfsUrlFor(config.desktopEnvironment),
             bootstrapAsset: profile.bootstrapAsset,
           );
           await refreshStatus();

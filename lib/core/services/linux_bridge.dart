@@ -69,6 +69,12 @@ class LinuxBridge {
     await _methodChannel.invokeMethod<void>('stopSession');
   }
 
+  Future<void> cancelInstall(String distroId) async {
+    await _methodChannel.invokeMethod<void>('cancelInstall', {
+      'distroId': distroId,
+    });
+  }
+
   Future<void> launchApp({
     required String distroId,
     required String appName,

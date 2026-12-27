@@ -185,27 +185,34 @@ class RootfsInstaller(
 
         configureBaseFiles(targetDir)
         ensureNotCancelled()
-        var bootstrapAttempt = 0
-        while (true) {
-            bootstrapAttempt++
-            ensureNotCancelled()
-            try {
-                if (isArch(distroId)) {
-                    configureMirrorlist(targetDir)
+        val isPrebuilt = File(targetDir, "usr/bin/startxfce4").exists() &&
+            File(targetDir, "home/mobile").isDirectory
+        if (isPrebuilt) {
+            LogBus.log("Pre-built desktop image detected — skipping package bootstrap!")
+            reportProgress("bootstrapping", 0.96, "Finishing pre-built desktop setup…")
+        } else {
+            var bootstrapAttempt = 0
+            while (true) {
+                bootstrapAttempt++
+                ensureNotCancelled()
+                try {
+                    if (isArch(distroId)) {
+                        configureMirrorlist(targetDir)
+                    }
+                    runBootstrap(targetDir, bootstrapScript, distroId)
+                    break
+                } catch (e: Throwable) {
+                    if (cancelled) throw e
+                    if (bootstrapAttempt >= 2) throw e
+                    LogBus.log(
+                        "Setup attempt $bootstrapAttempt failed — retrying...",
+                    )
+                    reportProgress(
+                        "bootstrapping",
+                        BOOTSTRAP_PROGRESS,
+                        "Setup failed — retrying...",
+                    )
                 }
-                runBootstrap(targetDir, bootstrapScript, distroId)
-                break
-            } catch (e: Throwable) {
-                if (cancelled) throw e
-                if (bootstrapAttempt >= 2) throw e
-                LogBus.log(
-                    "Setup attempt $bootstrapAttempt failed — retrying...",
-                )
-                reportProgress(
-                    "bootstrapping",
-                    BOOTSTRAP_PROGRESS,
-                    "Setup failed — retrying...",
-                )
             }
         }
         ensureNotCancelled()

@@ -1,3 +1,5 @@
+import 'package:linux_mobile/core/models/display_config.dart';
+
 class DistroProfile {
   const DistroProfile({
     required this.id,
@@ -32,6 +34,19 @@ class DistroProfile {
     return 'sudo apt-get update && sudo apt-get upgrade -y';
   }
 
+  String rootfsUrlFor(DesktopEnvironment de) {
+    const base =
+        'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest';
+    final distroKey = id.substring(0, id.indexOf('-'));
+    final deKey = switch (de) {
+      DesktopEnvironment.phosh => 'phosh',
+      DesktopEnvironment.plasmaMobile => 'plasma',
+      DesktopEnvironment.gnomeWayland => 'gnome',
+      _ => 'xfce4',
+    };
+    return '$base/$distroKey-$deKey-arm64.tar.gz';
+  }
+
   (String, String) get listPackagesCommand {
     if (id.startsWith('fedora')) {
       return ('dnf', 'dnf list --installed | head -n 20');
@@ -46,9 +61,9 @@ class DistroProfile {
     id: 'debian-gnome',
     name: 'Debian',
     environmentName: 'Linux Desktop',
-    tagline: 'Fast, stable Trixie ARM64 base',
+    tagline: 'Pre-built Trixie 13 ARM64 with XFCE4 & Firefox',
     rootfsUrl:
-        'https://images.linuxcontainers.org/images/debian/trixie/arm64/default/',
+        'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest/debian-xfce4-arm64.tar.gz',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
   );

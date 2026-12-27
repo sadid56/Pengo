@@ -276,6 +276,60 @@ class DistroHeroCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              if (installing) ...[
+                IconButton.filledTonal(
+                  onPressed: () async {
+                    HapticFeedback.mediumImpact();
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text('Cancel ${profile.name} setup?'),
+                        content: Text(
+                          'This stops the current setup and clears downloaded and extracted files for ${profile.name}.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('Keep Going'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.error,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Cancel Setup'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      await controller.cancelInstall();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '${profile.name} setup cancelled & cleared',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  tooltip: 'Cancel Setup',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: scheme.errorContainer,
+                    foregroundColor: scheme.onErrorContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                const SizedBox(width: 8),
+              ],
               if (running)
                 IconButton.filledTonal(
                   onPressed: () {

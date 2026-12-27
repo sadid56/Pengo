@@ -230,6 +230,11 @@ class MainActivity : FlutterActivity() {
                     engine.stopSession()
                     result.success(null)
                 }
+                "cancelInstall" -> {
+                    val distroId = call.argument<String>("distroId")!!
+                    engine.cancelInstall(distroId)
+                    result.success(null)
+                }
                 "launchApp" -> {
                     val distroId = call.argument<String>("distroId")!!
                     val appName = call.argument<String>("appName")!!

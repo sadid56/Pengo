@@ -196,8 +196,11 @@ class LinuxController extends ChangeNotifier {
   }
 
   bool _preferNative = true;
-  bool get useNative => _preferNative && snapshot.nativeReady &&
-      !snapshot.sessionRunning && !isInstalling;
+  bool get useNative =>
+      _preferNative &&
+      snapshot.nativeReady &&
+      !snapshot.sessionRunning &&
+      !isInstalling;
 
   Future<void> selectRuntime(bool native) async {
     if (busy || isInstalling || snapshot.sessionRunning) return;

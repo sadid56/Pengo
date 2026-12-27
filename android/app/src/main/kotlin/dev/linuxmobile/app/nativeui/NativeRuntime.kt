@@ -79,14 +79,22 @@ class NativeRuntime(private val context: Context) {
     }
 
     fun launch(socket: String, fontPixels: Int): Process {
+        val tmpDir = File(root, "tmp").apply { mkdirs() }
+        // liblm_foot.so's SHM pool template is patched to a relative path (././.../foot-wayland-shm-...),
+        // so foot must run with a writable CWD (tmpDir) while starting the user shell in home (-D).
         val command = ProcessBuilder(
+            shell.path, "-c",
+            "cd \"\$1\" && shift && exec \"\$@\"",
+            "lm-launch",
+            tmpDir.path,
             terminal.path, "-F", "-t", "xterm-256color",
+            "-D", home.path,
             "-f", "DejaVu Sans Mono:pixelsize=$fontPixels",
             "-o", "workers=2", "-o", "resize-by-cells=no",
             "-o", "pad=6x6", "-o", "security.osc52=disabled",
             shell.path, "--noprofile", "--rcfile", rc.path, "-i",
         )
-        command.directory(home)
+        command.directory(tmpDir)
         command.environment().apply {
             put("HOME", home.path)
             put("SHELL", File(bin, "bash").path)

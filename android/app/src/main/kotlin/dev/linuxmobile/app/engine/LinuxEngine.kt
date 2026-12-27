@@ -155,8 +155,8 @@ class LinuxEngine private constructor(private val context: Context) {
     }
 
     private val mobilePackages = mapOf(
-        "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland",
-        "phosh" to "phosh phoc",
+        "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard",
+        "phosh" to "phosh phoc gnome-settings-daemon-common gnome-settings-daemon",
         "gnome-wayland" to "gnome-shell gnome-session-bin xwayland",
     )
 
@@ -315,30 +315,43 @@ class LinuxEngine private constructor(private val context: Context) {
         LogBus.stateChanged()
     }
 
+    @Volatile
+    private var stopping = false
+
     fun stopSession() {
+        if (stopping) return
         val x11 = x11ServerProcess
         val processes = synchronized(childProcesses) {
             val copy = childProcesses.filter { it !== x11 }
             childProcesses.retainAll { it === x11 }
             copy
         }
+        if (processes.isEmpty() && wmProcess == null && activeAppName == null) {
+            runCatching { stopForegroundService() }
+            return
+        }
+        stopping = true
         wmProcess = null
         activeAppName = null
+        LogBus.stateChanged()
 
         executor.execute {
-            processes.forEach { proc ->
-                runCatching { proc.destroy() }
-            }
-            runCatching { Thread.sleep(150) }
-            processes.forEach { proc ->
-                if (proc.isAlive) runCatching { proc.destroyForcibly() }
+            try {
+                processes.forEach { proc ->
+                    runCatching { proc.destroy() }
+                }
+                runCatching { Thread.sleep(250) }
+                processes.forEach { proc ->
+                    if (proc.isAlive) runCatching { proc.destroyForcibly() }
+                }
+                runCatching { dev.linuxmobile.app.DesktopApplication.closeDisplay() }
+                runCatching { stopForegroundService() }
+                LogBus.log("Stopped Linux session")
+            } finally {
+                stopping = false
+                LogBus.stateChanged()
             }
         }
-
-        runCatching { dev.linuxmobile.app.DesktopApplication.closeDisplay() }
-        runCatching { stopForegroundService() }
-        LogBus.log("Stopped Linux session")
-        LogBus.stateChanged()
     }
 
     private val x11Library get() = File(context.applicationInfo.nativeLibraryDir, "libXlorie.so")

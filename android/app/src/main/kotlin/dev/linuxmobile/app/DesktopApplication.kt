@@ -5,13 +5,19 @@ import android.app.Application.ActivityLifecycleCallbacks
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import com.termux.x11.LorieApp
 import com.termux.x11.MainActivity as DisplayActivity
 import kotlin.math.abs
@@ -30,6 +36,79 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
             activity.window.callback = DesktopGestures(activity, callback)
         }
         attachKeyboardToggle(activity)
+        attachLoadingOverlay(activity)
+    }
+
+    private fun attachLoadingOverlay(activity: DisplayActivity) {
+        val decor = activity.window.decorView as? ViewGroup ?: return
+        if (decor.findViewWithTag<View>(TAG_LOADING) != null) return
+        if (runCatching { activity.lorieView.connected() }.getOrDefault(false)) return
+
+        val d = activity.resources.displayMetrics.density
+        val overlay = FrameLayout(activity).apply {
+            tag = TAG_LOADING
+            setBackgroundColor(Color.rgb(20, 24, 32))
+            isClickable = false
+            isFocusable = false
+        }
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(ProgressBar(activity).apply {
+                isIndeterminate = true
+            })
+            addView(TextView(activity).apply {
+                text = "Starting desktop…"
+                textSize = 15f
+                setTextColor(Color.rgb(232, 237, 245))
+                setPadding(0, (14 * d).toInt(), 0, (4 * d).toInt())
+            })
+            addView(TextView(activity).apply {
+                text = "First launch may take a few seconds"
+                textSize = 12f
+                setTextColor(Color.rgb(154, 165, 184))
+            })
+        }
+        overlay.addView(
+            box,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+        decor.addView(
+            overlay,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        val handler = Handler(Looper.getMainLooper())
+        var ticks = 0
+        val dismiss = {
+            if (overlay.parent != null) {
+                overlay.animate()
+                    .alpha(0f)
+                    .setDuration(260)
+                    .withEndAction { decor.removeView(overlay) }
+                    .start()
+            }
+        }
+        val check = object : Runnable {
+            override fun run() {
+                ticks++
+                val ready = runCatching { activity.lorieView.connected() }.getOrDefault(false)
+                if (activity.isFinishing || activity.isDestroyed) return
+                if ((ready && ticks >= 6) || ticks >= 50) {
+                    dismiss()
+                } else {
+                    handler.postDelayed(this, 300)
+                }
+            }
+        }
+        handler.postDelayed(check, 300)
     }
 
     private fun attachKeyboardToggle(activity: DisplayActivity) {
@@ -59,15 +138,23 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
 
     companion object {
         private const val TAG_KBD_BTN = "lm_kbd_toggle"
+        private const val TAG_LOADING = "lm_loading_overlay"
         @Volatile
         private var displayRef: java.lang.ref.WeakReference<DisplayActivity>? = null
+        @Volatile
+        private var closingProgrammatically = false
 
         fun closeDisplay() {
             val activity = displayRef?.get() ?: return
             displayRef = null
+            closingProgrammatically = true
             activity.runOnUiThread {
-                if (!activity.isFinishing && !activity.isDestroyed) {
-                    activity.finish()
+                try {
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        activity.finish()
+                    }
+                } finally {
+                    closingProgrammatically = false
                 }
             }
         }
@@ -78,7 +165,19 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     override fun onActivityPaused(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
-    override fun onActivityDestroyed(activity: Activity) = Unit
+    override fun onActivityDestroyed(activity: Activity) {
+        if (activity !is DisplayActivity) return
+        if (displayRef?.get() === activity) {
+            displayRef = null
+        }
+        if (activity.isFinishing && !closingProgrammatically) {
+            runCatching {
+                dev.linuxmobile.app.engine.LinuxEngine
+                    .getInstance(activity.applicationContext)
+                    .stopSession()
+            }
+        }
+    }
 }
 
 // Keep one- and two-finger motion on the original XInput path. Once three

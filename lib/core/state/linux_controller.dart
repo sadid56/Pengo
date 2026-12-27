@@ -240,6 +240,7 @@ class LinuxController extends ChangeNotifier {
   }
 
   bool startingDesktop = false;
+  bool stoppingDesktop = false;
 
   Future<void> toggleSession() async {
     if (busy || isInstalling) return;
@@ -250,7 +251,10 @@ class LinuxController extends ChangeNotifier {
     notifyListeners();
     try {
       if (snapshot.sessionRunning) {
+        stoppingDesktop = true;
+        notifyListeners();
         await _bridge.stopSession();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
       } else {
         if (!snapshot.distroInstalled) {
           progress = 0;
@@ -282,6 +286,7 @@ class LinuxController extends ChangeNotifier {
       _appendLog('[error] ${errorMessage!}');
     } finally {
       startingDesktop = false;
+      stoppingDesktop = false;
       busy = false;
       notifyListeners();
     }

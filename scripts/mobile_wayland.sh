@@ -12,13 +12,13 @@ width=${size% *}
 height=${size#* }
 case "$1" in
   plasma-mobile)
-    export XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=wayland
+    export XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=wayland QT_SCALE_FACTOR=2
     exec kwin_wayland --width "${width:-720}" --height "${height:-1280}" --xwayland \
       "plasmashell -p org.kde.plasma.mobileshell"
     ;;
   phosh)
     export XDG_CURRENT_DESKTOP=Phosh:GNOME WLR_BACKENDS=x11 WLR_RENDERER=pixman
-    export WLR_LIBINPUT_NO_DEVICES=1
+    export WLR_LIBINPUT_NO_DEVICES=1 WLR_NO_HARDWARE_CURSORS=1
     phosh_bin="/usr/libexec/phosh"
     if [ ! -x "$phosh_bin" ] && [ -x /usr/bin/phosh ]; then
       phosh_bin="/usr/bin/phosh"

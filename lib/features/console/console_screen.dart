@@ -20,6 +20,7 @@ class ConsoleScreen extends StatefulWidget {
 class _ConsoleScreenState extends State<ConsoleScreen>
     with AutomaticKeepAliveClientMixin<ConsoleScreen> {
   final _inputController = TextEditingController();
+  final _inputFocusNode = FocusNode();
   final _scrollController = ScrollController();
   late int _lastLogVersion;
 
@@ -61,6 +62,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _inputController.dispose();
+    _inputFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -81,6 +83,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
     _inputController.clear();
     widget.controller.runCommand(text);
     _scrollToBottom();
+    _inputFocusNode.requestFocus();
   }
 
   void _scrollToBottom() {
@@ -320,6 +323,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                 Expanded(
                   child: TextField(
                     controller: _inputController,
+                    focusNode: _inputFocusNode,
                     enabled: widget.controller.snapshot.distroInstalled,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _submit(),

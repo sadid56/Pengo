@@ -20,6 +20,9 @@ class ProotCommandBuilder(private val context: Context) {
     val sharedTmpDir: File
         get() = File(context.filesDir, "shared_tmp").apply { mkdirs() }
 
+    val sharedShmDir: File
+        get() = File(context.filesDir, "shared_shm").apply { mkdirs() }
+
     fun missingBinaries(): List<String> {
         val required = listOf(
             "libproot.so",
@@ -59,6 +62,7 @@ class ProotCommandBuilder(private val context: Context) {
             "--link2symlink",
             "-r", rootfsDir.absolutePath,
             "-b", "/dev",
+            "-b", "${sharedShmDir.absolutePath}:/dev/shm",
             "-b", "/proc",
             "-b", "/sys",
             "-b", "${fakeStat.absolutePath}:/proc/stat",

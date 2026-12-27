@@ -246,7 +246,9 @@ class DistroHeroCard extends StatelessWidget {
                           }
                           await controller.toggleSession();
                         },
-                  icon: installing || controller.startingDesktop
+                  icon: installing ||
+                          controller.startingDesktop ||
+                          controller.stoppingDesktop
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -266,11 +268,13 @@ class DistroHeroCard extends StatelessWidget {
                             DistroInstallState.bootstrapping => 'Setting up...',
                             _ => 'Installing...',
                           }
-                        : controller.startingDesktop
-                            ? 'Starting…'
-                            : running
-                                ? 'Stop'
-                                : 'Start',
+                        : controller.stoppingDesktop
+                            ? 'Stopping…'
+                            : controller.startingDesktop
+                                ? 'Starting…'
+                                : running
+                                    ? 'Stop'
+                                    : 'Start',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),

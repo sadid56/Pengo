@@ -138,6 +138,8 @@ class DistroHeroCard extends StatelessWidget {
                           context,
                           distro: profile,
                           current: current,
+                          distroInstalled: snapshot.distroInstalled,
+                          onRemoveDistro: controller.removeActiveDistro,
                         );
                         if (picked == null || picked == current) return;
                         if (snapshot.distroInstalled && context.mounted) {

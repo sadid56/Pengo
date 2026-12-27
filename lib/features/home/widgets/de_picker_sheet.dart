@@ -8,20 +8,34 @@ Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
   BuildContext context, {
   required DistroProfile distro,
   required DesktopEnvironment current,
+  bool distroInstalled = false,
+  Future<void> Function()? onRemoveDistro,
 }) {
   return showModalBottomSheet<DesktopEnvironment>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => _DePickerSheet(distro: distro, initial: current),
+    builder: (context) => _DePickerSheet(
+      distro: distro,
+      initial: current,
+      distroInstalled: distroInstalled,
+      onRemoveDistro: onRemoveDistro,
+    ),
   );
 }
 
 class _DePickerSheet extends StatefulWidget {
-  const _DePickerSheet({required this.distro, required this.initial});
+  const _DePickerSheet({
+    required this.distro,
+    required this.initial,
+    required this.distroInstalled,
+    this.onRemoveDistro,
+  });
 
   final DistroProfile distro;
   final DesktopEnvironment initial;
+  final bool distroInstalled;
+  final Future<void> Function()? onRemoveDistro;
 
   @override
   State<_DePickerSheet> createState() => _DePickerSheetState();
@@ -44,20 +58,12 @@ class _DePickerSheetState extends State<_DePickerSheet> {
         Icons.desktop_windows_rounded,
       ),
       (
-        DesktopEnvironment.openbox,
-        'Minimal (Openbox)',
-        'Fastest & lightest window manager with essential apps.',
-        'Lightest',
-        const Color(0xFF3584E4),
-        Icons.apps_rounded,
-      ),
-      (
         DesktopEnvironment.plasmaMobile,
-        'Plasma Mobile',
-        'Nested KWin Wayland. First start installs KDE packages.',
-        'Experimental',
+        'KDE Plasma',
+        'Full KDE desktop running directly on X11.',
+        'Desktop',
         const Color(0xFF3584E4),
-        Icons.phone_android_rounded,
+        Icons.desktop_mac_rounded,
       ),
       (
         DesktopEnvironment.phosh,
@@ -241,6 +247,53 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                 ),
               ),
             ),
+            if (widget.distroInstalled && widget.onRemoveDistro != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    foregroundColor: scheme.error,
+                    side: BorderSide(
+                      color: scheme.error.withValues(alpha: 0.45),
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text('Remove ${widget.distro.name}?'),
+                        content: Text(
+                          'This removes ${widget.distro.name} and its installed desktop so you can start fresh.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.error,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Remove'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    Navigator.pop(context);
+                    await widget.onRemoveDistro!();
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: Text('Remove ${widget.distro.name} & DE'),
+                ),
+              ),
+            ],
           ],
         ),
       ),

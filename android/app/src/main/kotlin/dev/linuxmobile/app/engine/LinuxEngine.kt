@@ -232,6 +232,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val rootfsDir = installer.distroDir(distroId)
         val hasXfce = File(rootfsDir, "usr/bin/startxfce4").exists()
         val sessionCmd = when (requestedDe) {
+            "plasma-mobile" -> "XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE exec startplasma-x11"
             in mobilePackages -> {
                 val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
                 context.assets.open(script.name).use { input ->
@@ -614,7 +615,7 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("clipboardEnable", "true")
             putExtra("fullscreen", "true")
             val de = (config["desktopEnvironment"] as? String) ?: "xfce4"
-            val orientation = if (de == "phosh" || de == "plasma-mobile") "portrait" else "landscape"
+            val orientation = if (de == "phosh") "portrait" else "landscape"
             putExtra("forceOrientation", orientation)
         }
         context.sendBroadcast(intent)

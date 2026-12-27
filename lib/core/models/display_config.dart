@@ -34,10 +34,9 @@ enum GpuMode {
 
 enum DesktopEnvironment {
   xfce4('xfce4', 'XFCE4'),
-  plasmaMobile('plasma-mobile', 'Plasma Mobile'),
+  plasmaMobile('plasma-mobile', 'KDE Plasma'),
   phosh('phosh', 'Phosh'),
-  gnomeWayland('gnome-wayland', 'GNOME Wayland'),
-  openbox('openbox', 'Minimal');
+  gnomeWayland('gnome-wayland', 'GNOME Wayland');
 
   const DesktopEnvironment(this.code, this.label);
   final String code;

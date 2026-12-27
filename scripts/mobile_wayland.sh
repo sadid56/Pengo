@@ -25,7 +25,12 @@ case "$1" in
     if [ ! -x "$phosh_bin" ] && [ -x /usr/bin/phosh ]; then
       phosh_bin="/usr/bin/phosh"
     fi
-    exec phoc -E "$phosh_bin"
+    cat > /tmp/phoc.ini <<EOF
+[output:X11-1]
+mode = ${width:-720}x${height:-1600}
+scale = 2
+EOF
+    exec phoc -C /tmp/phoc.ini -E "$phosh_bin --unlocked"
     ;;
   gnome-wayland)
     export XDG_CURRENT_DESKTOP=GNOME MUTTER_DEBUG_DUMMY_MODE_SPECS="${width:-720}x${height:-1280}"

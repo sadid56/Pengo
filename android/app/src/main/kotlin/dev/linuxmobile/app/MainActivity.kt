@@ -186,8 +186,7 @@ class MainActivity : FlutterActivity() {
                     result.success(engine.snapshot(distroId))
                 }
                 "getSystemStats" -> {
-                    val distroId = call.argument<String>("distroId") ?: "debian-gnome"
-                    engine.getSystemStatsAsync(distroId) { stats ->
+                    engine.getSystemStatsAsync { stats ->
                         mainHandler.post {
                             runCatching { result.success(stats) }
                         }
@@ -227,8 +226,14 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "stopSession" -> {
-                    engine.stopSession()
-                    result.success(null)
+                    engine.stopSession { outcome ->
+                        mainHandler.post {
+                            outcome.fold(
+                                onSuccess = { result.success(null) },
+                                onFailure = { result.error("SESSION_ERROR", it.message, null) },
+                            )
+                        }
+                    }
                 }
                 "cancelInstall" -> {
                     val distroId = call.argument<String>("distroId")!!
@@ -262,6 +267,17 @@ class MainActivity : FlutterActivity() {
                     engine.applyPointerPrefs(config)
                     result.success(null)
                 }
+                "terminalConfig" -> {
+                    engine.terminalConfig(call.argument<String>("distroId")!!,
+                        call.argument<Boolean>("root") == true) { outcome ->
+                        mainHandler.post {
+                            outcome.fold(
+                                onSuccess = { result.success(it) },
+                                onFailure = { result.error("TERMINAL_ERROR", it.message, null) },
+                            )
+                        }
+                    }
+                }
                 "runShellCommand" -> {
                     val distroId = call.argument<String>("distroId")!!
                     val command = call.argument<String>("command")!!
@@ -270,8 +286,14 @@ class MainActivity : FlutterActivity() {
                 }
                 "removeDistro" -> {
                     val distroId = call.argument<String>("distroId")!!
-                    engine.removeDistro(distroId)
-                    result.success(null)
+                    engine.removeDistro(distroId) { outcome ->
+                        mainHandler.post {
+                            outcome.fold(
+                                onSuccess = { result.success(null) },
+                                onFailure = { result.error("SESSION_ERROR", it.message, null) },
+                            )
+                        }
+                    }
                 }
                 else -> result.notImplemented()
             }

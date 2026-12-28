@@ -40,6 +40,7 @@ class ProotCommandBuilder(private val context: Context) {
         rootfsDir: File,
         command: List<String>,
         asRoot: Boolean = false,
+        killOnExit: Boolean = false,
         displayConfig: Map<String, Any?> = emptyMap(),
     ): ProcessBuilder {
         val fakeProcDir = File(context.filesDir, "fake_proc").apply { mkdirs() }
@@ -83,6 +84,7 @@ class ProotCommandBuilder(private val context: Context) {
             args.addAll(listOf("-i", "1050:1050"))
         }
 
+        if (killOnExit) args.add("--kill-on-exit")
         args.addAll(command)
 
         val pb = ProcessBuilder(args)
@@ -144,7 +146,6 @@ class ProotCommandBuilder(private val context: Context) {
                 env["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
                 env["TU_DEBUG"] = "noconform"
             }
-            "virgl" -> env["GALLIUM_DRIVER"] = "virpipe"
         }
 
         return pb

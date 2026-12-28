@@ -1,16 +1,42 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/shell/navigation_shell.dart';
-import 'package:linux_mobile/app/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
-class LinuxMobileApp extends StatelessWidget {
+import 'package:linux_mobile/app/navigation_shell.dart';
+import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/design_system/design.dart';
+import 'package:linux_mobile/design_system/theme.dart';
+
+class LinuxMobileApp extends StatefulWidget {
   const LinuxMobileApp({super.key, required this.controller});
 
   final LinuxController controller;
 
   @override
+  State<LinuxMobileApp> createState() => _LinuxMobileAppState();
+}
+
+class _LinuxMobileAppState extends State<LinuxMobileApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        widget.controller.refreshStatus();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -34,9 +60,12 @@ class LinuxMobileApp extends StatelessWidget {
                   isDark ? Brightness.light : Brightness.dark,
               systemNavigationBarContrastEnforced: false,
             );
-            return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: overlay,
-              child: child ?? const SizedBox.shrink(),
+            return AppMotion(
+              enabled: controller.animationsEnabled,
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: overlay,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: NavigationShell(controller: controller),

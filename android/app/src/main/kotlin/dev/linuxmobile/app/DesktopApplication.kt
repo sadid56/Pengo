@@ -114,29 +114,29 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         )
 
         val handler = Handler(Looper.getMainLooper())
-        var ticks = 0
+        val started = android.os.SystemClock.elapsedRealtime()
         val dismiss = {
             if (overlay.parent != null) {
                 overlay.animate()
                     .alpha(0f)
-                    .setDuration(260)
+                    .setDuration(140)
                     .withEndAction { decor.removeView(overlay) }
                     .start()
             }
         }
         val check = object : Runnable {
             override fun run() {
-                ticks++
+                if (activity.isFinishing || activity.isDestroyed || overlay.parent == null) return
                 val ready = runCatching { activity.lorieView.connected() }.getOrDefault(false)
-                if (activity.isFinishing || activity.isDestroyed) return
-                if ((ready && ticks >= 6) || ticks >= 50) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - started
+                if (ready || elapsed >= 15_000L) {
                     dismiss()
                 } else {
-                    handler.postDelayed(this, 300)
+                    handler.postDelayed(this, if (elapsed < 1000) 50L else 250L)
                 }
             }
         }
-        handler.postDelayed(check, 300)
+        overlay.postOnAnimation(check)
     }
 
     private var keyboard: KeyboardHint? = null
@@ -178,28 +178,31 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     companion object {
         internal const val TAG_KBD_BTN = "lm_kbd_toggle"
         private const val TAG_LOADING = "lm_loading_overlay"
-        @Volatile
+        // Accessed only on the main looper. finish() returns before onDestroy.
         private var displayRef: java.lang.ref.WeakReference<DisplayActivity>? = null
-        @Volatile
-        private var closingProgrammatically = false
+        private val pending = java.util.WeakHashMap<DisplayActivity, java.util.concurrent.CountDownLatch>()
 
-        fun closeDisplay() {
-            val activity = displayRef?.get() ?: return
-            displayRef = null
-            closingProgrammatically = true
-            activity.runOnUiThread {
-                try {
-                    if (!activity.isFinishing && !activity.isDestroyed) {
-                        activity.finish()
-                    }
-                } finally {
-                    closingProgrammatically = false
+        fun closeDisplayAndWait() {
+            check(Looper.myLooper() != Looper.getMainLooper())
+            val closed = java.util.concurrent.CountDownLatch(1)
+            Handler(Looper.getMainLooper()).post {
+                val activity = displayRef?.get()
+                if (activity == null || activity.isDestroyed) {
+                    closed.countDown()
+                } else {
+                    pending[activity] = closed
+                    if (!activity.isFinishing) activity.finish()
                 }
+            }
+            check(closed.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                "Desktop is still closing. Please retry."
             }
         }
     }
 
-    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+    override fun onActivityCreated(activity: Activity, state: Bundle?) {
+        if (activity is DisplayActivity) displayRef = java.lang.ref.WeakReference(activity)
+    }
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityPaused(activity: Activity) {
         if (activity is DisplayActivity) {
@@ -213,10 +216,14 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) {
         if (activity !is DisplayActivity) return
-        if (displayRef?.get() === activity) {
+        val current = displayRef?.get() === activity
+        if (current) {
             displayRef = null
         }
-        if (activity.isFinishing && !closingProgrammatically) {
+        val closed = pending.remove(activity)
+        // Let Android finish tearing down the window after the lifecycle callback.
+        if (closed != null) Handler(Looper.getMainLooper()).post { closed.countDown() }
+        if (current && activity.isFinishing && closed == null) {
             runCatching {
                 dev.linuxmobile.app.engine.LinuxEngine
                     .getInstance(activity.applicationContext)

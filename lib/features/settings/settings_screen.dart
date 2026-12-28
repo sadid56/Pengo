@@ -1,8 +1,14 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
-import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:linux_mobile/design_system/design.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
+import 'package:linux_mobile/features/settings/widgets/gpu_picker_sheet.dart';
+import 'package:linux_mobile/features/settings/widgets/reset_distro_dialog.dart';
+import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
+import 'package:linux_mobile/features/settings/widgets/theme_option_tile.dart';
+import 'package:linux_mobile/design_system/desktop_header.dart';
+import 'package:linux_mobile/design_system/sections.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -16,305 +22,277 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final config = controller.displayConfig;
+    final profile = controller.activeProfile;
     final scheme = Theme.of(context).colorScheme;
+    final isRemovingActive =
+        controller.removingDistroId == controller.activeContainerId ||
+            controller.removingDistroId == profile.id;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: AppLayout.page,
         children: [
-          const _SectionLabel('Mobile Display & Touch'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Reduce desktop resolution'),
-                    subtitle: const Text(
-                      'Off uses native pixels for sharp text. On renders fewer pixels for smoother motion but can soften text.',
-                    ),
-                    value: config.reduceResolution,
-                    onChanged: (value) => controller.updateDisplayConfig(
-                      config.copyWith(reduceResolution: value),
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'UI Scale (HiDPI)',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        '${config.scalePercent}% (GDK ${config.gdkScale}x)',
-                        style: TextStyle(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: config.scalePercent.toDouble().clamp(100.0, 300.0),
-                    min: 100,
-                    max: 300,
-                    divisions: 8,
-                    label: '${config.scalePercent}%',
-                    onChanged: (value) {
-                      controller.updateDisplayConfig(
-                        config.copyWith(scalePercent: value.round()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Input Mode',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<TouchInputMode>(
-                      segments: TouchInputMode.values
-                          .map(
-                            (mode) => ButtonSegment(
-                              value: mode,
-                              label: Text(mode.label),
-                            ),
-                          )
-                          .toList(),
-                      selected: {config.touchMode},
-                      onSelectionChanged: (selection) {
+            child: DesktopHeader(
+              controller: controller,
+              subtitle: profile.versionLabel,
+            ),
+          ),
+          AppLayout.sectionGap,
+          const SectionHeading('Appearance'),
+          SectionCard(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ThemeOptionTile(
+                      label: 'Auto',
+                      icon: Icons.brightness_auto_rounded,
+                      selected: controller.themeMode == ThemeMode.system,
+                      onTap: () {
                         HapticFeedback.selectionClick();
-                        controller.updateDisplayConfig(
-                          config.copyWith(touchMode: selection.first),
-                        );
+                        controller.updateThemeMode(ThemeMode.system);
                       },
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    ThemeOptionTile(
+                      label: 'Light',
+                      icon: Icons.light_mode_rounded,
+                      selected: controller.themeMode == ThemeMode.light,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        controller.updateThemeMode(ThemeMode.light);
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    ThemeOptionTile(
+                      label: 'Dark',
+                      icon: Icons.dark_mode_rounded,
+                      selected: controller.themeMode == ThemeMode.dark,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        controller.updateThemeMode(ThemeMode.dark);
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.animation_rounded,
+                iconColor: scheme.primary,
+                title: 'Animations',
+                subtitle: 'Subtle motion on tabs, cards, and status indicators',
+                value: controller.animationsEnabled,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateAnimationsEnabled(value);
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Trackpad & Gestures'),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('Three-finger shortcuts'),
-                  subtitle: const Text(
-                    'Tap to show the keyboard button. Swipe up for Super, down for Escape, or sideways to switch apps. Disable to pass all touches to Linux.',
-                  ),
-                  value: config.shortcuts,
-                  onChanged: (value) => controller.updateDisplayConfig(
+          AppLayout.sectionGap,
+          const SectionHeading('Display & input'),
+          DisplayInputSection(controller: controller),
+          AppLayout.sectionGap,
+          const SectionHeading('Trackpad & gestures'),
+          SectionCard(
+            children: [
+              SettingsSwitchRow(
+                icon: Icons.swipe_rounded,
+                iconColor: scheme.tertiary,
+                title: 'Three-finger shortcuts',
+                subtitle:
+                    'Tap for the keyboard hint. Swipe up for Super, down for Escape or sideways to switch apps.',
+                value: config.shortcuts,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(shortcuts: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Mouse Helper'),
-                  subtitle: const Text(
-                    'Show tap and right-click buttons in Trackpad mode',
-                  ),
-                  value: config.mouseHelper,
-                  onChanged: (value) => controller.updateDisplayConfig(
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.ads_click_rounded,
+                iconColor: scheme.success,
+                title: 'Mouse helper',
+                subtitle: 'Show tap and right-click buttons in Trackpad mode',
+                value: config.mouseHelper,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(mouseHelper: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Tap to Move'),
-                  subtitle: const Text('Tap the touchpad to move the cursor'),
-                  value: config.tapToMove,
-                  onChanged: (value) => controller.updateDisplayConfig(
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.near_me_rounded,
+                iconColor: scheme.primary,
+                title: 'Tap to move',
+                subtitle: 'Tap the touchpad to move the cursor',
+                value: config.tapToMove,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(tapToMove: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Scale Touchpad'),
-                  subtitle: const Text(
-                    'Match touchpad sensitivity to display scaling',
-                  ),
-                  value: config.scaleTouchpad,
-                  onChanged: (value) => controller.updateDisplayConfig(
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.open_with_rounded,
+                iconColor: scheme.warning,
+                title: 'Scale touchpad',
+                subtitle: 'Match touchpad sensitivity to display scaling',
+                value: config.scaleTouchpad,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(scaleTouchpad: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Invert Scrolling'),
-                  subtitle: const Text('Reverse two-finger scroll direction'),
-                  value: config.invertScrolling,
-                  onChanged: (value) => controller.updateDisplayConfig(
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.swap_vert_rounded,
+                iconColor: scheme.tertiary,
+                title: 'Invert scrolling',
+                subtitle: 'Reverse two-finger scroll direction',
+                value: config.invertScrolling,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(invertScrolling: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Pointer Capture'),
-                  subtitle: const Text(
-                    'Capture pointer for games and apps that request it',
-                  ),
-                  value: config.pointerCapture,
-                  onChanged: (value) => controller.updateDisplayConfig(
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.gamepad_rounded,
+                iconColor: scheme.primary,
+                title: 'Pointer capture',
+                subtitle: 'Capture pointer for games and apps that request it',
+                value: config.pointerCapture,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
                     config.copyWith(pointerCapture: value),
-                  ),
-                ),
-              ],
-            ),
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Graphics & Audio'),
-          Card(
-            child: Column(
+          AppLayout.sectionGap,
+          const SectionHeading('Graphics & audio'),
+          SectionCard(
+            children: [
+              AppActionRow(
+                icon: Icons.memory_rounded,
+                iconColor: scheme.primary,
+                title: 'GPU acceleration',
+                subtitle: config.gpuMode.label,
+                trailing: Icon(
+                  Icons.expand_more_rounded,
+                  color: scheme.onSurfaceVariant,
+                ),
+                onTap: () async {
+                  final picked = await showGpuModePicker(
+                    context,
+                    current: config.gpuMode,
+                  );
+                  if (picked == null || picked == config.gpuMode) return;
+                  await controller.updateDisplayConfig(
+                    config.copyWith(gpuMode: picked),
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.volume_up_rounded,
+                iconColor: scheme.success,
+                title: 'PulseAudio bridge',
+                subtitle: 'Route Linux audio to Android output',
+                value: config.audioEnabled,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
+                    config.copyWith(audioEnabled: value),
+                  );
+                },
+              ),
+            ],
+          ),
+          AppLayout.sectionGap,
+          const SectionHeading('Android settings'),
+          SectionCard(
+            children: [
+              AppActionRow(
+                icon: Icons.terminal_rounded,
+                iconColor: scheme.primary,
+                title: 'Android 12+ process limit',
+                subtitle:
+                    'Copy an ADB command to change the system-wide process limit',
+                trailing: IconButton.filledTonal(
+                  onPressed: () => _copyAdbCommand(context),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  tooltip: 'Copy ADB command',
+                ),
+                onTap: () => _copyAdbCommand(context),
+              ),
+              const SectionDivider(),
+              AppActionRow(
+                icon: Icons.battery_saver_rounded,
+                iconColor: scheme.warning,
+                title: AppCopy.backgroundTitle,
+                subtitle: AppCopy.backgroundHint,
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                onTap: controller.openBatterySettings,
+              ),
+            ],
+          ),
+          if (controller.snapshot.distroInstalled || isRemovingActive) ...[
+            AppLayout.sectionGap,
+            const SectionHeading('Storage'),
+            SectionCard(
               children: [
-                ListTile(
-                  title: const Text('GPU Acceleration'),
-                  subtitle: Text(config.gpuMode.label),
-                  trailing: DropdownButton<GpuMode>(
-                    value: config.gpuMode,
-                    underline: const SizedBox.shrink(),
-                    items: GpuMode.values
-                        .map(
-                          (mode) => DropdownMenuItem(
-                            value: mode,
-                            child: Text(mode.label),
+                AppActionRow(
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: scheme.error,
+                  title: isRemovingActive
+                      ? 'Removing ${profile.name}...'
+                      : 'Remove ${profile.name} desktop',
+                  titleColor: scheme.error,
+                  subtitle:
+                      'Deletes the installed ${controller.displayConfig.desktopEnvironment.label} container and its files',
+                  trailing: isRemovingActive
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.error,
                           ),
                         )
-                        .toList(),
-                    onChanged: (mode) {
-                      if (mode == null) return;
-                      controller.updateDisplayConfig(
-                        config.copyWith(gpuMode: mode),
-                      );
-                    },
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('Borderless Mobile Windows'),
-                  subtitle: const Text('Maximize GTK4 apps without titlebars'),
-                  value: config.borderlessApps,
-                  onChanged: (value) => controller.updateDisplayConfig(
-                    config.copyWith(borderlessApps: value),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text('PulseAudio Bridge'),
-                  subtitle: const Text('Route Linux audio to Android output'),
-                  value: config.audioEnabled,
-                  onChanged: (value) => controller.updateDisplayConfig(
-                    config.copyWith(audioEnabled: value),
-                  ),
+                      : Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: scheme.error,
+                        ),
+                  onTap: controller.busy ||
+                          controller.isInstalling ||
+                          controller.removingDistroId != null
+                      ? null
+                      : () => confirmResetDistro(context, controller),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Appearance'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {controller.themeMode},
-                  onSelectionChanged: (selection) {
-                    controller.updateThemeMode(selection.first);
-                  },
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const _SectionLabel('Android 12+ Stability'),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  title: const Text(
-                    'Disable Phantom Process Killer',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Prevents Android from terminating Linux with Signal 9 when more than 32 background processes spawn.',
-                    ),
-                  ),
-                  trailing: IconButton.filledTonal(
-                    onPressed: () {
-                      Clipboard.setData(
-                        const ClipboardData(text: _phantomFixCommand),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('ADB command copied')),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_rounded),
-                    tooltip: 'Copy ADB command',
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  title: const Text(
-                    'Background Downloads',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'Set battery usage to Unrestricted so installs keep running when you switch apps.',
-                    ),
-                  ),
-                  trailing: IconButton.filledTonal(
-                    onPressed: controller.openBatterySettings,
-                    icon: const Icon(Icons.battery_saver_rounded),
-                    tooltip: 'Open battery settings',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (controller.snapshot.distroInstalled ||
-              controller.removingDistroId == controller.activeProfile.id) ...[
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.error,
-                side: BorderSide(color: scheme.error.withValues(alpha: 0.5)),
-              ),
-              onPressed: controller.removingDistroId != null
-                  ? null
-                  : () => _confirmReset(context),
-              icon: controller.removingDistroId == controller.activeProfile.id
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: scheme.error,
-                      ),
-                    )
-                  : const Icon(Icons.delete_outline_rounded),
-              label: Text(
-                controller.removingDistroId == controller.activeProfile.id
-                    ? 'Removing ${controller.activeProfile.name}...'
-                    : 'Remove ${controller.activeProfile.name} Rootfs',
-              ),
             ),
           ],
         ],
@@ -322,80 +300,11 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmReset(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${controller.activeProfile.name}?'),
-        content: Text(
-          'This deletes the installed root filesystem and all files inside the ${controller.activeProfile.name} container.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) return;
-    final name = controller.activeProfile.name;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text('Removing $name…'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Deleting container files. This may take a few seconds.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-              const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: const LinearProgressIndicator(minHeight: 6),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    await controller.removeActiveDistro();
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
+  void _copyAdbCommand(BuildContext context) {
+    HapticFeedback.lightImpact();
+    Clipboard.setData(const ClipboardData(text: _phantomFixCommand));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name removed')),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
+      const SnackBar(content: Text('ADB command copied')),
     );
   }
 }

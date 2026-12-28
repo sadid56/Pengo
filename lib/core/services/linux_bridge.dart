@@ -1,3 +1,4 @@
+import 'package:flutter_pty/flutter_pty.dart';
 import 'package:flutter/services.dart';
 
 import 'package:linux_mobile/core/models/display_config.dart';
@@ -93,6 +94,19 @@ class LinuxBridge {
     await _methodChannel.invokeMethod<void>('applyPointerPrefs', {
       'config': config.toMap(),
     });
+  }
+
+  Future<Map<String, dynamic>> terminalConfig(String id, bool root) async =>
+      (await _methodChannel.invokeMapMethod<String, dynamic>(
+          'terminalConfig', {'distroId': id, 'root': root}))!;
+
+  Pty openPty(Map<String, dynamic> config, int rows, int columns) {
+    final argv = List<String>.from(config['argv']);
+    return Pty.start(argv.first,
+        arguments: argv.sublist(1),
+        environment: Map<String, String>.from(config['env']),
+        rows: rows,
+        columns: columns);
   }
 
   Future<void> runShellCommand({

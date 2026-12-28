@@ -62,11 +62,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-// fwcd Kotlin Language Server 1.3.13 embeds Kotlin 2.1 and cannot read
-// 2.4 stdlib metadata. Only adjust its standalone dependency query.
-if (gradle.startParameter.taskNames.singleOrNull()?.substringAfterLast(':') == "kotlinLSPProjectDeps") {
-    configurations.configureEach {
-        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.21")
-    }
-}

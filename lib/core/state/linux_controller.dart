@@ -1,3 +1,4 @@
+import 'package:linux_mobile/core/services/terminal_session.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,9 @@ class LinuxController extends ChangeNotifier {
   LinuxController(this._bridge);
 
   final LinuxBridge _bridge;
+  final _shells = <String, TerminalSession>{};
+  TerminalSession get terminal => _shells.putIfAbsent(
+      activeContainerId, () => TerminalSession(_bridge, activeContainerId));
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
   DistroProfile activeProfile = DistroProfile.debian;
@@ -19,6 +23,7 @@ class LinuxController extends ChangeNotifier {
   DisplayConfig displayConfig = const DisplayConfig();
   DistroInstallState installState = DistroInstallState.notInstalled;
   ThemeMode themeMode = ThemeMode.system;
+  bool animationsEnabled = true;
 
   double progress = 0;
   String statusMessage = 'Ready to set up Debian';
@@ -28,8 +33,8 @@ class LinuxController extends ChangeNotifier {
 
   final List<String> _logs = <String>[];
   List<String> get logs => List.unmodifiable(_logs);
-  int _logVersion = 0;
-  int get logVersion => _logVersion;
+  final logVersion = ValueNotifier<int>(0);
+  bool _useDeviceResolutionDefault = false;
 
   bool get isReady =>
       snapshot.distroInstalled && installState == DistroInstallState.ready;
@@ -60,6 +65,7 @@ class LinuxController extends ChangeNotifier {
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     _preferNative = false;
+    _useDeviceResolutionDefault = !prefs.containsKey('reduceResolution');
     activeProfile = DistroProfile.byId(prefs.getString('activeDistroId'));
     displayConfig = DisplayConfig(
       shortcuts: prefs.getBool('shortcuts') ?? true,
@@ -70,7 +76,6 @@ class LinuxController extends ChangeNotifier {
       desktopEnvironment:
           DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment')),
       audioEnabled: prefs.getBool('audioEnabled') ?? true,
-      borderlessApps: prefs.getBool('borderlessApps') ?? true,
       displayTarget: prefs.getString('displayTarget') ?? ':0',
       mouseHelper: prefs.getBool('mouseHelper') ?? false,
       tapToMove: prefs.getBool('tapToMove') ?? true,
@@ -84,12 +89,14 @@ class LinuxController extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    animationsEnabled = prefs.getBool('animationsEnabled') ?? true;
   }
 
   Future<void> selectDistro(DistroProfile profile) async {
     if (isInstalling || busy) return;
     if (activeProfile.id == profile.id) return;
     activeProfile = profile;
+    _resetDesktop();
     final currentDe = displayConfig.desktopEnvironment;
     final nextDe =
         profile.id == 'kali' && currentDe != DesktopEnvironment.openbox
@@ -125,6 +132,8 @@ class LinuxController extends ChangeNotifier {
         updated.shortcuts != displayConfig.shortcuts ||
         updated.reduceResolution != displayConfig.reduceResolution ||
         updated.scaleTouchpad != displayConfig.scaleTouchpad;
+    if (deChanged) _resetDesktop();
+    _useDeviceResolutionDefault = false;
     displayConfig = updated;
     notifyListeners();
     if (deChanged) {
@@ -143,7 +152,6 @@ class LinuxController extends ChangeNotifier {
       updated.desktopEnvironment.code,
     );
     await prefs.setBool('audioEnabled', updated.audioEnabled);
-    await prefs.setBool('borderlessApps', updated.borderlessApps);
     await prefs.setString('displayTarget', updated.displayTarget);
     await prefs.setBool('mouseHelper', updated.mouseHelper);
     await prefs.setBool('tapToMove', updated.tapToMove);
@@ -159,12 +167,46 @@ class LinuxController extends ChangeNotifier {
     await prefs.setString('themeMode', mode.name);
   }
 
+  Future<void> updateAnimationsEnabled(bool enabled) async {
+    animationsEnabled = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('animationsEnabled', enabled);
+  }
+
   String get activeContainerId =>
       activeProfile.containerIdFor(displayConfig.desktopEnvironment);
 
+  void _resetDesktop() {
+    _checkedContainer = null;
+    snapshot = RuntimeSnapshot(
+      lowMemoryDevice: snapshot.lowMemoryDevice,
+      binariesReady: snapshot.binariesReady,
+      missingBinaries: snapshot.missingBinaries,
+      x11Installed: snapshot.x11Installed,
+      nativeReady: snapshot.nativeReady,
+      archAbi: snapshot.archAbi,
+      sessionRunning: snapshot.sessionRunning,
+    );
+    installState = DistroInstallState.notInstalled;
+    progress = 0;
+  }
+
+  String? _checkedContainer;
+  bool get checkingDesktop => _checkedContainer != activeContainerId;
+
   Future<void> refreshStatus() async {
+    final id = activeContainerId;
     try {
-      snapshot = await _bridge.getRuntimeSnapshot(activeContainerId);
+      final result = await _bridge.getRuntimeSnapshot(id);
+      if (id != activeContainerId) return;
+      snapshot = result;
+      if (_useDeviceResolutionDefault) {
+        displayConfig =
+            displayConfig.copyWith(reduceResolution: result.lowMemoryDevice);
+        _useDeviceResolutionDefault = false;
+      }
+      _checkedContainer = id;
       if (snapshot.distroInstalled) {
         installState = DistroInstallState.ready;
         statusMessage = snapshot.sessionRunning
@@ -181,8 +223,8 @@ class LinuxController extends ChangeNotifier {
         }
         if (installState != DistroInstallState.error) {
           statusMessage = snapshot.rootfsExtracted
-              ? 'Tap Start to finish setup'
-              : 'Tap Start to resume setup';
+              ? 'Tap Resume to finish setup'
+              : 'Tap Resume to resume setup';
         }
       } else if (installState == DistroInstallState.ready ||
           installState == DistroInstallState.downloading ||
@@ -235,8 +277,13 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
+  bool startingDesktop = false;
+  bool stoppingDesktop = false;
+  bool _cancelling = false;
+
   Future<void> cancelInstall() async {
     final distroId = activeContainerId;
+    _cancelling = true;
     progress = 0;
     installState = DistroInstallState.notInstalled;
     statusMessage = '';
@@ -250,11 +297,10 @@ class LinuxController extends ChangeNotifier {
     } on PlatformException catch (e) {
       errorMessage = e.message ?? 'Could not cancel setup';
       notifyListeners();
+    } finally {
+      _cancelling = false;
     }
   }
-
-  bool startingDesktop = false;
-  bool stoppingDesktop = false;
 
   Future<void> toggleSession() async {
     if (busy || isInstalling) return;
@@ -268,7 +314,6 @@ class LinuxController extends ChangeNotifier {
         stoppingDesktop = true;
         notifyListeners();
         await _bridge.stopSession();
-        await Future<void>.delayed(const Duration(milliseconds: 350));
       } else {
         if (!snapshot.distroInstalled) {
           progress = 0;
@@ -285,7 +330,7 @@ class LinuxController extends ChangeNotifier {
             throw PlatformException(
                 code: 'SETUP',
                 message: errorMessage ??
-                    'Setup did not finish. Tap Start to resume.');
+                    'Setup did not finish. Tap Resume to resume.');
           }
         }
         startingDesktop = true;
@@ -298,7 +343,11 @@ class LinuxController extends ChangeNotifier {
       }
       await refreshStatus();
     } on PlatformException catch (e) {
-      if (!snapshot.distroInstalled) installState = DistroInstallState.error;
+      if (stoppingDesktop) {
+        await refreshStatus();
+      } else if (!snapshot.distroInstalled) {
+        installState = DistroInstallState.error;
+      }
       errorMessage = e.message ?? 'Could not complete the session action';
       _appendLog('[error] ${errorMessage!}');
     } finally {
@@ -344,6 +393,14 @@ class LinuxController extends ChangeNotifier {
     _appendLog('Removing ${DistroProfile.byId(distroId).name} rootfs...');
     notifyListeners();
     try {
+      try {
+        await _shells[distroId]?.closeForRemoval();
+      } on TimeoutException {
+        throw PlatformException(
+            code: 'TERMINAL_BUSY',
+            message: 'Exit the terminal before removing this container.');
+      }
+      _shells.remove(distroId)?.dispose();
       await _bridge.removeDistro(distroId);
       if (distroId == activeContainerId) {
         installState = DistroInstallState.notInstalled;
@@ -382,8 +439,7 @@ class LinuxController extends ChangeNotifier {
 
   void clearLogs() {
     _logs.clear();
-    _logVersion++;
-    notifyListeners();
+    logVersion.value++;
   }
 
   void _handleNativeEvent(Map<String, dynamic> event) {
@@ -395,6 +451,7 @@ class LinuxController extends ChangeNotifier {
           _appendLog(line);
         }
       case 'progress':
+        if (_cancelling) return;
         final stage = event['stage'] as String?;
         final value = (event['value'] as num?)?.toDouble() ?? progress;
         final message = event['message'] as String?;
@@ -420,13 +477,16 @@ class LinuxController extends ChangeNotifier {
     if (_logs.length > 600) {
       _logs.removeRange(0, _logs.length - 600);
     }
-    _logVersion++;
-    notifyListeners();
+    logVersion.value++;
   }
 
   @override
   void dispose() {
     _eventSub?.cancel();
+    for (final shell in _shells.values) {
+      shell.dispose();
+    }
+    logVersion.dispose();
     super.dispose();
   }
 }

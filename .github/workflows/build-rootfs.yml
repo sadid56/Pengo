@@ -74,9 +74,9 @@ jobs:
               },
               {
                 de: "phosh", label: "Phosh", marker: "phosh",
-                apt: "phosh phoc gnome-settings-daemon-common gnome-settings-daemon librsvg2-common nautilus gnome-console",
-                dnf: "phosh phoc gnome-settings-daemon librsvg2 nautilus gnome-console",
-                pacman: "phosh phoc gnome-settings-daemon librsvg nautilus gnome-console"
+                apt: "phosh phoc xwayland gnome-settings-daemon-common gnome-settings-daemon librsvg2-common nautilus gnome-console",
+                dnf: "phosh phoc xorg-x11-server-Xwayland gnome-settings-daemon librsvg2 nautilus gnome-console",
+                pacman: "phosh phoc xorg-xwayland gnome-settings-daemon librsvg nautilus gnome-console"
               },
               {
                 de: "plasma", label: "KDE Plasma", marker: "plasma-mobile",

@@ -1,17 +1,21 @@
+import 'console_switch.dart';
+import 'terminal_panel.dart';
+import 'package:linux_mobile/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/home/widgets/distro_logo.dart';
+import 'package:linux_mobile/design_system/desktop_header.dart';
 
 class ConsoleScreen extends StatefulWidget {
-  const ConsoleScreen({
-    super.key,
-    required this.controller,
-    this.active = false,
-  });
+  const ConsoleScreen(
+      {super.key,
+      required this.controller,
+      this.active = false,
+      this.logRequest = 0});
 
   final LinuxController controller;
   final bool active;
+  final int logRequest;
 
   @override
   State<ConsoleScreen> createState() => _ConsoleScreenState();
@@ -19,20 +23,15 @@ class ConsoleScreen extends StatefulWidget {
 
 class _ConsoleScreenState extends State<ConsoleScreen>
     with AutomaticKeepAliveClientMixin<ConsoleScreen> {
-  final _inputController = TextEditingController();
-  final _inputFocusNode = FocusNode();
-  final _scrollController = ScrollController();
-  late int _lastLogVersion;
-
-  List<(String, String)> get _quickCommands {
-    return <(String, String)>[
-      ('uname', 'uname -a'),
-      widget.controller.activeProfile.listPackagesCommand,
-      ('storage', 'df -h'),
-      ('mem', 'free -h'),
-      ('clear', ''),
-    ];
-  }
+  final _input = TextEditingController();
+  final _focus = FocusNode();
+  final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
+  bool _logsVisible = false;
+  bool _following = true;
+  bool _scheduled = false;
+  bool _searching = false;
+  String _query = '';
 
   @override
   bool get wantKeepAlive => true;
@@ -40,338 +39,435 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   @override
   void initState() {
     super.initState();
-    _lastLogVersion = widget.controller.logVersion;
-    widget.controller.addListener(_onControllerChanged);
-    if (widget.active) _scrollToBottom();
+    widget.controller.logVersion.addListener(_onLog);
+    _logsVisible = widget.logRequest > 0;
+    _follow();
   }
 
   @override
   void didUpdateWidget(covariant ConsoleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.logRequest != widget.logRequest) _logsVisible = true;
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_onControllerChanged);
-      widget.controller.addListener(_onControllerChanged);
-      _lastLogVersion = widget.controller.logVersion;
+      oldWidget.controller.logVersion.removeListener(_onLog);
+      widget.controller.logVersion.addListener(_onLog);
     }
-    if (widget.active && !oldWidget.active) {
-      _scrollToBottom();
+    if (widget.active && !oldWidget.active) _follow();
+    if (!widget.active && oldWidget.active) {
+      _focus.unfocus();
+      _searchFocus.unfocus();
     }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onControllerChanged);
-    _inputController.dispose();
-    _inputFocusNode.dispose();
-    _scrollController.dispose();
+    widget.controller.logVersion.removeListener(_onLog);
+    _input.dispose();
+    _focus.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _onControllerChanged() {
-    final version = widget.controller.logVersion;
-    if (version == _lastLogVersion) return;
-    _lastLogVersion = version;
-    if (!mounted) return;
+  void _onLog() {
+    if (!mounted || !widget.active) return;
     setState(() {});
-    if (widget.active) _scrollToBottom();
+    _follow();
   }
 
-  void _submit() {
-    final text = _inputController.text.trim();
-    if (text.isEmpty) return;
-    HapticFeedback.lightImpact();
-    _inputController.clear();
-    widget.controller.runCommand(text);
-    _scrollToBottom();
-    _inputFocusNode.requestFocus();
-  }
-
-  void _scrollToBottom() {
+  // Coalesce bursts of process output. Reading older lines pauses following.
+  void _follow() {
+    if (_scheduled || !_following || !widget.active || _searching) return;
+    _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      _scheduled = false;
+      if (!mounted ||
+          !widget.active ||
+          !_following ||
+          _searching ||
+          !_scroll.hasClients) {
+        return;
+      }
+      final end = _scroll.position.maxScrollExtent;
+      if (_scroll.offset != end) _scroll.jumpTo(end);
     });
   }
 
-  Color _lineColor(String line) {
-    final lower = line.toLowerCase();
-    if (line.startsWith(r'$ ')) return const Color(0xFF79C0FF);
-    if (lower.contains('[error]') ||
-        lower.contains('failed') ||
-        lower.contains('aborted') ||
-        lower.contains('cannot link')) {
-      return const Color(0xFFF28B82);
+  void _latest() {
+    setState(() {
+      _searching = false;
+      _query = '';
+      _following = true;
+    });
+    _follow();
+  }
+
+  void _run([String? shortcut]) {
+    final command = shortcut ?? _input.text.trim();
+    if (command.isEmpty || !widget.controller.snapshot.distroInstalled) return;
+    HapticFeedback.lightImpact();
+    _latest();
+    if (shortcut == null) {
+      _input.clear();
+      _focus.requestFocus();
     }
-    if (lower.contains('warning')) return const Color(0xFFFDD663);
-    if (lower.contains('complete') ||
-        lower.contains('socket ready') ||
-        lower.contains('already installed') ||
-        lower.contains('started ')) {
-      return const Color(0xFF81C995);
-    }
-    if (line.startsWith('[x11]') ||
-        line.startsWith('[session]') ||
-        line.startsWith('[de]') ||
-        line.startsWith('[bootstrap]')) {
-      return const Color(0xFFB39DDB);
-    }
-    return const Color(0xFFD8DEE9);
+    widget.controller.runCommand(command);
+  }
+
+  Future<void> _copy(List<String> lines) async {
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(
+          'Copied ${lines.length} ${lines.length == 1 ? "line" : "lines"}'),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final scheme = Theme.of(context).colorScheme;
-    final logs = widget.controller.logs;
-    final profile = widget.controller.activeProfile;
-    final brand = DistroLogo.brandColorFor(profile.id);
-    final running = widget.controller.snapshot.sessionRunning;
+    final controller = widget.controller;
+    if (!_logsVisible &&
+        controller.snapshot.distroInstalled &&
+        !controller.isInstalling &&
+        controller.removingDistroId != controller.activeContainerId) {
+      return TerminalPanel(
+          key: ValueKey(controller.activeContainerId),
+          session: controller.terminal,
+          distroId: controller.activeProfile.id,
+          name:
+              '${controller.activeProfile.shortName} · ${controller.displayConfig.desktopEnvironment.label}',
+          active: widget.active,
+          canStart: !controller.busy,
+          showLogs: () {
+            setState(() => _logsVisible = true);
+            _follow();
+          });
+    }
+    final logs = controller.logs;
+    final lines = _query.isEmpty
+        ? logs
+        : logs.where((line) => line.toLowerCase().contains(_query)).toList();
+    final profile = controller.activeProfile;
+    final installed = controller.snapshot.distroInstalled;
+    final enabled = installed && !controller.busy && !controller.isInstalling;
+    final (packages, packageCommand) = profile.listPackagesCommand;
+    final shortcuts = [
+      (Icons.info_outline_rounded, 'Kernel', 'uname -a'),
+      (Icons.storage_rounded, 'Storage', 'df -h'),
+      (Icons.memory_rounded, 'Memory', 'free -h'),
+      (Icons.inventory_2_outlined, packages, packageCommand),
+    ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Console',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          IconButton(
-            onPressed: logs.isEmpty
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    Clipboard.setData(ClipboardData(text: logs.join('\n')));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Logs copied')),
-                    );
-                  },
-            icon: const Icon(Icons.copy_rounded),
-            tooltip: 'Copy logs',
-          ),
-          IconButton(
-            onPressed: logs.isEmpty
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    widget.controller.clearLogs();
-                  },
-            icon: const Icon(Icons.delete_sweep_rounded),
-            tooltip: 'Clear',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0D1117),
-                borderRadius: BorderRadius.circular(24),
+    final canLeaveLogs = widget.active &&
+        (_searching || (installed && !controller.isInstalling && _logsVisible));
+    return PopScope(
+        canPop: !canLeaveLogs,
+        onPopInvokedWithResult: (popped, result) {
+          if (popped || !canLeaveLogs) return;
+          if (_searching) {
+            _latest();
+          } else {
+            setState(() => _logsVisible = false);
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: _searching
+                ? TextField(
+                    autofocus: true,
+                    focusNode: _searchFocus,
+                    decoration: const InputDecoration(
+                        hintText: 'Search logs', border: InputBorder.none),
+                    onChanged: (text) {
+                      setState(() => _query = text.trim().toLowerCase());
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                    },
+                  )
+                : Text(
+                    installed && !controller.isInstalling ? 'Logs' : 'Console'),
+            titleSpacing: 10,
+            actions: [
+              IconButton(
+                tooltip: _searching ? 'Close search' : 'Search logs',
+                icon: Icon(
+                    _searching ? Icons.close_rounded : Icons.search_rounded),
+                onPressed: _searching
+                    ? _latest
+                    : logs.isEmpty
+                        ? null
+                        : () => setState(() => _searching = true),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    color: const Color(0xFF161B22),
-                    child: Row(
-                      children: [
-                        for (final c in const [
-                          Color(0xFFFF5F56),
-                          Color(0xFFFFBD2E),
-                          Color(0xFF27C93F),
-                        ]) ...[
-                          Container(
-                            width: 9,
-                            height: 9,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'mobile@${profile.name.toLowerCase().replaceAll(' ', '')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF8B949E),
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+              IconButton(
+                tooltip: _query.isEmpty ? 'Copy logs' : 'Copy matches',
+                icon: const Icon(Icons.copy_rounded, size: 21),
+                onPressed: lines.isEmpty ? null : () => _copy(lines),
+              ),
+              if (!_searching)
+                IconButton(
+                  tooltip: 'Clear logs',
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  onPressed: logs.isEmpty
+                      ? null
+                      : () {
+                          _latest();
+                          controller.clearLogs();
+                        },
+                ),
+              if (!_searching && installed && !controller.isInstalling)
+                ConsoleSwitch(
+                    label: 'Terminal',
+                    onPressed: () => setState(() => _logsVisible = false)),
+            ],
+          ),
+          body: LayoutBuilder(builder: (context, constraints) {
+            final compact = constraints.maxHeight < 320;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                  AppLayout.gutter,
+                  compact ? 0 : AppLayout.pageTop,
+                  AppLayout.gutter,
+                  compact ? 4 : 14),
+              child: Column(children: [
+                Expanded(
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      if (!compact) ...[
+                        DesktopHeader(
+                          controller: controller,
+                          subtitle: _query.isEmpty
+                              ? '${lines.length} ${lines.length == 1 ? "line" : "lines"}'
+                              : '${lines.length} ${lines.length == 1 ? "match" : "matches"}',
                         ),
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: running
-                                ? const Color(0xFF2EC27E)
-                                : const Color(0xFF484F58),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${logs.length} lines',
-                          style: const TextStyle(
-                            color: Color(0xFF8B949E),
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                          ),
-                        ),
+                        Divider(height: 1, color: scheme.subtleBorder),
                       ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: logs.isEmpty
-                          ? const Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.terminal_rounded,
-                                    size: 32,
-                                    color: Color(0xFF484F58),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'Ready for commands & session logs',
-                                    style: TextStyle(
-                                      color: Color(0xFF8B949E),
-                                      fontFamily: 'monospace',
-                                      fontSize: 12.5,
+                      Expanded(
+                          child: Stack(children: [
+                        Positioned.fill(
+                            child: lines.isEmpty
+                                ? _EmptyOutput(
+                                    filtered: _query.isNotEmpty,
+                                    installed: installed)
+                                : NotificationListener<
+                                    ScrollUpdateNotification>(
+                                    onNotification: (event) {
+                                      if (event.depth == 0 &&
+                                          event.dragDetails != null &&
+                                          !_searching) {
+                                        final nearEnd =
+                                            event.metrics.extentAfter < 24;
+                                        if (_following != nearEnd) {
+                                          setState(() => _following = nearEnd);
+                                        }
+                                      }
+                                      return false;
+                                    },
+                                    child: ListView.builder(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          14, 10, 14, 16),
+                                      controller: _scroll,
+                                      itemCount: lines.length,
+                                      itemBuilder: (_, index) =>
+                                          _LogLine(lines[index]),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              controller: _scrollController,
-                              itemCount: logs.length,
-                              itemBuilder: (_, index) {
-                                final line = logs[index];
-                                return SelectableText(
-                                  line,
-                                  style: TextStyle(
-                                    color: _lineColor(line),
-                                    fontFamily: 'monospace',
-                                    fontSize: 12.5,
-                                    height: 1.5,
-                                  ),
-                                );
-                              },
+                                  )),
+                        if (!_following && !_searching && lines.isNotEmpty)
+                          Positioned(
+                            bottom: 10,
+                            right: 12,
+                            child: FilledButton.tonalIcon(
+                              style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 36),
+                                  shape: const StadiumBorder()),
+                              onPressed: _latest,
+                              icon: const Icon(Icons.arrow_downward_rounded,
+                                  size: 16),
+                              label: const Text('Latest'),
                             ),
+                          ),
+                      ])),
+                    ]),
+                  ),
+                ),
+                if (installed && !compact && !_searching) ...[
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    for (final (icon, label, command) in shortcuts) ...[
+                      if (command != shortcuts.first.$3)
+                        const SizedBox(width: 8),
+                      Expanded(
+                          child: Tooltip(
+                        message: command,
+                        child: TextButton(
+                          onPressed: enabled ? () => _run(command) : null,
+                          style: TextButton.styleFrom(
+                            backgroundColor: scheme.surfaceContainerLow,
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 9, horizontal: 4),
+                            shape: const RoundedRectangleBorder(
+                                borderRadius: AppLayout.control),
+                          ),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(icon, size: 19),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(label,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium)),
+                          ]),
+                        ),
+                      )),
+                    ],
+                  ]),
+                ],
+                if (!_searching) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: AppLayout.card,
+                      border: Border.all(color: scheme.subtleBorder),
                     ),
+                    padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
+                    child: Row(children: [
+                      Icon(Icons.terminal_rounded,
+                          color: enabled ? scheme.primary : scheme.outline,
+                          size: 22),
+                      const SizedBox(width: AppLayout.gridGap),
+                      Expanded(
+                          child: TextField(
+                        controller: _input,
+                        focusNode: _focus,
+                        enabled: enabled,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        smartDashesType: SmartDashesType.disabled,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _run(),
+                        style: const TextStyle(
+                            fontFamily: 'monospace', fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: installed
+                              ? 'Run a command'
+                              : 'Install ${profile.shortName} first',
+                          hintStyle: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      )),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _input,
+                        builder: (_, value, __) => IconButton.filled(
+                          tooltip: 'Run command',
+                          onPressed: enabled && value.text.trim().isNotEmpty
+                              ? () => _run()
+                              : null,
+                          icon: const Icon(Icons.arrow_upward_rounded),
+                        ),
+                      ),
+                    ]),
                   ),
                 ],
-              ),
-            ),
-          ),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: _quickCommands.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final (label, cmd) = _quickCommands[index];
-                final isClear = cmd.isEmpty;
-                return ActionChip(
-                  shape: const StadiumBorder(),
-                  side: BorderSide.none,
-                  backgroundColor: isClear
-                      ? scheme.surfaceContainerHighest.withValues(alpha: 0.65)
-                      : scheme.surfaceContainerLow,
-                  label: Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isClear ? scheme.error : scheme.onSurface,
-                    ),
-                  ),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    if (isClear) {
-                      widget.controller.clearLogs();
-                    } else {
-                      widget.controller.runCommand(cmd);
-                      _scrollToBottom();
-                    }
-                  },
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _inputController,
-                    focusNode: _inputFocusNode,
-                    enabled: widget.controller.snapshot.distroInstalled,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _submit(),
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 13.5,
-                    ),
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(
-                        Icons.chevron_right_rounded,
-                        color: widget.controller.snapshot.distroInstalled
-                            ? brand
-                            : scheme.outlineVariant,
-                      ),
-                      hintText: widget.controller.snapshot.distroInstalled
-                          ? 'Run command...'
-                          : 'Install ${profile.name} first',
-                      filled: true,
-                      fillColor: scheme.surfaceContainerLow,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                IconButton.filled(
-                  onPressed: widget.controller.snapshot.distroInstalled
-                      ? _submit
-                      : null,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: brand,
-                    foregroundColor: Colors.white,
-                    shape: const CircleBorder(),
-                  ),
-                  icon: const Icon(Icons.arrow_upward_rounded),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+              ]),
+            );
+          }),
+        ));
+  }
+}
+
+class _EmptyOutput extends StatelessWidget {
+  const _EmptyOutput({required this.filtered, required this.installed});
+  final bool filtered;
+  final bool installed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+        child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(
+            radius: 28,
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            child: Icon(
+                filtered ? Icons.search_off_rounded : Icons.terminal_rounded,
+                size: 28)),
+        AppLayout.cardGap,
+        Text(filtered ? 'No matches' : 'No output yet',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 5),
+        Text(
+            filtered
+                ? 'Try another search.'
+                : installed
+                    ? 'Run a command or choose a shortcut below.'
+                    : 'Installation and session logs will appear here.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant)),
+      ]),
+    ));
+  }
+}
+
+class _LogLine extends StatelessWidget {
+  const _LogLine(this.line);
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final lower = line.toLowerCase();
+    final command = line.startsWith(r'$ ');
+    var color = scheme.onSurface;
+    if (command) {
+      color = scheme.primary;
+    } else if (lower.contains('[error]') ||
+        lower.contains('failed') ||
+        lower.contains('aborted') ||
+        lower.contains('cannot link')) {
+      color = scheme.error;
+    } else if (lower.contains('warning')) {
+      color = scheme.warning;
+    } else if (lower.contains('complete') ||
+        lower.contains('socket ready') ||
+        lower.contains('already installed') ||
+        lower.startsWith('started ')) {
+      color = scheme.success;
+    } else if (line.startsWith('[') && !line.startsWith('[console]')) {
+      color = scheme.tertiary;
+    }
+    return Container(
+      decoration: command
+          ? BoxDecoration(
+              color: scheme.primary.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(12))
+          : null,
+      margin: EdgeInsets.symmetric(vertical: command ? 6 : 0),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: command ? 8 : 2),
+      child: SelectableText(
+          line.startsWith('[console] ')
+              ? line.substring('[console] '.length)
+              : line,
+          style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 13,
+              height: 1.5,
+              fontWeight: command ? FontWeight.w700 : FontWeight.w400,
+              color: color)),
     );
   }
 }

@@ -17,8 +17,7 @@ enum TouchInputMode {
 enum GpuMode {
   auto('auto', 'Auto'),
   software('software', 'CPU (llvmpipe)'),
-  turnip('turnip', 'Turnip + Zink'),
-  virgl('virgl', 'VirGL');
+  turnip('turnip', 'Turnip + Zink');
 
   const GpuMode(this.code, this.label);
   final String code;
@@ -62,7 +61,6 @@ class DisplayConfig {
     this.gpuMode = GpuMode.auto,
     this.desktopEnvironment = DesktopEnvironment.openbox,
     this.audioEnabled = true,
-    this.borderlessApps = true,
     this.displayTarget = ':0',
     this.mouseHelper = false,
     this.tapToMove = true,
@@ -78,7 +76,6 @@ class DisplayConfig {
   final GpuMode gpuMode;
   final DesktopEnvironment desktopEnvironment;
   final bool audioEnabled;
-  final bool borderlessApps;
   final String displayTarget;
   final bool mouseHelper;
   final bool tapToMove;
@@ -96,7 +93,6 @@ class DisplayConfig {
     GpuMode? gpuMode,
     DesktopEnvironment? desktopEnvironment,
     bool? audioEnabled,
-    bool? borderlessApps,
     String? displayTarget,
     bool? mouseHelper,
     bool? tapToMove,
@@ -112,7 +108,6 @@ class DisplayConfig {
       gpuMode: gpuMode ?? this.gpuMode,
       desktopEnvironment: desktopEnvironment ?? this.desktopEnvironment,
       audioEnabled: audioEnabled ?? this.audioEnabled,
-      borderlessApps: borderlessApps ?? this.borderlessApps,
       displayTarget: displayTarget ?? this.displayTarget,
       mouseHelper: mouseHelper ?? this.mouseHelper,
       tapToMove: tapToMove ?? this.tapToMove,
@@ -131,7 +126,6 @@ class DisplayConfig {
         'gpuMode': gpuMode.code,
         'desktopEnvironment': desktopEnvironment.code,
         'audioEnabled': audioEnabled,
-        'borderlessApps': borderlessApps,
         'displayTarget': displayTarget,
         'mouseHelper': mouseHelper,
         'tapToMove': tapToMove,

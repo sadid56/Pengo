@@ -1,7 +1,10 @@
 """Expose window brightness to Phosh on its private session bus."""
 import os
 import sys
-from gi.repository import Gio, GLib
+try:
+    from gi.repository import Gio, GLib
+except (ImportError, ValueError):
+    sys.exit("[phosh] Python GI unavailable. Hold keyboard button for brightness.")
 
 NAME = "org.gnome.SettingsDaemon.Power"
 PATH = "/org/gnome/SettingsDaemon/Power"

@@ -1,3 +1,4 @@
+import 'package:linux_mobile/design_system/design.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -27,7 +28,7 @@ class DistroLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = brandColorFor(distroId);
     final bgColor = brand.withValues(alpha: highlighted ? 0.22 : 0.14);
-    final fgColor = brand;
+    final fgColor = Theme.of(context).colorScheme.brandInk(brand);
 
     return Container(
       width: size,

@@ -44,6 +44,11 @@ grep -q '^mode = 720x1600$' "$tmp/result"
 grep -q '^scale = 2$' "$tmp/result"
 grep -q '^theme=default$' "$tmp/result"
 [ "$(wc -c < "$XDG_RUNTIME_DIR/touch-icons/default/cursors/left_ptr")" -eq 80 ]
+# A second direct launch should reuse the cursor theme without running ln.
+printf '#!/bin/sh\nexit 42\n' > "$tmp/ln"
+chmod +x "$tmp/ln"
+WIDTH=720 launch > "$tmp/result"
+grep -q '^theme=default$' "$tmp/result"
 WIDTH=480 launch trackpad > "$tmp/result"
 grep -q '^scale = 1$' "$tmp/result"
 grep -q '^theme=normal$' "$tmp/result"

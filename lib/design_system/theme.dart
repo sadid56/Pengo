@@ -1,3 +1,4 @@
+import 'package:linux_mobile/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -59,12 +60,8 @@ class AppTheme {
         elevation: 0,
         color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: scheme.brightness == Brightness.dark
-                ? Colors.white.withValues(alpha: 0.08)
-                : scheme.outlineVariant.withValues(alpha: 0.45),
-          ),
+          borderRadius: AppLayout.card,
+          side: BorderSide(color: scheme.subtleBorder),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -72,8 +69,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppLayout.control,
           ),
           textStyle: const TextStyle(
             fontSize: 15,
@@ -85,8 +82,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppLayout.control,
           ),
         ),
       ),

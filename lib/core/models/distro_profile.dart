@@ -1,5 +1,7 @@
 import 'package:linux_mobile/core/models/display_config.dart';
 
+part 'desktops.g.dart';
+
 class DistroProfile {
   const DistroProfile({
     required this.id,
@@ -10,7 +12,6 @@ class DistroProfile {
     required this.listPackagesCommand,
     required this.environmentName,
     required this.tagline,
-    required this.bootstrapAsset,
     required this.available,
     required this.supportedDesktops,
   });
@@ -26,7 +27,6 @@ class DistroProfile {
   final (String, String) listPackagesCommand;
   final String environmentName;
   final String tagline;
-  final String bootstrapAsset;
   final bool available;
   final List<DesktopEnvironment> supportedDesktops;
 
@@ -59,15 +59,8 @@ class DistroProfile {
     listPackagesCommand: ('apt', 'dpkg -l | tail -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Trixie 13 ARM64 desktop',
-    bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
-    supportedDesktops: [
-      DesktopEnvironment.openbox,
-      DesktopEnvironment.xfce4,
-      DesktopEnvironment.lxqt,
-      DesktopEnvironment.plasmaMobile,
-      DesktopEnvironment.phosh,
-    ],
+    supportedDesktops: debianDesktops,
   );
 
   static const kali = DistroProfile(
@@ -79,12 +72,8 @@ class DistroProfile {
     listPackagesCommand: ('apt', 'dpkg -l | tail -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 security desktop',
-    bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
-    supportedDesktops: [
-      DesktopEnvironment.openbox,
-      DesktopEnvironment.xfce4,
-    ],
+    supportedDesktops: kaliDesktops,
   );
 
   static const fedora = DistroProfile(
@@ -96,13 +85,8 @@ class DistroProfile {
     listPackagesCommand: ('dnf', 'dnf list --installed | head -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
-    bootstrapAsset: 'bootstrap_fedora_gnome.sh',
     available: true,
-    supportedDesktops: [
-      DesktopEnvironment.openbox,
-      DesktopEnvironment.xfce4,
-      DesktopEnvironment.lxqt,
-    ],
+    supportedDesktops: fedoraDesktops,
   );
 
   static const arch = DistroProfile(
@@ -114,13 +98,8 @@ class DistroProfile {
     listPackagesCommand: ('pacman', 'pacman -Q | head -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 desktop',
-    bootstrapAsset: 'bootstrap_arch_gnome.sh',
     available: true,
-    supportedDesktops: [
-      DesktopEnvironment.openbox,
-      DesktopEnvironment.xfce4,
-      DesktopEnvironment.lxqt,
-    ],
+    supportedDesktops: fedoraDesktops,
   );
 
   static const catalog = <DistroProfile>[

@@ -17,14 +17,14 @@ object LogBus : EventChannel.StreamHandler {
         sink = null
     }
 
-    fun log(message: String) {
-        emit(mapOf("type" to "log", "message" to message))
+    fun log(distroId: String?, message: String) {
+        emit(mapOf("distroId" to (distroId ?: "system"), "type" to "log", "message" to message))
     }
 
-    fun progress(stage: String, value: Double, message: String) {
+    fun progress(distroId: String, stage: String, value: Double, message: String) {
         emit(
             mapOf(
-                "type" to "progress",
+                "type" to "progress", "distroId" to distroId,
                 "stage" to stage,
                 "value" to value,
                 "message" to message,

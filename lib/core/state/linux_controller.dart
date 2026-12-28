@@ -15,7 +15,9 @@ class LinuxController extends ChangeNotifier {
   final LinuxBridge _bridge;
   final _shells = <String, TerminalSession>{};
   TerminalSession get terminal => _shells.putIfAbsent(
-      activeContainerId, () => TerminalSession(_bridge, activeContainerId));
+      activeContainerId,
+      () => TerminalSession(_bridge, activeContainerId,
+          lowMemory: snapshot.lowMemoryDevice));
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
   DistroProfile activeProfile = DistroProfile.debian;
@@ -79,6 +81,10 @@ class LinuxController extends ChangeNotifier {
       );
     }
     displayConfig = DisplayConfig(
+      profile: PerformanceProfile.values.firstWhere(
+        (profile) => profile.name == prefs.getString('performanceProfile'),
+        orElse: () => PerformanceProfile.auto,
+      ),
       shortcuts: prefs.getBool('shortcuts') ?? true,
       reduceResolution: prefs.getBool('reduceResolution') ?? false,
       scalePercent: prefs.getInt('scalePercent') ?? 100,
@@ -127,9 +133,13 @@ class LinuxController extends ChangeNotifier {
   }
 
   Future<void> updateDisplayConfig(DisplayConfig updated) async {
+    if (!activeProfile.supportedDesktops.contains(updated.desktopEnvironment)) {
+      throw ArgumentError('Unsupported desktop for ${activeProfile.name}');
+    }
     final deChanged =
         updated.desktopEnvironment != displayConfig.desktopEnvironment;
-    final pointerChanged = updated.touchMode != displayConfig.touchMode ||
+    final pointerChanged = updated.profile != displayConfig.profile ||
+        updated.touchMode != displayConfig.touchMode ||
         updated.mouseHelper != displayConfig.mouseHelper ||
         updated.tapToMove != displayConfig.tapToMove ||
         updated.invertScrolling != displayConfig.invertScrolling ||
@@ -151,6 +161,7 @@ class LinuxController extends ChangeNotifier {
       await _bridge.applyPointerPrefs(updated);
     }
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('performanceProfile', updated.profile.name);
     await prefs.setBool('shortcuts', updated.shortcuts);
     await prefs.setBool('reduceResolution', updated.reduceResolution);
     await prefs.setInt('scalePercent', updated.scalePercent);
@@ -198,7 +209,8 @@ class LinuxController extends ChangeNotifier {
       x11Installed: snapshot.x11Installed,
       nativeReady: snapshot.nativeReady,
       archAbi: snapshot.archAbi,
-      sessionRunning: snapshot.sessionRunning,
+      runningContainerId: snapshot.runningContainerId,
+      sessionRunning: snapshot.runningContainerId == activeContainerId,
     );
     installState = DistroInstallState.notInstalled;
     progress = 0;
@@ -262,11 +274,17 @@ class LinuxController extends ChangeNotifier {
   bool get useNative =>
       _preferNative &&
       snapshot.nativeReady &&
+      snapshot.runningContainerId == null &&
       !snapshot.sessionRunning &&
       !isInstalling;
 
   Future<void> selectRuntime(bool native) async {
-    if (busy || isInstalling || snapshot.sessionRunning) return;
+    if (busy ||
+        isInstalling ||
+        snapshot.runningContainerId != null ||
+        snapshot.sessionRunning) {
+      return;
+    }
     _preferNative = native;
     errorMessage = null;
     notifyListeners();
@@ -316,6 +334,12 @@ class LinuxController extends ChangeNotifier {
 
   Future<void> toggleSession() async {
     if (busy || isInstalling) return;
+    final owner = snapshot.runningContainerId;
+    if (owner != null && owner != activeContainerId) {
+      errorMessage = 'Stop $owner before starting another desktop.';
+      notifyListeners();
+      return;
+    }
     busy = true;
     errorMessage = null;
     final profile = activeProfile;
@@ -325,7 +349,7 @@ class LinuxController extends ChangeNotifier {
       if (snapshot.sessionRunning) {
         stoppingDesktop = true;
         notifyListeners();
-        await _bridge.stopSession();
+        await _bridge.stopSession(activeContainerId);
       } else {
         if (!snapshot.distroInstalled) {
           progress = 0;
@@ -335,7 +359,6 @@ class LinuxController extends ChangeNotifier {
           await _bridge.installDistro(
             distroId: profile.containerIdFor(config.desktopEnvironment),
             rootfsUrl: profile.rootfsUrlFor(config.desktopEnvironment),
-            bootstrapAsset: profile.bootstrapAsset,
           );
           await refreshStatus();
           if (!snapshot.distroInstalled) {
@@ -467,6 +490,10 @@ class LinuxController extends ChangeNotifier {
           _appendLog(line, containerId: targetId);
         }
       case 'progress':
+        if (event['distroId'] != null &&
+            event['distroId'] != activeContainerId) {
+          return;
+        }
         if (_cancelling) return;
         final stage = event['stage'] as String?;
         final value = (event['value'] as num?)?.toDouble() ?? progress;

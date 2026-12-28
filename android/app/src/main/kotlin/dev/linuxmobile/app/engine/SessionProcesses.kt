@@ -109,8 +109,8 @@ internal class SessionProcesses(
 
     // Called on the same serial executor as start(). Keep stdout draining
     // until exit: Process.destroy() can close pipes without stopping PRoot.
-    fun stop() {
-        val batch = children.values.toList()
+    fun stop(container: String? = null) {
+        val batch = children.values.filter { container == null || it.container == container }
         val reached = signalGuests(batch, false)
         for (child in batch) {
             if (child.pid !in reached) signalRoot(child, false)

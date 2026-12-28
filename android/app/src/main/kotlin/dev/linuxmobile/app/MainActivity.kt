@@ -199,8 +199,7 @@ class MainActivity : FlutterActivity() {
                 "installDistro" -> {
                     val distroId = call.argument<String>("distroId")!!
                     val rootfsUrl = call.argument<String>("rootfsUrl")!!
-                    val bootstrapAsset = call.argument<String>("bootstrapAsset")!!
-                    engine.installDistro(distroId, rootfsUrl, bootstrapAsset) { outcome ->
+                    engine.installDistro(distroId, rootfsUrl) { outcome ->
                         mainHandler.post {
                             runCatching {
                                 outcome.fold(
@@ -226,7 +225,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "stopSession" -> {
-                    engine.stopSession { outcome ->
+                    engine.stopSession(call.argument<String>("distroId")!!) { outcome ->
                         mainHandler.post {
                             outcome.fold(
                                 onSuccess = { result.success(null) },

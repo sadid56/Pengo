@@ -10,6 +10,7 @@ import stat
 
 # Keep mount points and cache directories themselves. These paths are relative
 TREES = {
+    "private state": ("etc/pacman.d/gnupg", "root/.gnupg", "root/.ssh", "home/mobile/.gnupg", "home/mobile/.ssh"),
     "mounts": ("dev", "proc", "sys", "tmp"),
     "runtime": ("run", "var/tmp", "var/log", "var/lib/systemd/coredump",
                 "var/crash", "root/.cache"),
@@ -27,8 +28,9 @@ LEGAL = re.compile(r"copyright|licen[cs]e|copying|notice|whence|patent|authors|l
 
 
 def omission(path, mode):
+    if path.startswith("etc/ssh/ssh_host_") or path in {"root/.bash_history", "home/mobile/.bash_history"}:
+        return "private state"
     for prefix, reason in PREFIXES:
-        
         if path.startswith(prefix):
             if reason == "kernel firmware" and LEGAL.search(path):
                 return None

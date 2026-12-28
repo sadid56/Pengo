@@ -1,0 +1,6 @@
+busybox 1bb7f1d4c00cadd0e1117b6dd7110311b8bf749ef00b486e96cfdc11c98f8fd9 pool/main/b/busybox/busybox_1.38.0-1_aarch64.deb
+libandroid-selinux bd12262a7adbad8b827a9ac9d43576e9eb5ecf419abb5ba4cc4ba48a20b6b7b7 pool/main/liba/libandroid-selinux/libandroid-selinux_14.0.0.11-2_aarch64.deb
+libandroid-shmem 0da3a24d558b93c92bcf8d611e0826a99ff96e396b148e6cdf33b47c47c57ff6 pool/main/liba/libandroid-shmem/libandroid-shmem_0.7_aarch64.deb
+libtalloc 9e1a28ccd53d96cf3f45ee51275f006f642cada4ee551dc38a1a96d4978d753d pool/main/libt/libtalloc/libtalloc_2.6.0_aarch64.deb
+pcre2 969ac071b689f7b18aff3443270be8ad87d10c55378de7d0acae86399fb292ee pool/main/p/pcre2/pcre2_10.50_aarch64.deb
+proot 0ac16044ed235e085e9f18ad834ae96220ef46d60a81449b60a65aa18de7c5fa pool/main/p/proot/proot_5.1.107.106_aarch64.deb

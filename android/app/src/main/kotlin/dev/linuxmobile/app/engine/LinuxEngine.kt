@@ -28,7 +28,9 @@ class LinuxEngine private constructor(private val context: Context) {
         manager.isLowRamDevice || memory.totalMem in 1L..(3L * 1024 * 1024 * 1024)
     }
 
-    private val executor = Executors.newCachedThreadPool()
+    // Keep blocking child output drains separate from metrics and installation work.
+    private val executor = Executors.newFixedThreadPool(if (lowMemoryDevice) 3 else 5)
+    private val drains = Executors.newFixedThreadPool(if (lowMemoryDevice) 8 else 14)
     private val sessions = Executors.newSingleThreadExecutor()
     private val builder = ProotCommandBuilder(context)
     private val statsCollector = SystemStatsCollector(context, executor)
@@ -54,7 +56,7 @@ class LinuxEngine private constructor(private val context: Context) {
             try {
                 Os.kill(pid, if (force) OsConstants.SIGKILL else OsConstants.SIGTERM)
             } catch (e: ErrnoException) {
-                if (e.errno != OsConstants.ESRCH) LogBus.log("[stop] PID $pid: ${e.message}")
+                if (e.errno != OsConstants.ESRCH) LogBus.log(runningContainerId, "[stop] PID $pid: ${e.message}")
             }
         },
     )
@@ -63,7 +65,9 @@ class LinuxEngine private constructor(private val context: Context) {
     private var activeAppName: String? = null
 
     @Volatile
-    private var installInProgress: Boolean = false
+    private var installingId: String? = null
+    private val installInProgress get() = installingId != null
+    private var clearCancelledInstall = false
 
     @Volatile
     private var installStage: String? = null
@@ -93,7 +97,8 @@ class LinuxEngine private constructor(private val context: Context) {
 
     fun snapshot(distroId: String): Map<String, Any?> {
         val missing = builder.missingBinaries()
-        val inProgress = installInProgress
+        val owner = runningContainerId?.takeIf { isSessionRunning() }
+        val inProgress = installingId == distroId
         return mapOf(
             "lowMemoryDevice" to lowMemoryDevice,
             "nativeReady" to (Build.VERSION.SDK_INT >= 29 && listOf(
@@ -109,8 +114,9 @@ class LinuxEngine private constructor(private val context: Context) {
             "installStage" to if (inProgress) installStage else null,
             "installProgress" to if (inProgress) installProgress else 0.0,
             "installMessage" to if (inProgress) installMessage else null,
-            "sessionRunning" to isSessionRunning(),
-            "activeAppName" to activeAppName,
+            "sessionRunning" to (owner == distroId),
+            "runningContainerId" to owner,
+            "activeAppName" to activeAppName?.takeIf { owner == distroId },
             "archAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"),
         )
     }
@@ -118,13 +124,12 @@ class LinuxEngine private constructor(private val context: Context) {
     fun installDistro(
         distroId: String,
         rootfsUrl: String,
-        bootstrapAsset: String,
         onComplete: (Result<Unit>) -> Unit,
     ) {
         val label = DistroSpec.fromId(distroId).displayName
         if (installer.isInstalled(distroId)) {
-            LogBus.log("$label is already installed")
-            LogBus.progress("ready", 1.0, "$label already installed")
+            LogBus.log(distroId, "$label is already installed")
+            LogBus.progress(distroId, "ready", 1.0, "$label already installed")
             onComplete(Result.success(Unit))
             return
         }
@@ -133,7 +138,9 @@ class LinuxEngine private constructor(private val context: Context) {
                 onComplete(Result.failure(IllegalStateException("Installation already in progress")))
                 return
             }
-            installInProgress = true
+            installer.begin(distroId)
+            installingId = distroId
+            clearCancelledInstall = false
         }
         installStage = "downloading"
         installProgress = 0.0
@@ -142,19 +149,33 @@ class LinuxEngine private constructor(private val context: Context) {
         executor.execute {
             var outcome: Result<Unit> = Result.success(Unit)
             try {
-                installer.install(distroId, rootfsUrl, bootstrapAsset)
+                installer.install(distroId, rootfsUrl)
                 statsCollector.invalidateStorage()
             } catch (t: Throwable) {
                 val message = t.message ?: "Install error"
-                LogBus.log("[error] $message")
-                LogBus.progress("error", 0.0, message)
+                LogBus.log(distroId, "[error] $message")
+                LogBus.progress(distroId, "error", 0.0, message)
                 outcome = Result.failure(t)
             } finally {
                 if (!isSessionRunning()) stopForegroundService()
-                installInProgress = false
-                installStage = null
-                installProgress = 0.0
-                installMessage = null
+                // Finish writing before cleanup and keep the slot locked until it is safe to retry.
+                val clear = synchronized(this) {
+                    val requested = clearCancelledInstall
+                    clearCancelledInstall = false
+                    if (!requested) installingId = null
+                    requested
+                }
+                if (clear) {
+                    runCatching {
+                        installer.remove(distroId)
+                        File(context.filesDir, "downloads").listFiles()?.filter {
+                            it.name.startsWith("$distroId-rootfs.")
+                        }?.forEach { it.delete() }
+                        statsCollector.invalidateStorage()
+                    }.onFailure { LogBus.log(distroId, "[cancel] ${it.message}") }
+                    outcome = Result.failure(IllegalStateException("Installation cancelled"))
+                    installingId = null
+                }
                 LogBus.stateChanged()
             }
             onComplete(outcome)
@@ -181,11 +202,11 @@ class LinuxEngine private constructor(private val context: Context) {
         val marker = File(root, "var/lib/linux-mobile/$mode.ready")
         val verify = mode == "phosh"
         if (verify) {
-            val power = File(builder.sharedTmpDir, "phosh_power.py")
+            val power = RootfsArchive.member(builder.tmpDir(distroId), "phosh_power.py")
             context.assets.open(power.name).use { input ->
                 power.outputStream().use { input.copyTo(it) }
             }
-            val script = File(builder.sharedTmpDir, "mobile_wayland.sh")
+            val script = RootfsArchive.member(builder.tmpDir(distroId), "mobile_wayland.sh")
             context.assets.open(script.name).use { input ->
                 script.outputStream().use { input.copyTo(it) }
             }
@@ -196,7 +217,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 rootfsDir = root, command = listOf("/bin/sh", "/tmp/mobile_wayland.sh", mode, "--check"),
             ).start()
             probe.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { LogBus.log("[$mode] $it") }
+                lines.forEach { LogBus.log(distroId, "[$mode] $it") }
             }
             return probe.waitFor() == 0
         }
@@ -207,7 +228,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 rootfsDir = root, command = listOf("/bin/sh", "-c", install), asRoot = true,
             ).start()
             process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { LogBus.log("[$mode] $it") }
+                lines.forEach { LogBus.log(distroId, "[$mode] $it") }
             }
             check(process.waitFor() == 0) { "Could not install $mode. Check Console." }
             check(ready()) { "$mode still missing required components. Check Console." }
@@ -219,7 +240,7 @@ class LinuxEngine private constructor(private val context: Context) {
     }
 
     // The launcher receives only transport type and charge percentage.
-    private fun writeLiteStatus() {
+    private fun writeLiteStatus(distroId: String) {
         runCatching {
             val battery = context.getSystemService(android.os.BatteryManager::class.java)
                 .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -231,7 +252,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
                 else -> "Online"
             }
-            val dir = builder.sharedTmpDir
+            val dir = builder.tmpDir(distroId)
             val tmp = File.createTempFile("lite-status-", ".tmp", dir)
             try {
                 tmp.writeText(if (battery in 0..100) "$link   $battery%" else link)
@@ -242,23 +263,46 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
+    private fun desktopProfile(config: Map<String, Any?>): String {
+        val selected = config["performanceProfile"]
+        if (selected is String && selected in setOf("lite", "balanced", "performance")) return selected
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        val memory = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val hot = Build.VERSION.SDK_INT >= 29 &&
+            power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
+        return when {
+            lowMemoryDevice || memory.lowMemory || power.isPowerSaveMode || hot -> "lite"
+            memory.totalMem < 7L * 1024 * 1024 * 1024 -> "balanced"
+            else -> "performance"
+        }
+    }
+
     private fun startSession(distroId: String, config: Map<String, Any?>) {
         val started = SystemClock.elapsedRealtime()
+        val requestedDe = config["desktopEnvironment"] as? String ?: error("Desktop required")
+        RootfsCatalog.validate(distroId, requestedDe)
         requireInstalled(distroId)
+        check(!isSessionRunning()) { "Stop the running desktop first" }
         stopCurrentSession()
-
-        val requestedDe = config["desktopEnvironment"] as? String ?: "xfce4"
         prepareMobileShell(distroId, requestedDe)
         // Let the X server initialize while we prepare preferences and the guest.
         val embedded = hasEmbeddedDisplay()
+        if (x11Owner != distroId) stopX11()
         val coldStart = embedded && !isX11ServerAlive()
         if (coldStart) startX11Server(distroId)
-        applyPointerPrefs(config)
+        val profile = desktopProfile(config)
+        applyPointerPrefs(config, profile)
+        LogBus.log(distroId, "Desktop profile: $profile")
 
         val audioEnabled = config["audioEnabled"] as? Boolean ?: true
         val socketPath = ProotCommandBuilder.DBUS_SESSION_SOCKET
         val rootfsDir = installer.distroDir(distroId)
-        val sessionCmd = when (requestedDe) {
+        val sessionCmd = if (File(rootfsDir, "var/lib/linux-mobile/image-version").isFile &&
+            File(rootfsDir, "usr/local/bin/lm-session").canExecute()) {
+            val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
+            "/usr/local/bin/lm-session $input"
+        } else when (requestedDe) {
             "lxqt" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 startlxqt"
             "plasma-mobile" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11"
             "phosh" -> {
@@ -276,7 +320,7 @@ class LinuxEngine private constructor(private val context: Context) {
                     disableXfceCompositing(rootfsDir)
                     "startxfce4"
                 } else {
-                    LogBus.log(
+                    LogBus.log(distroId,
                         "[de] XFCE4 not installed yet — falling back. Install via Console: " +
                             xfceInstallHint(distroId),
                     )
@@ -296,7 +340,7 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
-        File(builder.sharedTmpDir, "lm-desktop-ready").delete()
+        File(builder.tmpDir(distroId), "lm-desktop-ready").delete()
         context.getSharedPreferences("desktop", 0).edit()
             .putString("bootDistro", distroId)
             .putString("bootDe", requestedDe)
@@ -319,32 +363,43 @@ class LinuxEngine private constructor(private val context: Context) {
             displayConfig = config,
         )
 
+        // Keep renderer tuning local to the desktop, away from terminal workloads.
+        val env = pb.environment()
+        env["LM_PERFORMANCE_PROFILE"] = profile
+        if (profile != "performance") {
+            val threads = if (profile == "lite") 2 else 4
+            env["LP_NUM_THREADS"] = minOf(threads, Runtime.getRuntime().availableProcessors()).toString()
+            env["MALLOC_ARENA_MAX"] = threads.toString()
+            if (profile == "lite") {
+                env["KWIN_COMPOSE"] = "N"
+            }
+        }
         if (requestedDe == "openbox") {
             pb.environment()["TZ"] = java.util.TimeZone.getDefault().id
-            writeLiteStatus()
+            writeLiteStatus(distroId)
         }
         if (requestedDe == "phosh") {
             pb.environment()["LM_BRIGHTNESS"] =
                 PhoshControls.initial(context).toString()
         }
         if (embedded) {
-            val socket = File(builder.sharedTmpDir, ".X11-unix/X0")
-            waitForFile(socket, timeoutMs = 15000L)
+            val socket = File(builder.tmpDir(distroId), ".X11-unix/X0")
+            waitForFile(distroId, socket, timeoutMs = 15000L)
             check(socket.exists() && isX11ServerAlive()) { "Embedded X11 failed. Check Console." }
         }
         val process = guests.start(pb, distroId)
         runningContainerId = distroId
         wmProcess = process
         val elapsed = SystemClock.elapsedRealtime() - started
-        LogBus.log("[startup] $requestedDe process launched in ${elapsed}ms (cold X11: $coldStart)")
-        if (requestedDe == "openbox") executor.execute {
+        LogBus.log(distroId, "[startup] $requestedDe process launched in ${elapsed}ms (cold X11: $coldStart)")
+        if (requestedDe == "openbox") drains.execute {
             while (wmProcess === process && process.isAlive) {
                 if (process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) break
-                if (wmProcess === process) writeLiteStatus()
+                if (wmProcess === process) writeLiteStatus(distroId)
             }
         }
-        if (audioEnabled) executor.execute {
-            LinuxAudio.play(File(builder.sharedTmpDir, pipeName)) {
+        if (audioEnabled) drains.execute {
+            LinuxAudio.play(distroId, File(builder.tmpDir(distroId), pipeName)) {
                 wmProcess === process && process.isAlive
             }
         }
@@ -352,51 +407,54 @@ class LinuxEngine private constructor(private val context: Context) {
         activeAppName = requestedDe
         startForegroundService("$label running")
 
-        executor.execute {
-            readOutput(process, "session")
+        drains.execute {
+            readOutput(distroId, process, "session")
             sessions.execute {
                 if (wmProcess === process) stopSessionSafely()
             }
         }
 
-        LogBus.log("Started $label session")
+        LogBus.log(distroId, "Started $label session")
         LogBus.stateChanged()
     }
 
-    private fun readOutput(process: Process, label: String) {
+    private fun readOutput(distroId: String, process: Process, label: String) {
         try {
             process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach { LogBus.log("[$label] $it") }
+                lines.forEach { LogBus.log(distroId, "[$label] $it") }
             }
         } catch (e: java.io.IOException) {
             // Android can close the pipe while a worker is blocked in readLine.
-            LogBus.log("[$label] Output closed: ${e.message}")
+            LogBus.log(distroId, "[$label] Output closed: ${e.message}")
         }
         process.waitFor()
         guests.finished(process)
     }
 
-    fun stopSession(done: ((Result<Unit>) -> Unit)? = null) {
+    fun stopSession(expected: String? = null, done: ((Result<Unit>) -> Unit)? = null) {
         sessions.execute {
-            val result = stopSessionSafely()
+            val result = if (expected != null && expected != runningContainerId) {
+                Result.failure(IllegalStateException("Desktop changed"))
+            } else stopSessionSafely()
             done?.invoke(result)
         }
     }
 
     private fun stopSessionSafely() = runCatching { stopCurrentSession() }
-        .onFailure { LogBus.log("[stop] ${it.message}") }
+        .onFailure { LogBus.log(runningContainerId, "[stop] ${it.message}") }
 
     private fun stopCurrentSession() {
-        if (guests.hasChildren() || wmProcess != null || activeAppName != null) {
+        val distroId = runningContainerId ?: return
+        if (wmProcess != null || activeAppName != null) {
             DesktopApplication.closeDisplayAndWait()
-            LogBus.log("[stop] Display closed, stopping Linux processes")
-            guests.stop()
-            File(builder.sharedTmpDir, "lm-desktop-ready").delete()
+            LogBus.log(distroId, "[stop] Display closed, stopping Linux processes")
+            guests.stop(runningContainerId)
+            File(builder.tmpDir(distroId), "lm-desktop-ready").delete()
             wmProcess = null
             runningContainerId = null
             activeAppName = null
             stopForegroundService()
-            LogBus.log("Stopped Linux session")
+            LogBus.log(distroId, "Stopped Linux session")
             LogBus.stateChanged()
         }
     }
@@ -407,9 +465,23 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private fun isX11ServerAlive(): Boolean = x11ServerProcess?.isAlive == true
 
+    private var x11Owner: String? = null
+
+    private fun stopX11() {
+        val process = x11ServerProcess
+        if (process != null && process.isAlive) {
+            process.destroy()
+            if (!process.waitFor(1, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                check(process.waitFor(1, TimeUnit.SECONDS)) { "Display server did not exit" }
+            }
+        }
+        x11Owner = null
+    }
+
     private fun startX11Server(distroId: String) {
         try {
-            val x11Dir = File(builder.sharedTmpDir, ".X11-unix").apply { mkdirs() }
+            val x11Dir = RootfsArchive.member(builder.tmpDir(distroId), ".X11-unix").apply { mkdirs() }
             File(x11Dir, "X0").delete()
             val apkPath = context.applicationInfo.sourceDir
             val xkbDir = File(installer.distroDir(distroId), "usr/share/X11/xkb")
@@ -424,76 +496,56 @@ class LinuxEngine private constructor(private val context: Context) {
             pb.redirectErrorStream(true)
             pb.environment()["LM_X11_LIBRARY"] = x11Library.absolutePath
             pb.environment()["CLASSPATH"] = apkPath
-            pb.environment()["TMPDIR"] = builder.sharedTmpDir.absolutePath
+            pb.environment()["TMPDIR"] = builder.tmpDir(distroId).absolutePath
             pb.environment()["HOME"] = context.filesDir.absolutePath
             if (xkbDir.exists()) {
                 pb.environment()["XKB_CONFIG_ROOT"] = xkbDir.absolutePath
             }
             val process = pb.start()
+            x11Owner = distroId
             x11ServerProcess = process
-            LogBus.log("Started embedded Termux:X11 server (:0, Unix socket)")
-            executor.execute {
-                readOutput(process, "x11")
+            LogBus.log(distroId, "Started embedded Termux:X11 server (:0, Unix socket)")
+            drains.execute {
+                readOutput(distroId, process, "x11")
                 if (x11ServerProcess === process) {
                     x11ServerProcess = null
                 }
             }
         } catch (t: Throwable) {
-            LogBus.log("[x11] Could not auto-start X11 server: ${t.message}")
+            LogBus.log(distroId, "[x11] Could not auto-start X11 server: ${t.message}")
         }
     }
 
-    private fun waitForFile(file: File, timeoutMs: Long) {
+    private fun waitForFile(distroId: String, file: File, timeoutMs: Long) {
         val start = SystemClock.elapsedRealtime()
         while (SystemClock.elapsedRealtime() - start < timeoutMs) {
             if (file.exists()) {
-                LogBus.log("[x11] Socket ready: ${file.name}")
+                LogBus.log(distroId, "[x11] Socket ready: ${file.name}")
                 return
             }
             if (!isX11ServerAlive()) {
-                LogBus.log("[x11] Server exited before creating socket")
+                LogBus.log(distroId, "[x11] Server exited before creating socket")
                 return
             }
             Thread.sleep(if (SystemClock.elapsedRealtime() - start < 1000) 25L else 150L)
         }
-        LogBus.log("[x11] Timed out waiting for X11 socket ${file.name}")
+        LogBus.log(distroId, "[x11] Timed out waiting for X11 socket ${file.name}")
     }
 
     fun shutdown() {
         stopSession()
+        sessions.execute { guests.stop(); stopX11() }
         installer.cancel()
-        installInProgress = false
-        installStage = null
-        installProgress = 0.0
-        installMessage = null
-        LogBus.stateChanged()
     }
 
+    @Synchronized
     fun cancelInstall(distroId: String) {
-        installer.cancel()
-        installInProgress = false
-        installStage = null
-        installProgress = 0.0
+        if (installingId != distroId || clearCancelledInstall) return
+        clearCancelledInstall = true
         installMessage = "Cancelling setup…"
-        LogBus.log("Cancelling setup for $distroId and clearing partial files…")
+        installer.cancel()
+        LogBus.log(distroId, "Cancelling setup for $distroId")
         LogBus.stateChanged()
-        executor.execute {
-            runCatching { Thread.sleep(300) }
-            runCatching { installer.remove(distroId) }
-            statsCollector.invalidateStorage()
-            val downloadsDir = File(context.filesDir, "downloads")
-            if (downloadsDir.isDirectory) {
-                downloadsDir.listFiles { file ->
-                    file.name.startsWith("$distroId-rootfs")
-                }?.forEach { file ->
-                    runCatching { file.delete() }
-                }
-            }
-            installMessage = null
-            runCatching { stopForegroundService() }
-            LogBus.log("Cancelled and cleared partial setup for $distroId")
-            LogBus.stateChanged()
-        }
     }
 
     fun launchAppAsync(
@@ -513,6 +565,7 @@ class LinuxEngine private constructor(private val context: Context) {
         config: Map<String, Any?>,
     ) {
         requireInstalled(distroId)
+        check(!isSessionRunning() || runningContainerId == distroId) { "Another desktop is running" }
         applyPointerPrefs(config)
         val startedNow = !isSessionRunning()
         if (startedNow) {
@@ -522,7 +575,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val owner = wmProcess
         executor.execute {
             if (startedNow) {
-                waitForDbusSocket()
+                waitForDbusSocket(distroId)
             }
 
             val pb = builder.buildProcess(
@@ -533,7 +586,7 @@ class LinuxEngine private constructor(private val context: Context) {
             )
 
             if (config["desktopEnvironment"] == "phosh") {
-                val runtime = File(builder.sharedTmpDir, "runtime-mobile")
+                val runtime = File(builder.tmpDir(distroId), "runtime-mobile")
                 val deadline = android.os.SystemClock.elapsedRealtime() + 15000L
                 var socket: File? = null
                 while (isSessionRunning() && android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -550,7 +603,7 @@ class LinuxEngine private constructor(private val context: Context) {
                     Thread.sleep(200)
                 }
                 if (socket == null) {
-                    LogBus.log("[error] No Wayland socket. Check compositor startup logs.")
+                    LogBus.log(distroId, "[error] No Wayland socket. Check compositor startup logs.")
                     return@execute
                 }
                 if (config["desktopEnvironment"] == "phosh") {
@@ -569,14 +622,14 @@ class LinuxEngine private constructor(private val context: Context) {
             sessions.execute launch@{
                 if (owner == null || wmProcess !== owner || !owner.isAlive) return@launch
                 val process = runCatching { guests.start(pb, distroId) }.getOrElse {
-                    LogBus.log("[error] Could not start $appName: ${it.message}")
+                    LogBus.log(distroId, "[error] Could not start $appName: ${it.message}")
                     return@launch
                 }
                 activeAppName = appName
-                LogBus.log("Launched $appName ($command)")
+                LogBus.log(distroId, "Launched $appName ($command)")
                 LogBus.stateChanged()
-                executor.execute {
-                    readOutput(process, appName)
+                drains.execute {
+                    readOutput(distroId, process, appName)
                     sessions.execute {
                         if (wmProcess === owner && activeAppName == appName) {
                             activeAppName = null
@@ -592,8 +645,8 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
-    private fun waitForDbusSocket(timeoutMs: Long = 2000L) {
-        val socketFile = java.io.File(builder.sharedTmpDir, "dbus-session")
+    private fun waitForDbusSocket(distroId: String, timeoutMs: Long = 2000L) {
+        val socketFile = java.io.File(builder.tmpDir(distroId), "dbus-session")
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!socketFile.exists() && System.currentTimeMillis() < deadline) {
             Thread.sleep(100)
@@ -611,7 +664,7 @@ class LinuxEngine private constructor(private val context: Context) {
         context.startActivity(intent)
     }
 
-    fun applyPointerPrefs(config: Map<String, Any?>) {
+    fun applyPointerPrefs(config: Map<String, Any?>, profile: String = desktopProfile(config)) {
         context.getSharedPreferences("desktop", 0).edit()
             .putBoolean("phosh", config["desktopEnvironment"] == "phosh")
             .putBoolean("phoshDirect", config["desktopEnvironment"] == "phosh" &&
@@ -637,7 +690,13 @@ class LinuxEngine private constructor(private val context: Context) {
             val reduced = config["reduceResolution"] == true
             putExtra("displayResolutionMode", if (reduced) "scaled" else "native")
             // Keep 1:1 native pixels when reduced resolution is off so icons/text stay crisp.
-            putExtra("displayScale", if (reduced) "130" else "100")
+            val scale = when {
+                !reduced -> 100
+                profile == "lite" -> 150
+                profile == "balanced" -> 130
+                else -> 120
+            }
+            putExtra("displayScale", scale.toString())
             putExtra("showAdditionalKbd", "false")
             putExtra("additionalKbdVisible", "false")
             putExtra("showIMEWhileExternalConnected", "true")
@@ -724,13 +783,13 @@ class LinuxEngine private constructor(private val context: Context) {
                     asRoot = false,
                 )
                 val process = guests.start(pb, distroId)
-                executor.execute {
-                    readOutput(process, "console")
+                drains.execute {
+                    readOutput(distroId, process, "console")
                     val code = process.exitValue()
-                    if (code == 0) LogBus.log("[done]") else LogBus.log("[exit $code]")
+                    if (code == 0) LogBus.log(distroId, "[done]") else LogBus.log(distroId, "[exit $code]")
                 }
             } catch (t: Throwable) {
-                LogBus.log("[error] ${t.message}")
+                LogBus.log(distroId, "[error] ${t.message}")
             }
         }
     }
@@ -738,7 +797,9 @@ class LinuxEngine private constructor(private val context: Context) {
     fun removeDistro(distroId: String, done: (Result<Unit>) -> Unit) {
         sessions.execute {
             done(runCatching {
-                stopCurrentSession()
+                check(!installInProgress) { "Wait for installation to finish" }
+                if (runningContainerId == distroId) stopCurrentSession() else guests.stop(distroId)
+                if (x11Owner == distroId) stopX11()
                 installer.remove(distroId)
                 statsCollector.invalidateStorage()
                 Unit

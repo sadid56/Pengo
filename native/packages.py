@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "build/lm-wayland"
@@ -16,16 +17,23 @@ def unpack(pair):
     name, item = pair
     apk = CACHE / (name + ".deb")
     if not apk.exists() or hashlib.sha256(apk.read_bytes()).hexdigest() != item["sha256"]:
-        subprocess.run(["curl","--retry","3","-fsSL",item["url"],"-o",apk],check=True)
+        subprocess.run(["curl", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "-fsSL", item["url"], "-o", apk],check=True)
     if hashlib.sha256(apk.read_bytes()).hexdigest() != item["sha256"]:
         raise RuntimeError(f"Invalid checksum for {name}")
     if name == "wldroid":
         shutil.copyfile(apk, OUT / "compositor.aar")
         return
     folder = CACHE / name
-    folder.mkdir(exist_ok=True)
-    subprocess.run(["tar","-xf",apk],cwd=folder,check=True)
-    subprocess.run(["tar","-xf",next(folder.glob("data.tar.*"))],cwd=folder,check=True)
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        stage = Path(tmp)
+        if shutil.which("dpkg-deb"):
+            subprocess.run(["dpkg-deb", "-x", apk, stage], check=True)
+        else:
+            subprocess.run(["tar", "-xf", apk], cwd=stage, check=True)
+            subprocess.run(["tar", "-xf", next(stage.glob("data.tar.*"))], cwd=stage, check=True)
+        if folder.exists():
+            shutil.rmtree(folder)
+        stage.rename(folder)
     print(name,flush=True)
 
 if __name__ == "__main__":

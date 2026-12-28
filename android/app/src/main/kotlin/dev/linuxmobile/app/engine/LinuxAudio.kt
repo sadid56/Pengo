@@ -10,7 +10,7 @@ import android.system.StructPollfd
 import java.io.File
 
 internal object LinuxAudio {
-    fun play(pipe: File, active: () -> Boolean) {
+    fun play(distroId: String, pipe: File, active: () -> Boolean) {
         try {
             val deadline = SystemClock.elapsedRealtime() + 30000
             while (active() && !pipe.exists() && SystemClock.elapsedRealtime() < deadline) {
@@ -37,7 +37,7 @@ internal object LinuxAudio {
                     .build()
                 try {
                     val pcm = ByteArray(3840)
-                    LogBus.log("[audio] Linux output connected to Android")
+                    LogBus.log(distroId, "[audio] Linux output connected to Android")
                     while (active()) {
                         if (Os.poll(poll, 300) == 0) {
                             if (player.playState == AudioTrack.PLAYSTATE_PLAYING) player.pause()
@@ -61,7 +61,7 @@ internal object LinuxAudio {
                 Os.close(fd)
             }
         } catch (e: Exception) {
-            if (active()) LogBus.log("[audio] ${e.message}")
+            if (active()) LogBus.log(distroId, "[audio] ${e.message}")
         } finally {
             pipe.delete()
         }

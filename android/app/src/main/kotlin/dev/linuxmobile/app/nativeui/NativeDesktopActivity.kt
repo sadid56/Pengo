@@ -1,6 +1,7 @@
 package dev.linuxmobile.app.nativeui
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -22,7 +23,7 @@ import nu.shel.wldroid.compositor.CompositorState
 import java.io.File
 
 /** Independent Android process so wlroots environment and lifecycle stay local. */
-class NativeDesktopActivity : Activity(), SurfaceHolder.Callback {
+class NativeDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val runtime by lazy { NativeRuntime(this) }
     private val waylandView by lazy { WaylandView(this) }
@@ -60,6 +61,9 @@ class NativeDesktopActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = confirmExit()
+        })
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(19, 25, 36))
@@ -225,9 +229,6 @@ class NativeDesktopActivity : Activity(), SurfaceHolder.Callback {
             .setMessage("Running terminal commands will stop. Saved files stay in your home folder.")
             .setNegativeButton("Cancel", null).setPositiveButton("Close") { _, _ -> finish() }.show()
     }
-
-    @Deprecated("Legacy Android back dispatch")
-    override fun onBackPressed() = confirmExit()
 
     override fun onDestroy() {
         scope.cancel()

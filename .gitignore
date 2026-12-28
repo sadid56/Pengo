@@ -12,3 +12,7 @@ android/app/src/main/jniLibs/
 android/vendor/
 android/.kotlin/
 .commandcode/
+
+*.jks
+*.keystore
+android/key.properties

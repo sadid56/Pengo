@@ -1,5 +1,5 @@
 #!/bin/sh
-# Read via stdin inside the extracted image. Do not require Android hardware.
+# Run inside the extracted image. Do not require Android hardware.
 set -eu
 
 export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
@@ -76,3 +76,8 @@ case "$1" in
 esac
 
 echo "Verified $1 desktop prerequisites and $2 package database."
+
+lm-health
+test ! -s /etc/machine-id
+test ! -e /etc/pacman.d/gnupg/private-keys-v1.d
+test "$(cat /var/lib/linux-mobile/image-version)" = 2

@@ -30,8 +30,12 @@ on:
     # Rebuild monthly on the 1st at 03:00 UTC
     - cron: "0 3 1 * *"
 
+concurrency:
+  group: rootfs-latest
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   plan:
@@ -39,19 +43,21 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set.outputs.matrix }}
+      supported: ${{ steps.set.outputs.supported }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: set
         env:
           EVENT_NAME: ${{ github.event_name }}
           TARGET_DISTRO: ${{ inputs.distro }}
           TARGET_DE: ${{ inputs.de }}
         run: |
-          MATRIX="$(jq -cn --arg event "$EVENT_NAME" --arg distro "$TARGET_DISTRO" --arg de "$TARGET_DE" '
+          MATRIX="$(jq -cn --slurpfile catalog config/desktops.json '
             [
               {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
               {id: "kali", name: "Kali Linux", url: "https://images.linuxcontainers.org/images/kali/current/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
               {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo firefox"},
-              {id: "arch", name: "Arch Linux ARM", url: "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
+              {id: "arch", name: "Arch Linux ARM", url: "https://de3.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
             ] as $distros
             | [
               {
@@ -96,11 +102,14 @@ jobs:
                 pkgs: ($d.base + " " + (if $d.pm == "apt" then $e.apt elif $d.pm == "dnf" then $e.dnf else $e.pacman end)),
                 archive: ($d.id + "-" + $e.de + "-arm64.tar.gz")
               } ]
-            | map(select(.distro != "kali" or .de == "xfce4" or .de == "openbox"))
-            | map(select((.distro != "arch" and .distro != "fedora") or (.de != "phosh" and .de != "plasma")))
-            | map(select($event == "schedule" or (($distro == "all" or .distro == $distro) and ($de == "all" or .de == $de))))
+            | map(select(. as $row | $catalog[0][$row.distro] | index($row.de)))
             | {include: .}
           ')"
+          printf 'supported=%s\n' "$(jq -c '[.include[].id]' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+          MATRIX="$(jq -c --arg event "$EVENT_NAME" --arg distro "$TARGET_DISTRO" --arg de "$TARGET_DE" '
+            .include | map(select($event == "schedule" or (($distro == "all" or .distro == $distro) and ($de == "all" or .de == $de))))
+            | {include: .}
+          ' <<< "$MATRIX")"
           printf 'matrix=%s\n' "$MATRIX" >> "$GITHUB_OUTPUT"
 
   build:
@@ -114,7 +123,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install build tools
         run: |
@@ -141,8 +152,7 @@ jobs:
             fi
             URL="${URL}${LATEST}rootfs.tar.xz"
           fi
-          echo "Downloading $URL"
-          curl -fsSL "$URL" -o work/dl/base.tar
+          bash .github/rootfs/verify-base.sh "$URL" work/dl/base.tar
           sudo tar -xf work/dl/base.tar -C work/rootfs --exclude=dev/*
 
       - name: Prepare chroot environment
@@ -172,7 +182,7 @@ jobs:
                 export DEBIAN_FRONTEND=noninteractive
                 export TMPDIR=/tmp
                 echo 'APT::Sandbox::User \"root\";' > /etc/apt/apt.conf.d/99linux-mobile
-                apt-get update -o Acquire::Check-Valid-Until=false
+                apt-get update
                 apt-get install -y --no-install-recommends $PKGS
                 apt-get clean
                 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
@@ -234,6 +244,8 @@ jobs:
             '
           fi
 
+          sudo bash .github/rootfs/finalize.sh work/rootfs "${{ matrix.id }}" "$DE" "$PM"
+
           # Mark image as pre-built so the app skips on-device bootstrap
           sudo mkdir -p work/rootfs/var/lib/linux-mobile
           printf '%s\n' "$DE" | sudo tee work/rootfs/var/lib/linux-mobile/prebuilt.ready >/dev/null
@@ -247,8 +259,10 @@ jobs:
           mkdir -p dist audit
           bash .github/rootfs/test.sh
           sudo bash .github/rootfs/pack.sh work/rootfs "dist/${{ matrix.archive }}" audit
-          sudo chroot audit/roundtrip /bin/sh -s -- "${{ matrix.de }}" "${{ matrix.pm }}" \
-            < .github/rootfs/check.sh | sudo tee -a audit/summary.md
+          INSTALLED=$(sudo du -s -B1 --count-links --apparent-size audit/roundtrip | cut -f1)
+          sudo install -m755 .github/rootfs/check.sh audit/roundtrip/tmp/lm-image-check
+          sudo chroot audit/roundtrip /bin/sh /tmp/lm-image-check "${{ matrix.de }}" "${{ matrix.pm }}" \
+            | sudo tee -a audit/summary.md
           {
             echo "### ${{ matrix.id }} rootfs audit"
             cat audit/summary.md
@@ -262,14 +276,15 @@ jobs:
             --arg archive "${{ matrix.archive }}" \
             --arg sha256 "$SHA256" \
             --argjson baseline "$(cat audit/baseline-bytes)" \
+            --argjson installed "$INSTALLED" \
             --argjson size "$SIZE" \
-            '{id: $id, name: $name, archive: $archive, sha256: $sha256, sizeBytes: $size, baselineBytes: $baseline, savedBytes: ($baseline - $size)}' \
+            '{schemaVersion: 2, architecture: "arm64", runtimeVersion: 2, installedSizeBytes: $installed, requiredFreeBytes: ($installed + $size + 314572800), id: $id, name: $name, archive: $archive, sha256: $sha256, sizeBytes: $size, baselineBytes: $baseline, savedBytes: ($baseline - $size)}' \
             > "dist/${{ matrix.id }}.json"
           ls -lh dist/
 
       - name: Upload file audit
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: audit-${{ matrix.id }}
           if-no-files-found: ignore
@@ -280,19 +295,21 @@ jobs:
             audit/inventory.json
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rootfs-${{ matrix.id }}
           path: dist/*
           compression-level: 0
 
   publish:
+    permissions:
+      contents: write
     name: Publish to GitHub Releases
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-latest
     steps:
       - name: Download built artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
           pattern: rootfs-*
@@ -315,24 +332,46 @@ jobs:
 
       - name: Create/update rootfs-latest release
         env:
+          LM_ROOTFS_PRIVATE_KEY: ${{ secrets.LM_ROOTFS_PRIVATE_KEY }}
+          LM_ROOTFS_PUBLIC_KEY: ${{ vars.LM_ROOTFS_PUBLIC_KEY }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           TAG="rootfs-latest"
+          umask 077
+          : "${LM_ROOTFS_PRIVATE_KEY:?Missing rootfs signing key}"
+          echo "$LM_ROOTFS_PUBLIC_KEY" | base64 -d | openssl pkey -pubin -inform DER > "$RUNNER_TEMP/rootfs.pub"
+          # A partial refresh may retain only authenticated entries.
+          if ! jq -e --argjson ids '${{ needs.plan.outputs.supported }}' \
+            '(.images | map(.id) | sort) == ($ids | sort)' artifacts/manifest.json >/dev/null; then
+            gh release download "$TAG" --repo "$REPO" -p manifest.json -p manifest.json.sig -D previous
+            openssl dgst -sha256 -verify "$RUNNER_TEMP/rootfs.pub" -signature previous/manifest.json.sig previous/manifest.json
+            jq -s '.[0].images as $old | .[1] |
+              .images |= (($old + .) | map({key: .id, value: .}) | from_entries | [.[]])' \
+              previous/manifest.json artifacts/manifest.json > merged.json
+            mv merged.json artifacts/manifest.json
+          fi
+          jq --argjson supported '${{ needs.plan.outputs.supported }}' '
+            .images |= map(select(.id as $id | $supported | index($id)))
+          ' artifacts/manifest.json > filtered.json
+          mv filtered.json artifacts/manifest.json
+          jq -e --argjson ids '${{ needs.plan.outputs.supported }}' \
+            '(.images | map(.id) | sort) == ($ids | sort)' artifacts/manifest.json >/dev/null
+          for archive in artifacts/*.tar.gz; do
+            name=$(basename "$archive")
+            hash=$(jq -er --arg name "$name" '.images[] | select(.archive == $name) | .sha256' artifacts/manifest.json)
+            test "$hash" = "$(sha256sum "$archive" | cut -d' ' -f1)"
+            test "$(stat -c%s "$archive")" -lt 2147483648
+          done
+          printf '%s' "$LM_ROOTFS_PRIVATE_KEY" | openssl dgst -sha256 -sign /dev/stdin -out artifacts/manifest.json.sig artifacts/manifest.json
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/rootfs.pub" -signature artifacts/manifest.json.sig artifacts/manifest.json
+          unset LM_ROOTFS_PRIVATE_KEY
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --repo "$REPO" \
               --title "Pre-built ARM64 Rootfs Images" \
               --notes "Automated isolated pre-built ARM64 rootfs archives (Openbox / XFCE4 / LXQt / Phosh / KDE Plasma) with SHA-256 checksums."
-          fi
-          # Partial runs must preserve other desktop entries.
-          if gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' | grep -Fx manifest.json; then
-            gh release download "$TAG" --repo "$REPO" -p manifest.json -D previous
-            jq -s '.[0].images as $old | .[1] |
-              .images |= (($old + .) | map({key: .id, value: .}) | from_entries | [.[]])' \
-              previous/manifest.json artifacts/manifest.json > merged.json
-            mv merged.json artifacts/manifest.json
           fi
           files=(artifacts/*.tar.gz)
           total=${#files[@]}
@@ -352,5 +391,5 @@ jobs:
             elapsed=$(( $(date +%s) - start_ts ))
             echo "[$idx/$total] Uploaded $name in ${elapsed}s"
           done
-          gh release upload "$TAG" artifacts/manifest.json --repo "$REPO" --clobber
+          gh release upload "$TAG" artifacts/manifest.json artifacts/manifest.json.sig --repo "$REPO" --clobber
           echo "All done!"

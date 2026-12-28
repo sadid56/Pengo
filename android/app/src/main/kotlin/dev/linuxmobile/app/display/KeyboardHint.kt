@@ -1,6 +1,7 @@
 package dev.linuxmobile.app.display
 
 import android.app.Activity
+import dev.linuxmobile.app.engine.RuntimePaths
 import android.os.FileObserver
 import android.view.View
 import dev.linuxmobile.app.DesktopApplication
@@ -8,7 +9,7 @@ import dev.linuxmobile.app.DesktopApplication
 @Suppress("DEPRECATION")
 internal class KeyboardHint(activity: Activity) {
     private val button = activity.window.decorView.findViewWithTag<View>(DesktopApplication.TAG_KBD_BTN)
-    private val flag = activity.filesDir.resolve("shared_tmp/lm-typing-focus")
+    private val flag = RuntimePaths.displayTmp(activity).resolve("lm-typing-focus")
     private var active = false
     private val dim = Runnable {
         button.alpha = 0.6f

@@ -28,7 +28,7 @@ object TermuxDownload {
                 200 -> JSONObject(api.inputStream.bufferedReader().use { it.readText() })
                 403, 429, in 500..599 -> {
                     // GitHub API quota is separate from public release downloads.
-                    LogBus.progress("termux", 0.0, "Using verified Termux v0.118.3")
+                    LogBus.progress("system", "termux", 0.0, "Using verified Termux v0.118.3")
                     val name = "termux-app_v0.118.3%2Bgithub-debug_arm64-v8a.apk"
                     val pinned = JSONObject()
                         .put("name", name)
@@ -78,7 +78,7 @@ object TermuxDownload {
                         sha.update(buffer, 0, count)
                         val percent = (100 * total / size).toInt()
                         if (percent != last) {
-                            LogBus.progress("termux", total.toDouble() / size, "Termux $tag • $percent%")
+                            LogBus.progress("system", "termux", total.toDouble() / size, "Termux $tag • $percent%")
                             last = percent
                         }
                     }

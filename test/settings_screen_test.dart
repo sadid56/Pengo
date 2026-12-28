@@ -39,6 +39,14 @@ void main() {
     await tester.tap(find.text('Reduce resolution'));
     await tester.pumpAndSettle();
     expect(prefs.getBool('reduceResolution'), isTrue);
+    await tester.ensureVisible(find.text('Desktop performance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desktop performance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lite'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('performanceProfile'), 'lite');
+    expect(controller.displayConfig.toMap()['performanceProfile'], 'lite');
     await tester.ensureVisible(find.text('Trackpad'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Trackpad'));

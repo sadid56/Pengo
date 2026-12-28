@@ -13,7 +13,7 @@ set -eu
 [ -z "${WAYLAND_DISPLAY:-}${GDK_BACKEND:-}${GALLIUM_DRIVER:-}" ]
 [ "$1" = -C ] && [ "$3" = -E ] && [ "$4" = "/bin/sh /tmp/mobile_wayland.sh phosh-client" ] || exit 1
 cat "$2"
-WAYLAND_DISPLAY=wayland-7 /bin/sh scripts/mobile_wayland.sh phosh-client
+WAYLAND_DISPLAY=wayland-7 /bin/sh scripts/runtime/mobile_wayland.sh phosh-client
 EOF
 printf '#!/bin/sh\necho "Screen 0: minimum 8 x 8, current $WIDTH x 1600, maximum 8192 x 8192"\n' > "$tmp/xrandr"
 printf '#!/bin/sh\nexit 0\n' > "$tmp/gsettings"
@@ -24,7 +24,7 @@ set -eu
 echo "$*" > "$XDG_RUNTIME_DIR/activation"
 EOF
 chmod +x "$tmp/"*
-launch() { /bin/sh scripts/mobile_wayland.sh phosh "$@"; }
+launch() { /bin/sh scripts/runtime/mobile_wayland.sh phosh "$@"; }
 if (PATH="$tmp" launch --check) 2>"$tmp/error"; then exit 1; fi
 grep -q 'Missing Phosh' "$tmp/error"
 cat > "$tmp/phosh" <<'EOF'

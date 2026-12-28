@@ -35,8 +35,21 @@ enum DesktopEnvironment {
   }
 }
 
+enum PerformanceProfile {
+  auto('Auto', 'Adapt to memory, battery saver and heat at launch'),
+  lite('Lite', 'Lower rendering and memory use'),
+  balanced('Balanced', 'Moderate resolution and rendering load'),
+  performance(
+      'Performance', 'Native resolution and unrestricted renderer threads');
+
+  const PerformanceProfile(this.label, this.description);
+  final String label;
+  final String description;
+}
+
 class DisplayConfig {
   const DisplayConfig({
+    this.profile = PerformanceProfile.auto,
     this.shortcuts = true,
     this.reduceResolution = false,
     this.scalePercent = 100,
@@ -51,6 +64,7 @@ class DisplayConfig {
     this.scaleTouchpad = true,
   });
 
+  final PerformanceProfile profile;
   final bool shortcuts;
   final bool reduceResolution;
   final int scalePercent;
@@ -67,6 +81,7 @@ class DisplayConfig {
   int get gdkScale => scalePercent >= 250 ? 3 : (scalePercent >= 175 ? 2 : 1);
 
   DisplayConfig copyWith({
+    PerformanceProfile? profile,
     bool? shortcuts,
     bool? reduceResolution,
     int? scalePercent,
@@ -81,6 +96,7 @@ class DisplayConfig {
     bool? scaleTouchpad,
   }) {
     return DisplayConfig(
+      profile: profile ?? this.profile,
       shortcuts: shortcuts ?? this.shortcuts,
       reduceResolution: reduceResolution ?? this.reduceResolution,
       scalePercent: scalePercent ?? this.scalePercent,
@@ -97,6 +113,7 @@ class DisplayConfig {
   }
 
   Map<String, dynamic> toMap() => {
+        'performanceProfile': profile.name,
         'shortcuts': shortcuts,
         'reduceResolution': reduceResolution,
         'scalePercent': scalePercent,

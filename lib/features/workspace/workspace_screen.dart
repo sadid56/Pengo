@@ -57,6 +57,17 @@ class WorkspaceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
+            if (snapshot.runningContainerId != null &&
+                !snapshot.sessionRunning) ...[
+              StatusBanner(
+                  icon: Icons.desktop_windows_outlined,
+                  color: scheme.secondaryContainer,
+                  foreground: scheme.onSecondaryContainer,
+                  title: "Another desktop is running",
+                  body:
+                      "Stop ${snapshot.runningContainerId} before starting this desktop. You can still use Console."),
+              const SizedBox(height: 12),
+            ],
             if (controller.errorMessage != null) ...[
               StatusBanner(
                 icon: Icons.error_outline_rounded,

@@ -1,6 +1,7 @@
 package dev.linuxmobile.app.display
 
 import android.app.Activity
+import dev.linuxmobile.app.engine.RuntimePaths
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -12,10 +13,11 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import java.lang.ref.WeakReference
 
 internal object PhoshControls {
     private var observer: FileObserver? = null
-    private var slider: SeekBar? = null
+    private var slider: WeakReference<SeekBar>? = null
 
     fun initial(context: Context): Int = runCatching {
         (Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) *
@@ -27,19 +29,21 @@ internal object PhoshControls {
         window.attributes = window.attributes.apply {
             screenBrightness = percent.coerceIn(1, 100) / 100f
         }
-        slider?.progress = percent
+        slider?.get()?.progress = percent
     }
 
     @Suppress("DEPRECATION")
     fun attach(activity: Activity) {
         detach()
         if (!activity.getSharedPreferences("desktop", 0).getBoolean("phosh", false)) return
-        observer = object : FileObserver(activity.filesDir.resolve("shared_tmp").path, FileObserver.CLOSE_WRITE) {
+        val owner = WeakReference(activity)
+        observer = object : FileObserver(RuntimePaths.displayTmp(activity).path, FileObserver.CLOSE_WRITE) {
             override fun onEvent(event: Int, path: String?) {
                 if (path == null || !path.startsWith("lm-brightness-")) return
                 val value = path.removePrefix("lm-brightness-").toIntOrNull() ?: return
-                if (value in 1..100) activity.runOnUiThread {
-                    if (observer === this && !activity.isDestroyed) brightness(activity, value)
+                val screen = owner.get() ?: return
+                if (value in 1..100) screen.runOnUiThread {
+                    if (observer === this && !screen.isDestroyed) brightness(screen, value)
                 }
             }
         }.also { it.startWatching() }
@@ -78,13 +82,14 @@ internal object PhoshControls {
         val current = activity.window.attributes.screenBrightness
         val dialog = AlertDialog.Builder(activity).setTitle("Phosh controls")
             .setView(layout).setPositiveButton("Done", null).create()
-        slider = control("Linux window brightness", 100,
+        val brightnessBar = control("Linux window brightness", 100,
             if (current < 0) initial(activity) else (current * 100).toInt()) {
             brightness(activity, it)
             dialog.window?.let { w ->
                 w.attributes = w.attributes.apply { screenBrightness = it.coerceIn(1, 100) / 100f }
             }
         }
+        slider = WeakReference(brightnessBar)
         control("Android media volume", audio.getStreamMaxVolume(stream), audio.getStreamVolume(stream)) {
             runCatching { audio.setStreamVolume(stream, it, 0) }.onFailure {
                 audio.adjustStreamVolume(stream, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
@@ -104,7 +109,7 @@ internal object PhoshControls {
                 }
             })
         }
-        dialog.setOnDismissListener { slider = null }
+        dialog.setOnDismissListener { if (slider?.get() === brightnessBar) slider = null }
         dialog.show()
     }
 }

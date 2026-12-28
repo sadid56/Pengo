@@ -22,6 +22,7 @@ class RuntimeSnapshot {
     this.installProgress = 0,
     this.installMessage,
     this.sessionRunning = false,
+    this.runningContainerId,
     this.activeAppName,
     this.archAbi = 'arm64-v8a',
   });
@@ -39,6 +40,7 @@ class RuntimeSnapshot {
   final double installProgress;
   final String? installMessage;
   final bool sessionRunning;
+  final String? runningContainerId;
   final String? activeAppName;
   final String archAbi;
 
@@ -60,6 +62,7 @@ class RuntimeSnapshot {
       installProgress: (map['installProgress'] as num?)?.toDouble() ?? 0,
       installMessage: map['installMessage'] as String?,
       sessionRunning: map['sessionRunning'] == true,
+      runningContainerId: map['runningContainerId'] as String?,
       activeAppName: map['activeAppName'] as String?,
       archAbi: (map['archAbi'] as String?) ?? 'arm64-v8a',
     );

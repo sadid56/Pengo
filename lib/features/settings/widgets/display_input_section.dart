@@ -35,6 +35,48 @@ class DisplayInputSection extends StatelessWidget {
           },
         ),
         const SectionDivider(),
+        AppActionRow(
+          icon: Icons.speed_rounded,
+          iconColor: scheme.secondary,
+          title: 'Desktop performance',
+          subtitle: '${config.profile.label} · Restart desktop for full effect',
+          trailing: const Icon(Icons.expand_more_rounded),
+          onTap: () async {
+            final choice = await showDialog<PerformanceProfile>(
+              context: context,
+              builder: (dialog) => SimpleDialog(
+                title: const Text('Desktop performance'),
+                children: [
+                  for (final profile in PerformanceProfile.values)
+                    ListTile(
+                      title: Text(profile.label),
+                      subtitle: Text(profile.description),
+                      selected: config.profile == profile,
+                      trailing: config.profile == profile
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: () => Navigator.pop(dialog, profile),
+                    ),
+                ],
+              ),
+            );
+            if (!context.mounted ||
+                choice == null ||
+                choice == config.profile) {
+              return;
+            }
+            await controller
+                .updateDisplayConfig(controller.displayConfig.copyWith(
+              profile: choice,
+              reduceResolution: switch (choice) {
+                PerformanceProfile.auto => controller.snapshot.lowMemoryDevice,
+                PerformanceProfile.performance => false,
+                _ => true,
+              },
+            ));
+          },
+        ),
+        const SectionDivider(),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Column(

@@ -15,7 +15,7 @@ class _DesktopBridge extends LinuxBridge {
   final stopped = Completer<void>();
 
   @override
-  Future<void> stopSession() async {
+  Future<void> stopSession(String distroId) async {
     calls.add('stop');
     await stopped.future;
     running = false;
@@ -64,10 +64,10 @@ class _DesktopBridge extends LinuxBridge {
           sessionRunning: running);
 
   @override
-  Future<void> installDistro(
-      {required String distroId,
-      required String rootfsUrl,
-      required String bootstrapAsset}) async {
+  Future<void> installDistro({
+    required String distroId,
+    required String rootfsUrl,
+  }) async {
     archive = rootfsUrl;
     calls.add('install $distroId');
     if (failSetup) throw PlatformException(code: 'SETUP', message: 'Offline');

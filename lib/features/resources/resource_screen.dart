@@ -179,8 +179,8 @@ class _ResourceScreenState extends State<ResourceScreen>
               InstalledDistrosCard(
                 stats: stats,
                 removingDistroId: widget.controller.removingDistroId,
-                onRemove: (profile) =>
-                    _confirmRemoveDistro(profile, stats.linux.running),
+                onRemove: (profile) => _confirmRemoveDistro(profile,
+                    stats.linux.running && stats.linux.containerId == profile),
               ),
               const SizedBox(height: 16),
               Center(

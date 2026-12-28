@@ -10,10 +10,12 @@ import 'linux_bridge.dart';
 
 /// One shell per installed container, independent of page and desktop lifetime.
 class TerminalSession extends ChangeNotifier {
-  TerminalSession(this._bridge, this.id);
+  TerminalSession(this._bridge, this.id, {bool lowMemory = false})
+      : _lines = lowMemory ? 600 : 2000;
+  final int _lines;
   final LinuxBridge _bridge;
   final String id;
-  Terminal screen = Terminal(maxLines: 2000);
+  late Terminal screen = Terminal(maxLines: _lines);
   Pty? _pty;
   bool starting = false;
   bool root = false;
@@ -32,7 +34,7 @@ class TerminalSession extends ChangeNotifier {
     try {
       final config = await _bridge.terminalConfig(id, root);
       if (_disposed || _closing) return;
-      screen = Terminal(maxLines: 2000);
+      screen = Terminal(maxLines: _lines);
       final process =
           _bridge.openPty(config, screen.viewHeight, screen.viewWidth);
       _pty = process;

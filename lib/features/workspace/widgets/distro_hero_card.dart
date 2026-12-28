@@ -222,14 +222,16 @@ class DistroHeroCard extends StatelessWidget {
                         disabledForegroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),
-                      onPressed: controller.busy ||
-                              installing ||
-                              controller.checkingDesktop
-                          ? null
-                          : () async {
-                              HapticFeedback.mediumImpact();
-                              await controller.toggleSession();
-                            },
+                      onPressed:
+                          (snapshot.runningContainerId != null && !running) ||
+                                  controller.busy ||
+                                  installing ||
+                                  controller.checkingDesktop
+                              ? null
+                              : () async {
+                                  HapticFeedback.mediumImpact();
+                                  await controller.toggleSession();
+                                },
                       icon: installing ||
                               controller.startingDesktop ||
                               controller.stoppingDesktop

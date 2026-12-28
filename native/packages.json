@@ -12,8 +12,8 @@
     "sha256": "4fba29438b2b44f8470d52173b4548e938542dc2fc632f8699be5a284cbb9485"
   },
   "fontconfig": {
-    "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/fontconfig/fontconfig_2.18.4_aarch64.deb",
-    "sha256": "c0e36ace6e698259bb362925f377e0c3d728079ee124d7c3655de6900da43b10"
+    "url": "https://packages-cf.termux.dev/apt/termux-main/pool/main/f/fontconfig/fontconfig_2.19.0_aarch64.deb",
+    "sha256": "c3ec70da00eb4c454d6f27986e134884f4b31a595f0a221f25d523473e0cfe66"
   },
   "freetype": {
     "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/freetype/freetype_2.15.0_aarch64.deb",
@@ -80,8 +80,8 @@
     "sha256": "d315861bbcf716cfb088f53cddab9fb6a96430cc66769f79774cc69c2f53bcff"
   },
   "ncurses": {
-    "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830_aarch64.deb",
-    "sha256": "f44bbfdc3d42ec0217bffa978309390e59cea5a48a9a83226d4a496c42ad0b99"
+    "url": "https://packages-cf.termux.dev/apt/termux-main/pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830-1_aarch64.deb",
+    "sha256": "117239b4b6c9b759c558ef59951084213645a247d6cb3069288e3d76d8a61d57"
   },
   "readline": {
     "url": "https://packages.termux.dev/apt/termux-main/pool/main/r/readline/readline_8.3.6_aarch64.deb",

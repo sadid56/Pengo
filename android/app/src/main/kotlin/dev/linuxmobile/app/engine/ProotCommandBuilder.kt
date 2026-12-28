@@ -17,11 +17,7 @@ class ProotCommandBuilder(private val context: Context) {
     val loaderBinary: File
         get() = File(nativeLibDir, "libproot_loader.so")
 
-    val sharedTmpDir: File
-        get() = File(context.filesDir, "shared_tmp").apply { mkdirs() }
-
-    val sharedShmDir: File
-        get() = File(context.filesDir, "shared_shm").apply { mkdirs() }
+    fun tmpDir(id: String) = RuntimePaths.directory(context, id, "tmp")
 
     fun missingBinaries(): List<String> {
         val required = listOf(
@@ -43,6 +39,8 @@ class ProotCommandBuilder(private val context: Context) {
         killOnExit: Boolean = false,
         displayConfig: Map<String, Any?> = emptyMap(),
     ): ProcessBuilder {
+        val sharedTmpDir = tmpDir(rootfsDir.name)
+        val sharedShmDir = RuntimePaths.directory(context, rootfsDir.name, "shm")
         val fakeProcDir = File(context.filesDir, "fake_proc").apply { mkdirs() }
         val fakeStat = File(fakeProcDir, "stat")
         if (!fakeStat.exists()) {
@@ -102,7 +100,7 @@ class ProotCommandBuilder(private val context: Context) {
         env["TERM"] = "xterm-256color"
         env["LANG"] = "C.UTF-8"
         env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-        val runtimeDir = File(sharedTmpDir, "runtime-mobile").apply {
+        val runtimeDir = RootfsArchive.member(sharedTmpDir, "runtime-mobile").apply {
             mkdirs()
             setReadable(true, true)
             setWritable(true, true)
@@ -172,8 +170,8 @@ class ProotCommandBuilder(private val context: Context) {
         """.trimIndent() + "\n"
         if (!shim.exists() || shim.readText() != content) {
             shim.writeText(content)
-            shim.setReadable(true, false)
-            shim.setExecutable(true, false)
+            shim.setReadable(true, true)
+            shim.setExecutable(true, true)
         }
         return shim
     }

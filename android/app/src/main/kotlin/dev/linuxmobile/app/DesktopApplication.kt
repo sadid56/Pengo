@@ -1,6 +1,7 @@
 package dev.linuxmobile.app
 
 import android.app.Activity
+import dev.linuxmobile.app.engine.RuntimePaths
 import android.app.Application.ActivityLifecycleCallbacks
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -70,7 +71,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     private fun attachLoadingOverlay(activity: DisplayActivity) {
         val decor = activity.window.decorView as? ViewGroup ?: return
         if (decor.findViewWithTag<View>(TAG_LOADING) != null) return
-        val readyFlag = activity.filesDir.resolve("shared_tmp/lm-desktop-ready")
+        val readyFlag = RuntimePaths.displayTmp(activity).resolve("lm-desktop-ready")
         if (readyFlag.exists() && runCatching { activity.lorieView.connected() }.getOrDefault(false)) {
             return
         }

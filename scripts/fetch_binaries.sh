@@ -12,18 +12,10 @@ trap cleanup EXIT
 
 mkdir -p "$DEST_DIR"
 
-echo "Fetching Termux ARM64 package index..."
-curl -fsSL "$REPO_BASE/dists/stable/main/binary-aarch64/Packages" -o "$WORK_DIR/Packages"
-
 download_pkg() {
-  local pkg_name="$1"
-  local rel_path
-  rel_path="$(awk -v pkg="$pkg_name" '
-    $0 == "Package: " pkg { found=1 }
-    found && /^Filename: / { print $2; exit }
-    found && /^$/ { found=0 }
-  ' "$WORK_DIR/Packages")"
-
+  local pkg_name="$1" rel_path digest
+  rel_path="$(awk -v name="$pkg_name" '$1==name {print $3}' config/termux.lock)"
+  digest="$(awk -v name="$pkg_name" '$1==name {print $2}' config/termux.lock)"
   if [ -z "$rel_path" ]; then
     echo "Package not found in index: $pkg_name" >&2
     exit 1
@@ -34,7 +26,8 @@ download_pkg() {
   mkdir -p "$out_dir"
 
   echo "Downloading $pkg_name..."
-  curl -fsSL "$REPO_BASE/$rel_path" -o "$deb_file"
+  curl --proto "=https" -fsSL "$REPO_BASE/$rel_path" -o "$deb_file"
+  echo "$digest  $deb_file" | shasum -a 256 -c -
   if command -v dpkg-deb >/dev/null 2>&1; then
     dpkg-deb -x "$deb_file" "$out_dir"
   elif tar --version 2>/dev/null | grep -qi bsdtar; then

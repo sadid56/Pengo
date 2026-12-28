@@ -14,6 +14,11 @@ ROUNDTRIP="$AUDIT/roundtrip"
 
 # Paths that audit.py must drop from the packed image.
 OMIT_PATHS=(
+  "etc/pacman.d/gnupg/private-keys-v1.d/sample.key"
+  "root/.ssh/id_rsa"
+  "home/mobile/.gnupg/key"
+  "home/mobile/.bash_history"
+  "etc/ssh/ssh_host_ed25519_key"
   "boot/Image"
   "usr/lib/modules/6/kernel/sample.ko"
   "usr/lib/firmware/vendor/blob.bin"
@@ -175,10 +180,36 @@ verify_missing_detection() {
   assert_verify_fails "sample.ttf" "missing retained file"
 }
 
+verify_launchers() {
+  local de expected launcher
+  mkdir -p "$WORK/bin"
+  for launcher in lm-lite startxfce4 startlxqt startplasma-x11; do
+    printf '%s\n' '#!/bin/sh' 'echo "${0##*/}"' > "$WORK/bin/$launcher"
+    chmod +x "$WORK/bin/$launcher"
+  done
+  printf '%s\n' 'echo "$*"' > "$WORK/wayland.sh"
+  sed -e 's|/var/lib/linux-mobile/prebuilt.ready|./desktop|' \
+      -e 's|/usr/local/bin/lm-lite|lm-lite|' \
+      -e 's|/tmp/mobile_wayland.sh|./wayland.sh|' "$HERE/runtime/lm-session" > "$WORK/launch"
+  while read -r de expected; do
+    echo "$de" > desktop
+    [ "$(PATH="$WORK/bin:$PATH" sh ./launch trackpad)" = "$expected" ] || fail "launcher mismatch for $de"
+  done <<'CASES'
+openbox lm-lite
+xfce4 startxfce4
+lxqt startlxqt
+plasma startplasma-x11
+phosh phosh trackpad
+CASES
+  echo unknown > desktop
+  if sh ./launch; then fail "accepted unknown launcher"; fi
+}
+
 main() {
   cd "$WORK"
   mkdir -p "$AUDIT"
 
+  verify_launchers
   build_fixture
   bash "$HERE/pack.sh" "$ROOT" "$ARCHIVE" "$AUDIT"
   verify_omissions

@@ -35,6 +35,8 @@ fun main() {
 
     try {
         val ordinary = launch(false)
+        sessions.stop("kali-xfce4")
+        check(ordinary.isAlive && signals.isEmpty())
         sessions.stop()
         check(!ordinary.isAlive && !sessions.hasChildren())
         check(signals == listOf(ordinary.pid().toInt() to false))

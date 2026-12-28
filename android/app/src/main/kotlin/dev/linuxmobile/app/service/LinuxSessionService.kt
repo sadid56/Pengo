@@ -30,7 +30,7 @@ class LinuxSessionService : Service() {
             }
             else -> {
                 val status = intent?.getStringExtra(EXTRA_STATUS)
-                    ?: "Debian + GNOME Mobile running"
+                    ?: "Linux workspace running"
                 ensureChannel(this)
                 val notification = buildNotification(this, status)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -70,7 +70,7 @@ class LinuxSessionService : Service() {
             "LinuxMobile:background",
         ).apply {
             setReferenceCounted(false)
-            acquire()
+            acquire(10 * 60 * 1000L)
         }
     }
 

@@ -35,12 +35,10 @@ class LinuxBridge {
   Future<void> installDistro({
     required String distroId,
     required String rootfsUrl,
-    required String bootstrapAsset,
   }) async {
     await _methodChannel.invokeMethod<void>('installDistro', {
       'distroId': distroId,
       'rootfsUrl': rootfsUrl,
-      'bootstrapAsset': bootstrapAsset,
     });
   }
 
@@ -58,8 +56,9 @@ class LinuxBridge {
     });
   }
 
-  Future<void> stopSession() async {
-    await _methodChannel.invokeMethod<void>('stopSession');
+  Future<void> stopSession(String distroId) async {
+    await _methodChannel
+        .invokeMethod<void>('stopSession', {'distroId': distroId});
   }
 
   Future<void> cancelInstall(String distroId) async {

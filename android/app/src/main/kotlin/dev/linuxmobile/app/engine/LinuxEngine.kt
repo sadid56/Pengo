@@ -290,7 +290,7 @@ class LinuxEngine private constructor(private val context: Context) {
         val socketPath = ProotCommandBuilder.DBUS_SESSION_SOCKET
         val rootfsDir = installer.distroDir(distroId)
         val sessionCmd = when (requestedDe) {
-            "lxqt" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt startlxqt"
+            "lxqt" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 startlxqt"
             "plasma-mobile" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11"
             "phosh" -> {
                 val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
@@ -315,8 +315,8 @@ class LinuxEngine private constructor(private val context: Context) {
                 }
             }
         }
-        val phoshAudio = requestedDe == "phosh" && audioEnabled
-        val pipeName = "phosh-${System.nanoTime()}.pcm"
+        val phoshAudio = audioEnabled
+        val pipeName = "audio-${System.nanoTime()}.pcm"
         val audioCmd = if (phoshAudio) {
             // Match the socket used by PRoot clients. The guest has no Android sound device.
             "mkdir -p /tmp/pulse && chmod 700 /tmp/pulse && " +
@@ -325,8 +325,28 @@ class LinuxEngine private constructor(private val context: Context) {
                 "-L module-native-protocol-unix " +
                 "-L 'module-pipe-sink sink_name=Android file=/tmp/$pipeName format=s16le rate=48000 channels=2' " +
                 "-L module-suspend-on-idle || echo '[audio] PulseAudio startup failed'; "
-        } else if (audioEnabled) {
-            "pulseaudio --daemonize=yes --exit-idle-time=-1 >/dev/null 2>&1 || true; "
+        } else {
+            ""
+        }
+        val lxqtSetup = if (requestedDe == "lxqt") {
+            "if [ ! -f ~/.config/lxqt/.lm-defaults-v2 ]; then " +
+                "mkdir -p ~/.config/lxqt ~/.config/autostart && " +
+                "printf '[General]\\nwindow_manager=openbox\\n' > ~/.config/lxqt/session.conf && " +
+                "ICON_THEME=Adwaita; [ -d /usr/share/icons/Papirus ] && ICON_THEME=Papirus; " +
+                "printf '[General]\\ntheme=dark\\nicon_theme=%s\\n' \"${'$'}ICON_THEME\" > ~/.config/lxqt/lxqt.conf && " +
+                "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-powermanagement.desktop && " +
+                "touch ~/.config/lxqt/.lm-defaults-v2; fi; "
+        } else {
+            ""
+        }
+        val lxqtSetup = if (requestedDe == "lxqt") {
+            "if [ ! -f ~/.config/lxqt/.lm-defaults-v2 ]; then " +
+                "mkdir -p ~/.config/lxqt ~/.config/autostart && " +
+                "printf '[General]\\nwindow_manager=openbox\\n' > ~/.config/lxqt/session.conf && " +
+                "ICON_THEME=Adwaita; [ -d /usr/share/icons/Papirus ] && ICON_THEME=Papirus; " +
+                "printf '[General]\\ntheme=dark\\nicon_theme=%s\\n' \"${'$'}ICON_THEME\" > ~/.config/lxqt/lxqt.conf && " +
+                "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-powermanagement.desktop && " +
+                "touch ~/.config/lxqt/.lm-defaults-v2; fi; "
         } else {
             ""
         }
@@ -347,11 +367,33 @@ class LinuxEngine private constructor(private val context: Context) {
             focusScript.outputStream().use { input.copyTo(it) }
         }
         File(builder.sharedTmpDir, "lm-typing-focus").delete()
+        File(builder.sharedTmpDir, "lm-desktop-ready").delete()
+        context.getSharedPreferences("desktop", 0).edit()
+            .putString("bootDistro", distroId)
+            .putString("bootDe", requestedDe)
+            .apply()
+        val readyCheck = when (requestedDe) {
+            "phosh" -> "[ -S /tmp/runtime-mobile/wayland-0 ] && grep -qsx 'phosh' /proc/[0-9]*/comm"
+            "plasma-mobile" -> "grep -qsx 'plasmashell' /proc/[0-9]*/comm"
+            "lxqt" -> "grep -qsx 'lxqt-panel' /proc/[0-9]*/comm"
+            "openbox" -> "grep -qsx 'lm-lite' /proc/[0-9]*/comm"
+            else -> "grep -qsx 'xfce4-panel' /proc/[0-9]*/comm"
+        }
+        val settleDelay = when (requestedDe) {
+            "phosh" -> "1.4"
+            "plasma-mobile" -> "1.2"
+            "openbox" -> "0.7"
+            else -> "0.9"
+        }
+        val readyWatcher = "(i=0; while [ \"${'$'}i\" -lt 80 ]; do " +
+            "if $readyCheck; then sleep $settleDelay; : > /tmp/lm-desktop-ready; break; fi; " +
+            "sleep 0.25; i=${'$'}((i+1)); done) & "
         val initCmd =
             "rm -f $socketPath && dbus-daemon --session --address=unix:path=$socketPath --fork && " +
-                "${audioCmd}xsetroot -solid '#1E1E2E' >/dev/null 2>&1 || true; " +
+                "${audioCmd}xsetroot -solid '#0B0E14' >/dev/null 2>&1 || true; " +
                 "if command -v python3 >/dev/null; then python3 -I /tmp/typing_focus.py & fi; " +
-                "${xfceSetup}exec $sessionCmd"
+                "$readyWatcher" +
+                "${xfceSetup}${lxqtSetup}exec $sessionCmd"
 
         val pb = builder.buildProcess(
             rootfsDir = installer.distroDir(distroId),
@@ -433,6 +475,7 @@ class LinuxEngine private constructor(private val context: Context) {
             DesktopApplication.closeDisplayAndWait()
             LogBus.log("[stop] Display closed, stopping Linux processes")
             guests.stop()
+            File(builder.sharedTmpDir, "lm-desktop-ready").delete()
             wmProcess = null
             runningContainerId = null
             activeAppName = null

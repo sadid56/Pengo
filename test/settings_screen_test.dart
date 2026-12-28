@@ -44,15 +44,13 @@ void main() {
     await tester.tap(find.text('Trackpad'));
     await tester.pumpAndSettle();
     expect(prefs.getString('touchMode'), 'trackpad');
-    await tester.scrollUntilVisible(find.text('GPU acceleration'), 200,
+    await tester.scrollUntilVisible(find.text('PulseAudio bridge'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('GPU acceleration'));
+    await tester.tap(find.text('PulseAudio bridge'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('CPU (llvmpipe)'));
-    await tester.pumpAndSettle();
-    expect(controller.displayConfig.gpuMode, GpuMode.software);
-    expect(prefs.getString('gpuMode'), 'software');
+    expect(controller.displayConfig.audioEnabled, isFalse);
+    expect(prefs.getBool('audioEnabled'), isFalse);
     await tester.scrollUntilVisible(find.text('Remove Debian desktop'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();

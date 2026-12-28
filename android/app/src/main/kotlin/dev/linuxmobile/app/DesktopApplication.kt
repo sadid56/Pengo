@@ -15,9 +15,6 @@ import android.view.ViewGroup
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import com.termux.x11.LorieApp
 import com.termux.x11.MainActivity as DisplayActivity
 import kotlin.math.abs
@@ -70,41 +67,17 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
     private fun attachLoadingOverlay(activity: DisplayActivity) {
         val decor = activity.window.decorView as? ViewGroup ?: return
         if (decor.findViewWithTag<View>(TAG_LOADING) != null) return
-        if (runCatching { activity.lorieView.connected() }.getOrDefault(false)) return
+        val readyFlag = activity.filesDir.resolve("shared_tmp/lm-desktop-ready")
+        if (readyFlag.exists() && runCatching { activity.lorieView.connected() }.getOrDefault(false)) {
+            return
+        }
 
-        val d = activity.resources.displayMetrics.density
-        val overlay = FrameLayout(activity).apply {
+        val prefs = activity.getSharedPreferences("desktop", 0)
+        val distroId = prefs.getString("bootDistro", "debian") ?: "debian"
+        val deCode = prefs.getString("bootDe", "xfce4") ?: "xfce4"
+        val overlay = BootSplashView(activity, distroId, deCode).apply {
             tag = TAG_LOADING
-            setBackgroundColor(Color.rgb(20, 24, 32))
-            isClickable = false
-            isFocusable = false
         }
-        val box = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(ProgressBar(activity).apply {
-                isIndeterminate = true
-            })
-            addView(TextView(activity).apply {
-                text = "Starting desktop…"
-                textSize = 15f
-                setTextColor(Color.rgb(232, 237, 245))
-                setPadding(0, (14 * d).toInt(), 0, (4 * d).toInt())
-            })
-            addView(TextView(activity).apply {
-                text = "First launch may take a few seconds"
-                textSize = 12f
-                setTextColor(Color.rgb(154, 165, 184))
-            })
-        }
-        overlay.addView(
-            box,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER,
-            ),
-        )
         decor.addView(
             overlay,
             FrameLayout.LayoutParams(
@@ -119,7 +92,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
             if (overlay.parent != null) {
                 overlay.animate()
                     .alpha(0f)
-                    .setDuration(140)
+                    .setDuration(280)
                     .withEndAction { decor.removeView(overlay) }
                     .start()
             }
@@ -127,12 +100,13 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val check = object : Runnable {
             override fun run() {
                 if (activity.isFinishing || activity.isDestroyed || overlay.parent == null) return
-                val ready = runCatching { activity.lorieView.connected() }.getOrDefault(false)
+                val connected = runCatching { activity.lorieView.connected() }.getOrDefault(false)
+                val desktopReady = readyFlag.exists()
                 val elapsed = android.os.SystemClock.elapsedRealtime() - started
-                if (ready || elapsed >= 15_000L) {
+                if ((connected && desktopReady) || elapsed >= 25_000L) {
                     dismiss()
                 } else {
-                    handler.postDelayed(this, if (elapsed < 1000) 50L else 250L)
+                    handler.postDelayed(this, if (elapsed < 2000) 80L else 180L)
                 }
             }
         }
@@ -191,7 +165,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                     closed.countDown()
                 } else {
                     pending[activity] = closed
-                    if (!activity.isFinishing) activity.finish()
+                    if (!activity.isFinishing) activity.finishAndRemoveTask()
                 }
             }
             check(closed.await(5, java.util.concurrent.TimeUnit.SECONDS)) {

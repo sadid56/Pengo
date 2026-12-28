@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/design_system/design.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
-import 'package:linux_mobile/features/settings/widgets/gpu_picker_sheet.dart';
 import 'package:linux_mobile/features/settings/widgets/reset_distro_dialog.dart';
 import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
 import 'package:linux_mobile/features/settings/widgets/theme_option_tile.dart';
@@ -187,30 +186,9 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
           AppLayout.sectionGap,
-          const SectionHeading('Graphics & audio'),
+          const SectionHeading('Audio'),
           SectionCard(
             children: [
-              AppActionRow(
-                icon: Icons.memory_rounded,
-                iconColor: scheme.primary,
-                title: 'GPU acceleration',
-                subtitle: config.gpuMode.label,
-                trailing: Icon(
-                  Icons.expand_more_rounded,
-                  color: scheme.onSurfaceVariant,
-                ),
-                onTap: () async {
-                  final picked = await showGpuModePicker(
-                    context,
-                    current: config.gpuMode,
-                  );
-                  if (picked == null || picked == config.gpuMode) return;
-                  await controller.updateDisplayConfig(
-                    config.copyWith(gpuMode: picked),
-                  );
-                },
-              ),
-              const SectionDivider(),
               SettingsSwitchRow(
                 icon: Icons.volume_up_rounded,
                 iconColor: scheme.success,

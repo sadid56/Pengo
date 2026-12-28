@@ -68,9 +68,9 @@ jobs:
               },
               {
                 de: "lxqt", label: "LXQt", marker: "lxqt",
-                apt: "lxqt openbox pcmanfm-qt qterminal",
-                dnf: "lxqt-session lxqt-x11-session lxqt-panel pcmanfm-qt qterminal openbox",
-                pacman: "lxqt openbox pcmanfm-qt qterminal"
+                apt: "lxqt openbox pcmanfm-qt qterminal qt6-svg-plugins lxqt-themes lxqt-config papirus-icon-theme",
+                dnf: "lxqt-session lxqt-x11-session lxqt-panel pcmanfm-qt qterminal openbox qt6-qtsvg lxqt-themes lxqt-config papirus-icon-theme",
+                pacman: "lxqt openbox pcmanfm-qt qterminal qt6-svg lxqt-themes papirus-icon-theme"
               },
               {
                 de: "phosh", label: "Phosh", marker: "phosh",

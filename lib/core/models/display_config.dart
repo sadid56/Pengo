@@ -14,23 +14,6 @@ enum TouchInputMode {
   }
 }
 
-enum GpuMode {
-  auto('auto', 'Auto'),
-  software('software', 'CPU (llvmpipe)'),
-  turnip('turnip', 'Turnip + Zink');
-
-  const GpuMode(this.code, this.label);
-  final String code;
-  final String label;
-
-  static GpuMode fromCode(String? value) {
-    return GpuMode.values.firstWhere(
-      (mode) => mode.code == value,
-      orElse: () => GpuMode.auto,
-    );
-  }
-}
-
 enum DesktopEnvironment {
   openbox('openbox', 'Openbox'),
   xfce4('xfce4', 'XFCE4'),
@@ -58,7 +41,6 @@ class DisplayConfig {
     this.reduceResolution = false,
     this.scalePercent = 100,
     this.touchMode = TouchInputMode.directTouch,
-    this.gpuMode = GpuMode.auto,
     this.desktopEnvironment = DesktopEnvironment.openbox,
     this.audioEnabled = true,
     this.displayTarget = ':0',
@@ -73,7 +55,6 @@ class DisplayConfig {
   final bool reduceResolution;
   final int scalePercent;
   final TouchInputMode touchMode;
-  final GpuMode gpuMode;
   final DesktopEnvironment desktopEnvironment;
   final bool audioEnabled;
   final String displayTarget;
@@ -90,7 +71,6 @@ class DisplayConfig {
     bool? reduceResolution,
     int? scalePercent,
     TouchInputMode? touchMode,
-    GpuMode? gpuMode,
     DesktopEnvironment? desktopEnvironment,
     bool? audioEnabled,
     String? displayTarget,
@@ -105,7 +85,6 @@ class DisplayConfig {
       reduceResolution: reduceResolution ?? this.reduceResolution,
       scalePercent: scalePercent ?? this.scalePercent,
       touchMode: touchMode ?? this.touchMode,
-      gpuMode: gpuMode ?? this.gpuMode,
       desktopEnvironment: desktopEnvironment ?? this.desktopEnvironment,
       audioEnabled: audioEnabled ?? this.audioEnabled,
       displayTarget: displayTarget ?? this.displayTarget,
@@ -123,7 +102,6 @@ class DisplayConfig {
         'scalePercent': scalePercent,
         'gdkScale': gdkScale,
         'touchMode': touchMode.code,
-        'gpuMode': gpuMode.code,
         'desktopEnvironment': desktopEnvironment.code,
         'audioEnabled': audioEnabled,
         'displayTarget': displayTarget,

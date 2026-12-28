@@ -38,7 +38,7 @@ internal object PhoshAudio {
                     .build()
                 try {
                     val pcm = ByteArray(3840)
-                    LogBus.log("[audio] Phosh output connected to Android")
+                    LogBus.log("[audio] Linux output connected to Android")
                     while (active()) {
                         if (Os.poll(poll, 300) == 0) {
                             if (player.playState == AudioTrack.PLAYSTATE_PLAYING) player.pause()

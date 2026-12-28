@@ -31,8 +31,9 @@ class LinuxController extends ChangeNotifier {
   bool busy = false;
   String? removingDistroId;
 
-  final List<String> _logs = <String>[];
-  List<String> get logs => List.unmodifiable(_logs);
+  final Map<String, List<String>> _logsByContainer = <String, List<String>>{};
+  List<String> get logs =>
+      List.unmodifiable(_logsByContainer[activeContainerId] ?? const []);
   final logVersion = ValueNotifier<int>(0);
   bool _useDeviceResolutionDefault = false;
 
@@ -72,7 +73,6 @@ class LinuxController extends ChangeNotifier {
       reduceResolution: prefs.getBool('reduceResolution') ?? false,
       scalePercent: prefs.getInt('scalePercent') ?? 100,
       touchMode: TouchInputMode.fromCode(prefs.getString('touchMode')),
-      gpuMode: GpuMode.fromCode(prefs.getString('gpuMode')),
       desktopEnvironment:
           DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment')),
       audioEnabled: prefs.getBool('audioEnabled') ?? true,
@@ -113,6 +113,7 @@ class LinuxController extends ChangeNotifier {
     errorMessage = null;
     installState = DistroInstallState.notInstalled;
     statusMessage = 'Ready to set up ${profile.name}';
+    logVersion.value++;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('activeDistroId', profile.id);
@@ -132,7 +133,10 @@ class LinuxController extends ChangeNotifier {
         updated.shortcuts != displayConfig.shortcuts ||
         updated.reduceResolution != displayConfig.reduceResolution ||
         updated.scaleTouchpad != displayConfig.scaleTouchpad;
-    if (deChanged) _resetDesktop();
+    if (deChanged) {
+      _resetDesktop();
+      logVersion.value++;
+    }
     _useDeviceResolutionDefault = false;
     displayConfig = updated;
     notifyListeners();
@@ -146,7 +150,6 @@ class LinuxController extends ChangeNotifier {
     await prefs.setBool('reduceResolution', updated.reduceResolution);
     await prefs.setInt('scalePercent', updated.scalePercent);
     await prefs.setString('touchMode', updated.touchMode.code);
-    await prefs.setString('gpuMode', updated.gpuMode.code);
     await prefs.setString(
       'desktopEnvironment',
       updated.desktopEnvironment.code,
@@ -390,7 +393,8 @@ class LinuxController extends ChangeNotifier {
     busy = true;
     removingDistroId = distroId;
     statusMessage = 'Removing ${DistroProfile.byId(distroId).name}...';
-    _appendLog('Removing ${DistroProfile.byId(distroId).name} rootfs...');
+    _appendLog('Removing ${DistroProfile.byId(distroId).name} rootfs...',
+        containerId: distroId);
     notifyListeners();
     try {
       try {
@@ -402,16 +406,17 @@ class LinuxController extends ChangeNotifier {
       }
       _shells.remove(distroId)?.dispose();
       await _bridge.removeDistro(distroId);
+      _logsByContainer.remove(distroId);
       if (distroId == activeContainerId) {
         installState = DistroInstallState.notInstalled;
         progress = 0;
         statusMessage = '${activeProfile.name} removed';
+        logVersion.value++;
       }
-      _appendLog('Removed ${DistroProfile.byId(distroId).name} rootfs');
       await refreshStatus();
     } on PlatformException catch (e) {
       errorMessage = e.message ?? 'Failed to remove distro';
-      _appendLog('[error] ${errorMessage!}');
+      _appendLog('[error] ${errorMessage!}', containerId: distroId);
     } finally {
       busy = false;
       removingDistroId = null;
@@ -438,7 +443,7 @@ class LinuxController extends ChangeNotifier {
   }
 
   void clearLogs() {
-    _logs.clear();
+    _logsByContainer.remove(activeContainerId);
     logVersion.value++;
   }
 
@@ -447,8 +452,9 @@ class LinuxController extends ChangeNotifier {
     switch (type) {
       case 'log':
         final line = event['message'] as String?;
+        final targetId = event['distroId'] as String?;
         if (line != null && line.isNotEmpty) {
-          _appendLog(line);
+          _appendLog(line, containerId: targetId);
         }
       case 'progress':
         if (_cancelling) return;
@@ -472,12 +478,16 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  void _appendLog(String line) {
-    _logs.add(line);
-    if (_logs.length > 600) {
-      _logs.removeRange(0, _logs.length - 600);
+  void _appendLog(String line, {String? containerId}) {
+    final id = containerId ?? activeContainerId;
+    final list = _logsByContainer.putIfAbsent(id, () => <String>[]);
+    list.add(line);
+    if (list.length > 600) {
+      list.removeRange(0, list.length - 600);
     }
-    logVersion.value++;
+    if (id == activeContainerId) {
+      logVersion.value++;
+    }
   }
 
   @override

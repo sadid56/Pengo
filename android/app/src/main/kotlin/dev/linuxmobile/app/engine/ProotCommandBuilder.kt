@@ -129,7 +129,6 @@ class ProotCommandBuilder(private val context: Context) {
             ?.takeIf { it.isNotBlank() }
             ?: ":0"
         val gdkScale = (displayConfig["gdkScale"] as? Number)?.toInt() ?: 2
-        val gpuMode = (displayConfig["gpuMode"] as? String) ?: "auto"
         val audioEnabled = (displayConfig["audioEnabled"] as? Boolean) ?: true
 
         env["DISPLAY"] = displayTarget
@@ -138,14 +137,6 @@ class ProotCommandBuilder(private val context: Context) {
 
         if (audioEnabled) {
             env["PULSE_SERVER"] = "unix:/tmp/pulse/native"
-        }
-
-        when (gpuMode) {
-            "software" -> env["LIBGL_ALWAYS_SOFTWARE"] = "1"
-            "turnip" -> {
-                env["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
-                env["TU_DEBUG"] = "noconform"
-            }
         }
 
         return pb

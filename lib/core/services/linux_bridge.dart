@@ -47,10 +47,14 @@ class LinuxBridge {
   Future<void> startSession({
     required String distroId,
     required DisplayConfig config,
+    String themeMode = 'system',
   }) async {
     await _methodChannel.invokeMethod<void>('startSession', {
       'distroId': distroId,
-      'config': config.toMap(),
+      'config': {
+        ...config.toMap(),
+        'themeMode': themeMode,
+      },
     });
   }
 
@@ -69,12 +73,16 @@ class LinuxBridge {
     required String appName,
     required String command,
     required DisplayConfig config,
+    String themeMode = 'system',
   }) async {
     await _methodChannel.invokeMethod<void>('launchApp', {
       'distroId': distroId,
       'appName': appName,
       'command': command,
-      'config': config.toMap(),
+      'config': {
+        ...config.toMap(),
+        'themeMode': themeMode,
+      },
     });
   }
 

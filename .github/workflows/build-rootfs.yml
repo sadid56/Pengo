@@ -217,10 +217,12 @@ jobs:
               chmod 440 /etc/sudoers.d/mobile
             fi
             mkdir -p /home/mobile/.config/gtk-3.0 /home/mobile/.config/gtk-4.0
-            printf '[Settings]\ngtk-application-prefer-dark-theme=1\ngtk-icon-theme-name=Adwaita\ngtk-decoration-layout=:close\n' > /home/mobile/.config/gtk-3.0/settings.ini
+            printf '[Settings]\ngtk-icon-theme-name=Adwaita\ngtk-decoration-layout=:close\n' > /home/mobile/.config/gtk-3.0/settings.ini
             cp /home/mobile/.config/gtk-3.0/settings.ini /home/mobile/.config/gtk-4.0/settings.ini
             chown -R 1050:1050 /home/mobile/.config
           "
+
+          sudo bash .github/rootfs/configure_desktop.sh "$DE" work/rootfs
 
           if [ "$DE" = openbox ]; then
             sudo install -Dm755 build/lm-lite work/rootfs/usr/local/bin/lm-lite

@@ -350,6 +350,7 @@ class LinuxController extends ChangeNotifier {
         await _bridge.startSession(
           distroId: profile.containerIdFor(config.desktopEnvironment),
           config: config,
+          themeMode: themeMode.name,
         );
         await _bridge.openX11Display();
       }

@@ -5,7 +5,6 @@ import android.os.FileObserver
 import android.view.View
 import dev.linuxmobile.app.DesktopApplication
 
-/** A Linux focus flag highlights the always-available keyboard button without inspecting input. */
 @Suppress("DEPRECATION")
 internal class KeyboardHint(activity: Activity) {
     private val button = activity.window.decorView.findViewWithTag<View>(DesktopApplication.TAG_KBD_BTN)

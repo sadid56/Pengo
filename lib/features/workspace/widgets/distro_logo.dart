@@ -1,7 +1,8 @@
-import 'package:linux_mobile/design_system/design.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:linux_mobile/design_system/design.dart';
 
 /// Renders an original-feel vector emblem for each supported distribution.
 class DistroLogo extends StatelessWidget {
@@ -16,13 +17,8 @@ class DistroLogo extends StatelessWidget {
   final double size;
   final bool highlighted;
 
-  static Color brandColorFor(String distroId) {
-    if (distroId.startsWith('debian')) return const Color(0xFFD70A53);
-    if (distroId.startsWith('kali')) return const Color(0xFFE53935);
-    if (distroId.startsWith('ubuntu')) return const Color(0xFFE95420);
-    if (distroId.startsWith('fedora')) return const Color(0xFF51A2DA);
-    return const Color(0xFF1793D1);
-  }
+  static Color brandColorFor(String distroId) =>
+      Color(DistroProfile.byId(distroId).brandColorValue);
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +43,13 @@ class DistroLogo extends StatelessWidget {
     );
   }
 
-  CustomPainter _painterFor(String id, Color color) {
-    if (id.startsWith('debian')) return _DebianLogoPainter(color: color);
-    if (id.startsWith('kali')) return _KaliLogoPainter(color: color);
-    if (id.startsWith('ubuntu')) return _UbuntuLogoPainter(color: color);
-    if (id.startsWith('fedora')) return _FedoraLogoPainter(color: color);
-    return _ArchLogoPainter(color: color);
-  }
+  CustomPainter _painterFor(String id, Color color) =>
+      switch (DistroProfile.byId(id).id) {
+        'debian' => _DebianLogoPainter(color: color),
+        'kali' => _KaliLogoPainter(color: color),
+        'fedora' => _FedoraLogoPainter(color: color),
+        _ => _ArchLogoPainter(color: color),
+      };
 }
 
 class _KaliLogoPainter extends CustomPainter {
@@ -155,64 +151,6 @@ class _DebianLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DebianLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _UbuntuLogoPainter extends CustomPainter {
-  const _UbuntuLogoPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final center = Offset(w * 0.5, h * 0.5);
-    final ringRadius = w * 0.30;
-
-    final ringPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.14
-      ..strokeCap = StrokeCap.butt
-      ..isAntiAlias = true;
-
-    // 3 segmented arcs forming the Ubuntu "Circle of Friends"
-    const gap = 0.28;
-    const sweep = (2 * math.pi / 3) - gap;
-    for (var i = 0; i < 3; i++) {
-      final start = (i * 2 * math.pi / 3) + gap / 2 + 0.08;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: ringRadius),
-        start,
-        sweep,
-        false,
-        ringPaint,
-      );
-    }
-
-    // 3 outer circle nodes
-    final dotPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-    final nodeRadius = w * 0.105;
-    final nodeOrbit = w * 0.39;
-    for (var i = 0; i < 3; i++) {
-      final angle = (i * 2 * math.pi / 3) - math.pi / 6;
-      canvas.drawCircle(
-        Offset(
-          center.dx + math.cos(angle) * nodeOrbit,
-          center.dy + math.sin(angle) * nodeOrbit,
-        ),
-        nodeRadius,
-        dotPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _UbuntuLogoPainter oldDelegate) =>
       oldDelegate.color != color;
 }
 

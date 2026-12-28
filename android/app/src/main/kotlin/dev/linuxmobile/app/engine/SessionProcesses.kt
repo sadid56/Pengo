@@ -17,12 +17,9 @@ internal class SessionProcesses(
     private val children = ConcurrentHashMap<Process, Child>()
 
     fun start(builder: ProcessBuilder, container: String): Process {
-        // Android's public java.lang.Process has no pid(). exec preserves the
-        // shell's PID. Pass the original argv unchanged, never as shell source.
         val command = listOf(shell, "-c", "echo LM_PID=\$\$; exec \"\$@\"", "lm-session")
         val process = builder.command(command + builder.command()).redirectErrorStream(true).start()
         try {
-            // Read only the handshake, leaving all guest output for the log worker.
             val line = StringBuilder()
             while (line.length < 32) {
                 val byte = process.inputStream.read()

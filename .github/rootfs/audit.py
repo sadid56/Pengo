@@ -9,7 +9,6 @@ import re
 import stat
 
 # Keep mount points and cache directories themselves. These paths are relative
-# to the Linux image, never to the build host.
 TREES = {
     "mounts": ("dev", "proc", "sys", "tmp"),
     "runtime": ("run", "var/tmp", "var/log", "var/lib/systemd/coredump",
@@ -20,17 +19,31 @@ TREES = {
                         "usr/lib/debug/lib/modules", "usr/lib/debug/usr/lib/modules"),
     "kernel firmware": ("usr/lib/firmware", "lib/firmware"),
     "manuals": ("usr/share/man", "usr/local/share/man", "usr/share/info"),
+    "geoip": ("usr/share/GeoIP",),
 }
+KEEP_LOCALES = re.compile(r"^(C(\..+)?|POSIX|en([_@.-].+)?|bn([_@.-].+)?|locale\.alias)$")
 PREFIXES = tuple((prefix + "/", reason) for reason, paths in TREES.items() for prefix in paths)
 LEGAL = re.compile(r"copyright|licen[cs]e|copying|notice|whence|patent|authors|legal|credits|ofsources", re.I)
 
 
 def omission(path, mode):
     for prefix, reason in PREFIXES:
+        
         if path.startswith(prefix):
             if reason == "kernel firmware" and LEGAL.search(path):
                 return None
             return reason
+
+    for locale_root in ("usr/share/locale/", "usr/lib/locale/"):
+        if path.startswith(locale_root):
+            rest = path[len(locale_root):]
+            top = rest.split("/", 1)[0]
+
+            if top and "/" in rest and not KEEP_LOCALES.match(top):
+                return "unused locales"
+            if top and "/" not in rest and stat.S_ISDIR(mode) and not KEEP_LOCALES.match(top):
+                return "unused locales"
+
     if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode)):
         return "special files"
     if path in {"var/lib/systemd/random-seed", "etc/ld.so.cache~"}:
@@ -83,16 +96,20 @@ def plan(root, output):
                 counts[reason][1] += info.st_size if stat.S_ISREG(info.st_mode) else 0
                 print(json.dumps([name, reason, info.st_size]), file=log)
                 continue
+
             inventory[name] = fingerprint(root / name, info)
             if stat.S_ISREG(info.st_mode):
                 group = "/".join(name.split("/")[:3])
                 largest[group] += info.st_size
+
     with (output / "keep.list").open("wb") as f:
         for name in inventory:
             f.write(b"./" + os.fsencode(name) + b"\0")
     (output / "inventory.json").write_text(json.dumps(inventory))
+
     print(f"Retained {len(inventory):,} entries. File sizes are logical bytes before compression.\n")
     print("| Excluded group | Entries | MiB |\n|---|---:|---:|")
+
     for reason, (number, size) in sorted(counts.items()):
         print(f"| {reason} | {number:,} | {size/1048576:.2f} |")
 

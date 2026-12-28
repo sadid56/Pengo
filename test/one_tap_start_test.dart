@@ -75,8 +75,11 @@ class _DesktopBridge extends LinuxBridge {
   }
 
   @override
-  Future<void> startSession(
-      {required String distroId, required DisplayConfig config}) async {
+  Future<void> startSession({
+    required String distroId,
+    required DisplayConfig config,
+    String themeMode = 'system',
+  }) async {
     calls.add('start ${config.desktopEnvironment.code}');
     running = true;
   }

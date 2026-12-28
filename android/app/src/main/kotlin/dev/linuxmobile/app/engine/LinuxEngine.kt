@@ -284,9 +284,8 @@ class LinuxEngine private constructor(private val context: Context) {
                 }
             }
         }
-        val phoshAudio = audioEnabled
         val pipeName = "audio-${System.nanoTime()}.pcm"
-        val audioCmd = if (phoshAudio) {
+        val audioCmd = if (audioEnabled) {
             // Match the socket used by PRoot clients. The guest has no Android sound device.
             "mkdir -p /tmp/pulse && chmod 700 /tmp/pulse && " +
                 "PULSE_RUNTIME_PATH=/tmp/pulse pulseaudio -n --daemonize=yes " +
@@ -297,20 +296,20 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
-        val lxqtSetup = DesktopLaunchers.lxqtSetup(requestedDe)
-        val xfceSetup = DesktopLaunchers.xfceSetup(sessionCmd)
-        File(builder.sharedTmpDir, "lm-typing-focus").delete()
         File(builder.sharedTmpDir, "lm-desktop-ready").delete()
         context.getSharedPreferences("desktop", 0).edit()
             .putString("bootDistro", distroId)
             .putString("bootDe", requestedDe)
             .apply()
+        val isDark = resolveDarkTheme(config)
+        DesktopThemeSync.apply(rootfsDir, requestedDe, isDark)
+        val gsettingsCmd = DesktopThemeSync.gsettingsCommand(isDark)
+        val rootBg = if (isDark) "#0B0E14" else "#EEF2F7"
         val readyWatcher = DesktopLaunchers.readyWatcher(requestedDe)
         val initCmd =
             "rm -f $socketPath && dbus-daemon --session --address=unix:path=$socketPath --fork && " +
-                "${audioCmd}xsetroot -solid '#0B0E14' >/dev/null 2>&1 || true; " +
-                "$readyWatcher" +
-                "${xfceSetup}${lxqtSetup}exec $sessionCmd"
+                "${gsettingsCmd}${audioCmd}xsetroot -solid '$rootBg' >/dev/null 2>&1 || true; " +
+                "${readyWatcher}exec $sessionCmd"
 
         val pb = builder.buildProcess(
             rootfsDir = installer.distroDir(distroId),
@@ -344,7 +343,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 if (wmProcess === process) writeLiteStatus()
             }
         }
-        if (phoshAudio) executor.execute {
+        if (audioEnabled) executor.execute {
             LinuxAudio.play(File(builder.sharedTmpDir, pipeName)) {
                 wmProcess === process && process.isAlive
             }
@@ -654,6 +653,15 @@ class LinuxEngine private constructor(private val context: Context) {
         }
         context.sendBroadcast(intent)
     }
+
+    private fun resolveDarkTheme(config: Map<String, Any?>): Boolean =
+        when (config["themeMode"] as? String) {
+            "dark" -> true
+            "light" -> false
+            else -> (context.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
 
     private fun disableXfceCompositing(rootfsDir: File) {
         try {

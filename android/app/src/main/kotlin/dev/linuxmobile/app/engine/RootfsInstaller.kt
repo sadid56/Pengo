@@ -1,6 +1,7 @@
 package dev.linuxmobile.app.engine
 
 import android.content.Context
+import dev.linuxmobile.app.distros.DistroSpec
 import android.net.ConnectivityManager
 import android.os.StatFs
 import dev.linuxmobile.app.service.LinuxSessionService
@@ -73,14 +74,11 @@ class RootfsInstaller(
             (dir.exists() && dir.listFiles()?.isNotEmpty() == true)
     }
 
-    private fun isArch(distroId: String): Boolean = distroId.startsWith("arch")
+    private fun isArch(distroId: String): Boolean =
+        DistroSpec.fromId(distroId) == DistroSpec.ARCH
 
-    private fun displayName(distroId: String): String = when {
-        distroId.startsWith("debian") -> "Debian"
-        distroId.startsWith("ubuntu") -> "Ubuntu"
-        distroId.startsWith("fedora") -> "Fedora"
-        else -> "Arch Linux"
-    }
+    private fun displayName(distroId: String): String =
+        DistroSpec.fromId(distroId).displayName
 
     private fun resolveRootfsUrl(rawUrl: String): String {
         if (!rawUrl.endsWith("/")) return rawUrl
@@ -753,15 +751,11 @@ class RootfsInstaller(
 
     private fun runBootstrap(targetDir: File, scriptContent: String, distroId: String) {
         ensureNotCancelled()
-        val pkgLabel = when {
-            distroId.startsWith("fedora") -> "dnf"
-            isArch(distroId) -> "pacman"
-            else -> "apt"
-        }
+        val pkgLabel = DistroSpec.fromId(distroId).packageManager
         reportProgress(
             "bootstrapping",
             BOOTSTRAP_PROGRESS,
-            "Installing GNOME apps via $pkgLabel...",
+            "Installing desktop packages via $pkgLabel...",
         )
         val scriptFile = File(targetDir, "tmp_bootstrap.sh")
         scriptFile.writeText(scriptContent)

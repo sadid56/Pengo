@@ -4,6 +4,10 @@ class DistroProfile {
   const DistroProfile({
     required this.id,
     required this.name,
+    required this.shortName,
+    required this.versionLabel,
+    required this.brandColorValue,
+    required this.listPackagesCommand,
     required this.environmentName,
     required this.tagline,
     required this.bootstrapAsset,
@@ -16,6 +20,10 @@ class DistroProfile {
 
   final String id;
   final String name;
+  final String shortName;
+  final String versionLabel;
+  final int brandColorValue;
+  final (String, String) listPackagesCommand;
   final String environmentName;
   final String tagline;
   final String bootstrapAsset;
@@ -26,18 +34,6 @@ class DistroProfile {
       supportedDesktops.contains(preferred)
           ? preferred
           : supportedDesktops.first;
-
-  String get shortName {
-    if (id.startsWith('arch')) return 'Arch';
-    if (id.startsWith('kali')) return 'Kali';
-    return name;
-  }
-
-  String get versionLabel {
-    if (id.startsWith('debian')) return 'Trixie 13';
-    if (id.startsWith('fedora')) return 'Fedora 45';
-    return 'Rolling';
-  }
 
   String containerIdFor(DesktopEnvironment de) {
     final deKey = switch (de) {
@@ -54,19 +50,13 @@ class DistroProfile {
     return '$_releaseBaseUrl/${containerIdFor(de)}-arm64.tar.gz';
   }
 
-  (String, String) get listPackagesCommand {
-    if (id.startsWith('fedora')) {
-      return ('dnf', 'dnf list --installed | head -n 20');
-    }
-    if (id.startsWith('arch')) {
-      return ('pacman', 'pacman -Q | head -n 20');
-    }
-    return ('apt', 'dpkg -l | tail -n 20');
-  }
-
   static const debian = DistroProfile(
     id: 'debian',
     name: 'Debian',
+    shortName: 'Debian',
+    versionLabel: 'Trixie 13',
+    brandColorValue: 0xFFD70A53,
+    listPackagesCommand: ('apt', 'dpkg -l | tail -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Trixie 13 ARM64 desktop',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
@@ -83,6 +73,10 @@ class DistroProfile {
   static const kali = DistroProfile(
     id: 'kali',
     name: 'Kali Linux',
+    shortName: 'Kali',
+    versionLabel: 'Rolling',
+    brandColorValue: 0xFFE53935,
+    listPackagesCommand: ('apt', 'dpkg -l | tail -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 security desktop',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
@@ -96,6 +90,10 @@ class DistroProfile {
   static const fedora = DistroProfile(
     id: 'fedora',
     name: 'Fedora',
+    shortName: 'Fedora',
+    versionLabel: 'Fedora 45',
+    brandColorValue: 0xFF51A2DA,
+    listPackagesCommand: ('dnf', 'dnf list --installed | head -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
     bootstrapAsset: 'bootstrap_fedora_gnome.sh',
@@ -110,6 +108,10 @@ class DistroProfile {
   static const arch = DistroProfile(
     id: 'arch',
     name: 'Arch Linux',
+    shortName: 'Arch',
+    versionLabel: 'Rolling',
+    brandColorValue: 0xFF1793D1,
+    listPackagesCommand: ('pacman', 'pacman -Q | head -n 20'),
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 desktop',
     bootstrapAsset: 'bootstrap_arch_gnome.sh',

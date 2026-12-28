@@ -182,7 +182,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "getRuntimeSnapshot" -> {
-                    val distroId = call.argument<String>("distroId") ?: "debian-gnome"
+                    val distroId = call.argument<String>("distroId") ?: "debian-openbox"
                     result.success(engine.snapshot(distroId))
                 }
                 "getSystemStats" -> {

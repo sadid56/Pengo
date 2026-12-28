@@ -9,7 +9,6 @@ import android.system.OsConstants
 import android.system.StructPollfd
 import java.io.File
 
-/** Drain the session's PulseAudio pipe without blocking teardown on an idle sink. */
 internal object LinuxAudio {
     fun play(pipe: File, active: () -> Boolean) {
         try {

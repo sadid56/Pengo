@@ -194,11 +194,11 @@ private class DistroEmblemView(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         path.reset()
-        when {
-            distroId.startsWith("debian") -> drawDebian(canvas, w, h)
-            distroId.startsWith("kali") -> drawKali(canvas, w, h)
-            distroId.startsWith("fedora") -> drawFedora(canvas, w, h)
-            else -> drawArch(canvas, w, h)
+        when (DistroSpec.fromId(distroId)) {
+            DistroSpec.DEBIAN -> drawDebian(canvas, w, h)
+            DistroSpec.KALI -> drawKali(canvas, w, h)
+            DistroSpec.FEDORA -> drawFedora(canvas, w, h)
+            DistroSpec.ARCH -> drawArch(canvas, w, h)
         }
     }
 

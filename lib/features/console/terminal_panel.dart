@@ -119,31 +119,49 @@ class _TerminalPanelState extends State<TerminalPanel> {
               },
               child: Scaffold(
                   appBar: AppBar(
-                      leading: hasOutput
-                          ? IconButton(
-                              tooltip: 'Console home',
-                              onPressed: _goHome,
-                              icon: const Icon(Icons.arrow_back_rounded))
-                          : null,
-                      titleSpacing: hasOutput ? 0 : null,
-                      title: const FittedBox(fit: BoxFit.scaleDown, child: Text('Console')),
-                      actions: [
-                        if (hasOutput)
-                          IconButton(
-                              tooltip: 'Copy selection or output',
-                              icon: const Icon(Icons.copy_rounded, size: 21),
-                              onPressed: () => Clipboard.setData(ClipboardData(
-                                  text: session.screen.buffer
-                                      .getText(_selection.selection)))),
-                        if (live)
-                          IconButton(
-                              tooltip: 'Paste',
-                              onPressed: _paste,
-                              icon: const Icon(Icons.content_paste_rounded,
-                                  size: 21)),
-                        if (hasOutput)
-                          ConsoleSwitch(label:'Logs',onPressed:widget.showLogs),
-                      ],
+                    leading: hasOutput
+                        ? IconButton(
+                            tooltip: 'Console home',
+                            onPressed: _goHome,
+                            icon: const Icon(Icons.arrow_back_rounded))
+                        : null,
+                    titleSpacing: hasOutput ? 0 : null,
+                    title: const FittedBox(
+                        fit: BoxFit.scaleDown, child: Text('Console')),
+                    actions: [
+                      if (hasOutput)
+                        IconButton(
+                            tooltip: 'Copy selection or output',
+                            icon: const Icon(Icons.copy_rounded, size: 21),
+                            onPressed: () => Clipboard.setData(ClipboardData(
+                                text: session.screen.buffer
+                                    .getText(_selection.selection)))),
+                      if (live)
+                        IconButton(
+                            tooltip: 'Paste',
+                            onPressed: _paste,
+                            icon: const Icon(Icons.content_paste_rounded,
+                                size: 21)),
+                      if (hasOutput)
+                        ConsoleSwitch(
+                            label: 'Logs', onPressed: widget.showLogs),
+                    ],
+                  ),
+                  body: !hasOutput
+                      ? _launcher(session)
+                      : LayoutBuilder(builder: (context, constraints) {
+                          final compact = constraints.maxHeight < 260;
+                          return Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                  AppLayout.gutter,
+                                  compact ? 0 : AppLayout.pageTop,
+                                  AppLayout.gutter,
+                                  compact ? 4 : 12),
+                              child: Column(children: [
+                                Expanded(
+                                    child: Card(
+                                        clipBehavior: Clip.antiAlias,
+                                        child: Column(children: [
                                           Expanded(
                                               child: TerminalView(
                                                   session.screen,

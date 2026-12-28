@@ -98,6 +98,7 @@ class ProotCommandBuilder(private val context: Context) {
         }
         env["HOME"] = if (asRoot) "/root" else "/home/mobile"
         env["USER"] = if (asRoot) "root" else "mobile"
+        env["SHELL"] = if (File(rootfsDir, "bin/bash").exists()) "/bin/bash" else "/bin/sh"
         env["TERM"] = "xterm-256color"
         env["LANG"] = "C.UTF-8"
         env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"

@@ -128,14 +128,19 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val btn = ImageButton(activity).apply {
             tag = TAG_KBD_BTN
             visibility = View.VISIBLE
-            alpha = 0.6f
-            setImageResource(android.R.drawable.ic_menu_edit)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            alpha = 0.65f
+            val pad = (10 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.ic_keyboard_m3)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(232, 237, 245))
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(170, 25, 32, 44))
-                setStroke((1 * d).toInt(), Color.argb(90, 255, 255, 255))
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 15 * d
+                setColor(Color.argb(190, 24, 30, 42))
+                setStroke((1 * d).toInt(), Color.argb(75, 255, 255, 255))
             }
+            elevation = 4 * d
             contentDescription = "Toggle Keyboard"
             setOnClickListener {
                 activity.toggleKeyboardVisibility()

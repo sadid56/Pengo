@@ -4,13 +4,23 @@ package dev.linuxmobile.app.engine
 internal object DesktopLaunchers {
 
     fun lxqtSetup(de: String): String = if (de == "lxqt") {
-        "if [ ! -f ~/.config/lxqt/.lm-defaults-v2 ]; then " +
+        "if [ ! -f ~/.config/lxqt/.lm-defaults-v3 ]; then " +
             "mkdir -p ~/.config/lxqt ~/.config/autostart && " +
             "printf '[General]\\nwindow_manager=openbox\\n' > ~/.config/lxqt/session.conf && " +
             "ICON_THEME=Adwaita; [ -d /usr/share/icons/Papirus ] && ICON_THEME=Papirus; " +
             "printf '[General]\\ntheme=dark\\nicon_theme=%s\\n' \"${'$'}ICON_THEME\" > ~/.config/lxqt/lxqt.conf && " +
+            "printf '[General]\\n__userfile__=true\\npanels=panel1\\n\\n" +
+            "[panel1]\\nalignment=Left\\nposition=Bottom\\npanelSize=36\\niconSize=22\\nwidth=100\\nwidth-percent=true\\n" +
+            "plugins=mainmenu, taskbar, statusnotifier, tray, volume, worldclock\\n\\n" +
+            "[mainmenu]\\ntype=mainmenu\\n\\n" +
+            "[taskbar]\\ntype=taskbar\\nbuttonWidth=160\\n\\n" +
+            "[statusnotifier]\\ntype=statusnotifier\\n\\n" +
+            "[tray]\\ntype=tray\\n\\n" +
+            "[volume]\\ntype=volume\\n\\n" +
+            "[worldclock]\\ntype=worldclock\\n' > ~/.config/lxqt/panel.conf && " +
             "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-powermanagement.desktop && " +
-            "touch ~/.config/lxqt/.lm-defaults-v2; fi; "
+            "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-policykit-agent.desktop && " +
+            "touch ~/.config/lxqt/.lm-defaults-v3; fi; "
     } else {
         ""
     }

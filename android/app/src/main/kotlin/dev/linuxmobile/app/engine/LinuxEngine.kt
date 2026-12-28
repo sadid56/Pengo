@@ -339,17 +339,6 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
-        val lxqtSetup = if (requestedDe == "lxqt") {
-            "if [ ! -f ~/.config/lxqt/.lm-defaults-v2 ]; then " +
-                "mkdir -p ~/.config/lxqt ~/.config/autostart && " +
-                "printf '[General]\\nwindow_manager=openbox\\n' > ~/.config/lxqt/session.conf && " +
-                "ICON_THEME=Adwaita; [ -d /usr/share/icons/Papirus ] && ICON_THEME=Papirus; " +
-                "printf '[General]\\ntheme=dark\\nicon_theme=%s\\n' \"${'$'}ICON_THEME\" > ~/.config/lxqt/lxqt.conf && " +
-                "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-powermanagement.desktop && " +
-                "touch ~/.config/lxqt/.lm-defaults-v2; fi; "
-        } else {
-            ""
-        }
         val xfceSetup = if (sessionCmd == "startxfce4") {
             // Only seed defaults once per profile. Retry if xfconf was unavailable.
             "if [ ! -f ~/.config/xfce4/.lm-defaults-v1 ] && command -v xfconf-query >/dev/null; then " +

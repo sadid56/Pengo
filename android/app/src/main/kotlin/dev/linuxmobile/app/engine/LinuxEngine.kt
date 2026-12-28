@@ -719,7 +719,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 executor.execute {
                     readOutput(process, "console")
                     val code = process.exitValue()
-                    if (code != 0) LogBus.log("[exit $code]")
+                    if (code == 0) LogBus.log("[done]") else LogBus.log("[exit $code]")
                 }
             } catch (t: Throwable) {
                 LogBus.log("[error] ${t.message}")

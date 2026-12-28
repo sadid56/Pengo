@@ -446,13 +446,15 @@ class _LogLine extends StatelessWidget {
     if (command) {
       color = scheme.primary;
     } else if (lower.contains('[error]') ||
+        lower.startsWith('[exit ') ||
         lower.contains('failed') ||
         lower.contains('aborted') ||
         lower.contains('cannot link')) {
       color = scheme.error;
     } else if (lower.contains('warning')) {
       color = scheme.warning;
-    } else if (lower.contains('complete') ||
+    } else if (lower == '[done]' ||
+        lower.contains('complete') ||
         lower.contains('socket ready') ||
         lower.contains('already installed') ||
         lower.startsWith('started ')) {

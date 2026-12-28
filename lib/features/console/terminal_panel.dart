@@ -258,7 +258,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
   Widget _launcher(TerminalSession session) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final enabled = widget.canStart && !session.starting;
+    final closing = session.closing;
+    final enabled = widget.canStart && !session.starting && !closing;
     return ListView(padding: AppLayout.page, children: [
       DistroBanner(
           distroId: widget.distroId,
@@ -283,43 +284,64 @@ class _TerminalPanelState extends State<TerminalPanel> {
                     ]),
                     const SizedBox(height: 28),
                     FilledButton.icon(
-                        onPressed: (enabled || session.running)
+                        onPressed: !closing && (enabled || session.running)
                             ? () => _start()
                             : null,
-                        icon: const Icon(Icons.terminal_rounded, size: 20),
-                        label: Text(session.running
-                            ? 'Resume terminal'
-                            : session.starting
-                                ? 'Opening…'
-                                : 'Open terminal')),
+                        icon: closing
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.terminal_rounded, size: 20),
+                        label: Text(closing
+                            ? 'Quitting…'
+                            : session.running
+                                ? 'Resume terminal'
+                                : session.starting
+                                    ? 'Opening…'
+                                    : 'Open terminal')),
                   ]))),
       AppLayout.sectionGap,
       const SectionHeading('Tools'),
       SectionCard(children: [
-        if (session.running)
+        if (session.running || closing)
           AppActionRow(
               icon: Icons.stop_circle_outlined,
               iconColor: colors.error,
-              title: 'Quit terminal',
-              subtitle: session.root
-                  ? 'Close the root shell'
-                  : 'Close the current shell',
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: _quit)
+              title: closing
+                  ? (session.root ? 'Quitting root shell…' : 'Quitting…')
+                  : (session.root ? 'Quit root shell' : 'Quit terminal'),
+              subtitle: closing
+                  ? 'Closing running processes'
+                  : (session.root
+                      ? 'Close the admin shell'
+                      : 'Close the current shell'),
+              trailing: closing
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.error,
+                      ),
+                    )
+                  : const Icon(Icons.chevron_right_rounded),
+              onTap: closing ? null : _quit)
         else
           AppActionRow(
               icon: Icons.admin_panel_settings_outlined,
               iconColor: colors.warning,
               title: 'Root shell',
-              subtitle: 'Manage packages as root',
+              subtitle: 'Run admin commands as root',
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: enabled ? () => _start(root: true) : null),
         const SectionDivider(),
         AppActionRow(
             icon: Icons.article_outlined,
             iconColor: colors.primary,
-            title: 'Logs',
-            subtitle: 'View setup and desktop activity',
+            title: 'Session logs',
+            subtitle: 'Setup, errors, and desktop output',
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: widget.showLogs),
       ]),

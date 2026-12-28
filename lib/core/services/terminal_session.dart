@@ -19,6 +19,7 @@ class TerminalSession extends ChangeNotifier {
   bool root = false;
   bool _disposed = false;
   bool _closing = false;
+  bool get closing => _closing;
   bool get running => _pty != null;
   String? message;
 
@@ -66,13 +67,19 @@ class TerminalSession extends ChangeNotifier {
       await closeForRemoval();
     } finally {
       _closing = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
   Future<void> closeForRemoval() async {
     _closing = true;
+    if (!_disposed) notifyListeners();
     final process = _pty;
-    if (process == null) return;
+    if (process == null) {
+      _closing = false;
+      if (!_disposed) notifyListeners();
+      return;
+    }
     try {
       try {
         process.kill(ProcessSignal.sigterm);
@@ -84,6 +91,7 @@ class TerminalSession extends ChangeNotifier {
       }
     } on Object {
       _closing = false;
+      if (!_disposed) notifyListeners();
       rethrow;
     }
   }

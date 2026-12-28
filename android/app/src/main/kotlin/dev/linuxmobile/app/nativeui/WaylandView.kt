@@ -73,6 +73,7 @@ class WaylandView(context: Context) : SurfaceView(context) {
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.isSystem || event.keyCode == KeyEvent.KEYCODE_BACK || input == null) {
             return super.dispatchKeyEvent(event)

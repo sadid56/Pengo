@@ -24,6 +24,7 @@ class LinuxController extends ChangeNotifier {
   DistroInstallState installState = DistroInstallState.notInstalled;
   ThemeMode themeMode = ThemeMode.system;
   bool animationsEnabled = true;
+  final Map<String, DesktopEnvironment> _deByDistro = {};
 
   double progress = 0;
   String statusMessage = 'Ready to set up Debian';
@@ -68,13 +69,22 @@ class LinuxController extends ChangeNotifier {
     _preferNative = false;
     _useDeviceResolutionDefault = !prefs.containsKey('reduceResolution');
     activeProfile = DistroProfile.byId(prefs.getString('activeDistroId'));
+    final legacyDe =
+        DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment'));
+    _deByDistro.clear();
+    for (final profile in DistroProfile.catalog) {
+      final saved = prefs.getString('de_${profile.id}');
+      _deByDistro[profile.id] = profile.resolveDesktop(
+        saved != null ? DesktopEnvironment.fromCode(saved) : legacyDe,
+      );
+    }
     displayConfig = DisplayConfig(
       shortcuts: prefs.getBool('shortcuts') ?? true,
       reduceResolution: prefs.getBool('reduceResolution') ?? false,
       scalePercent: prefs.getInt('scalePercent') ?? 100,
       touchMode: TouchInputMode.fromCode(prefs.getString('touchMode')),
-      desktopEnvironment:
-          DesktopEnvironment.fromCode(prefs.getString('desktopEnvironment')),
+      desktopEnvironment: _deByDistro[activeProfile.id] ??
+          activeProfile.resolveDesktop(legacyDe),
       audioEnabled: prefs.getBool('audioEnabled') ?? true,
       displayTarget: prefs.getString('displayTarget') ?? ':0',
       mouseHelper: prefs.getBool('mouseHelper') ?? false,
@@ -95,17 +105,11 @@ class LinuxController extends ChangeNotifier {
   Future<void> selectDistro(DistroProfile profile) async {
     if (isInstalling || busy) return;
     if (activeProfile.id == profile.id) return;
+    _deByDistro[activeProfile.id] = displayConfig.desktopEnvironment;
     activeProfile = profile;
     _resetDesktop();
-    final currentDe = displayConfig.desktopEnvironment;
-    final nextDe =
-        profile.id == 'kali' && currentDe != DesktopEnvironment.openbox
-            ? DesktopEnvironment.xfce4
-            : (profile.id != 'debian' &&
-                    (currentDe == DesktopEnvironment.phosh ||
-                        currentDe == DesktopEnvironment.plasmaMobile))
-                ? DesktopEnvironment.xfce4
-                : DesktopEnvironment.fromCode(currentDe.code);
+    final savedDe = _deByDistro[profile.id] ?? profile.supportedDesktops.first;
+    final nextDe = profile.resolveDesktop(savedDe);
     displayConfig = displayConfig.copyWith(
       desktopEnvironment: nextDe,
     );
@@ -134,6 +138,7 @@ class LinuxController extends ChangeNotifier {
         updated.reduceResolution != displayConfig.reduceResolution ||
         updated.scaleTouchpad != displayConfig.scaleTouchpad;
     if (deChanged) {
+      _deByDistro[activeProfile.id] = updated.desktopEnvironment;
       _resetDesktop();
       logVersion.value++;
     }
@@ -152,6 +157,10 @@ class LinuxController extends ChangeNotifier {
     await prefs.setString('touchMode', updated.touchMode.code);
     await prefs.setString(
       'desktopEnvironment',
+      updated.desktopEnvironment.code,
+    );
+    await prefs.setString(
+      'de_${activeProfile.id}',
       updated.desktopEnvironment.code,
     );
     await prefs.setBool('audioEnabled', updated.audioEnabled);

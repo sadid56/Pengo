@@ -45,6 +45,7 @@ class _NavigationShellState extends State<NavigationShell> {
           _logRequest++;
           _selectTab(2);
         },
+        onOpenSettings: () => _selectTab(3),
       ),
       ResourceScreen(
         controller: widget.controller,

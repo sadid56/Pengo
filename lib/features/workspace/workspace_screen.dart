@@ -17,10 +17,12 @@ class WorkspaceScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenConsole,
+    this.onOpenSettings,
   });
 
   final LinuxController controller;
   final VoidCallback onOpenConsole;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -108,8 +110,7 @@ class WorkspaceScreen extends StatelessWidget {
             const SectionHeading('Environment'),
             EnvironmentCard(
               snapshot: snapshot,
-              onOpenDisplay: controller.openDisplay,
-              onOpenBatterySettings: controller.openBatterySettings,
+              onOpenSettings: onOpenSettings ?? controller.openBatterySettings,
             ),
           ],
         ),

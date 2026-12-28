@@ -11,6 +11,8 @@ import android.provider.Settings
 import android.system.Os
 import android.system.OsConstants
 import android.system.ErrnoException
+import dev.linuxmobile.app.display.PhoshControls
+import dev.linuxmobile.app.distros.DistroSpec
 import dev.linuxmobile.app.service.LinuxSessionService
 import java.io.File
 import java.util.concurrent.Executors
@@ -119,12 +121,7 @@ class LinuxEngine private constructor(private val context: Context) {
         bootstrapAsset: String,
         onComplete: (Result<Unit>) -> Unit,
     ) {
-        val label = when {
-            distroId.startsWith("debian") -> "Debian"
-            distroId.startsWith("kali") -> "Kali Linux"
-            distroId.startsWith("fedora") -> "Fedora"
-            else -> "Arch Linux"
-        }
+        val label = DistroSpec.fromId(distroId).displayName
         if (installer.isInstalled(distroId)) {
             LogBus.log("$label is already installed")
             LogBus.progress("ready", 1.0, "$label already installed")
@@ -175,36 +172,8 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
-    private val mobilePackages = mapOf(
-        "plasma-mobile" to "plasma-mobile plasma-workspace kwin-wayland qt6-wayland xwayland qml6-module-org-kde-kirigamiaddons-formcard",
-        "phosh" to "phosh phoc xwayland python3-gi dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common",
-    )
-
-    private fun mobileInstallCommand(distroId: String, mode: String): String? {
-        return when {
-            distroId.startsWith("arch") -> {
-                val pkgs = when (mode) {
-                    "plasma-mobile" -> "plasma-mobile plasma-workspace kwin qt6-wayland xorg-xwayland xorg-xrandr"
-                    "phosh" -> "phosh phoc python-gobject gnome-settings-daemon librsvg xorg-xrandr"
-                    else -> return null
-                }
-                "pacman -Sy --noconfirm --needed $pkgs"
-            }
-            distroId.startsWith("fedora") -> {
-                val pkgs = when (mode) {
-                    "plasma-mobile" -> "plasma-mobile plasma-workspace kwin-wayland qt6-qtwayland xorg-x11-server-Xwayland xrandr"
-                    "phosh" -> "phosh phoc python3-gobject dbus-tools gnome-settings-daemon librsvg2 xrandr"
-                    else -> return null
-                }
-                "dnf install -y $pkgs"
-            }
-            else -> {
-                val pkgs = mobilePackages[mode] ?: return null
-                "export DEBIAN_FRONTEND=noninteractive; apt-get update && " +
-                    "apt-get install -y --no-install-recommends $pkgs x11-xserver-utils"
-            }
-        }
-    }
+    private fun mobileInstallCommand(distroId: String, mode: String): String? =
+        DistroSpec.fromId(distroId).mobileInstallCommand(mode)
 
     private fun prepareMobileShell(distroId: String, mode: String) {
         val install = mobileInstallCommand(distroId, mode) ?: return
@@ -328,59 +297,18 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             ""
         }
-        val lxqtSetup = if (requestedDe == "lxqt") {
-            "if [ ! -f ~/.config/lxqt/.lm-defaults-v2 ]; then " +
-                "mkdir -p ~/.config/lxqt ~/.config/autostart && " +
-                "printf '[General]\\nwindow_manager=openbox\\n' > ~/.config/lxqt/session.conf && " +
-                "ICON_THEME=Adwaita; [ -d /usr/share/icons/Papirus ] && ICON_THEME=Papirus; " +
-                "printf '[General]\\ntheme=dark\\nicon_theme=%s\\n' \"${'$'}ICON_THEME\" > ~/.config/lxqt/lxqt.conf && " +
-                "printf '[Desktop Entry]\\nType=Application\\nHidden=true\\n' > ~/.config/autostart/lxqt-powermanagement.desktop && " +
-                "touch ~/.config/lxqt/.lm-defaults-v2; fi; "
-        } else {
-            ""
-        }
-        val xfceSetup = if (sessionCmd == "startxfce4") {
-            // Only seed defaults once per profile. Retry if xfconf was unavailable.
-            "if [ ! -f ~/.config/xfce4/.lm-defaults-v1 ] && command -v xfconf-query >/dev/null; then " +
-                "xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false && " +
-                "xfconf-query -c xsettings -p /Net/EnableAnimations -n -t bool -s false && " +
-                "xfconf-query -c xfce4-desktop -p /desktop-icons/single-click -n -t bool -s true && " +
-                "{ [ ! -d /usr/share/icons/Papirus ] || " +
-                "xfconf-query -c xsettings -p /Net/IconThemeName -n -t string -s Papirus; } && " +
-                "touch ~/.config/xfce4/.lm-defaults-v1; fi; "
-        } else {
-            ""
-        }
-        val focusScript = File(builder.sharedTmpDir, "typing_focus.py")
-        context.assets.open(focusScript.name).use { input ->
-            focusScript.outputStream().use { input.copyTo(it) }
-        }
+        val lxqtSetup = DesktopLaunchers.lxqtSetup(requestedDe)
+        val xfceSetup = DesktopLaunchers.xfceSetup(sessionCmd)
         File(builder.sharedTmpDir, "lm-typing-focus").delete()
         File(builder.sharedTmpDir, "lm-desktop-ready").delete()
         context.getSharedPreferences("desktop", 0).edit()
             .putString("bootDistro", distroId)
             .putString("bootDe", requestedDe)
             .apply()
-        val readyCheck = when (requestedDe) {
-            "phosh" -> "[ -S /tmp/runtime-mobile/wayland-0 ] && grep -qsx 'phosh' /proc/[0-9]*/comm"
-            "plasma-mobile" -> "grep -qsx 'plasmashell' /proc/[0-9]*/comm"
-            "lxqt" -> "grep -qsx 'lxqt-panel' /proc/[0-9]*/comm"
-            "openbox" -> "grep -qsx 'lm-lite' /proc/[0-9]*/comm"
-            else -> "grep -qsx 'xfce4-panel' /proc/[0-9]*/comm"
-        }
-        val settleDelay = when (requestedDe) {
-            "phosh" -> "1.4"
-            "plasma-mobile" -> "1.2"
-            "openbox" -> "0.7"
-            else -> "0.9"
-        }
-        val readyWatcher = "(i=0; while [ \"${'$'}i\" -lt 80 ]; do " +
-            "if $readyCheck; then sleep $settleDelay; : > /tmp/lm-desktop-ready; break; fi; " +
-            "sleep 0.25; i=${'$'}((i+1)); done) & "
+        val readyWatcher = DesktopLaunchers.readyWatcher(requestedDe)
         val initCmd =
             "rm -f $socketPath && dbus-daemon --session --address=unix:path=$socketPath --fork && " +
                 "${audioCmd}xsetroot -solid '#0B0E14' >/dev/null 2>&1 || true; " +
-                "if command -v python3 >/dev/null; then python3 -I /tmp/typing_focus.py & fi; " +
                 "$readyWatcher" +
                 "${xfceSetup}${lxqtSetup}exec $sessionCmd"
 
@@ -398,7 +326,7 @@ class LinuxEngine private constructor(private val context: Context) {
         }
         if (requestedDe == "phosh") {
             pb.environment()["LM_BRIGHTNESS"] =
-                dev.linuxmobile.app.PhoshControls.initial(context).toString()
+                PhoshControls.initial(context).toString()
         }
         if (embedded) {
             val socket = File(builder.sharedTmpDir, ".X11-unix/X0")
@@ -417,7 +345,7 @@ class LinuxEngine private constructor(private val context: Context) {
             }
         }
         if (phoshAudio) executor.execute {
-            PhoshAudio.play(File(builder.sharedTmpDir, pipeName)) {
+            LinuxAudio.play(File(builder.sharedTmpDir, pipeName)) {
                 wmProcess === process && process.isAlive
             }
         }
@@ -810,11 +738,8 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
-    private fun xfceInstallHint(distroId: String): String = when {
-        distroId.startsWith("fedora") -> "sudo dnf install -y xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-terminal"
-        distroId.startsWith("arch") -> "sudo pacman -S --noconfirm xfce4 xfce4-terminal"
-        else -> "sudo apt-get update && sudo apt-get install -y --no-install-recommends xfce4 xfce4-terminal"
-    }
+    private fun xfceInstallHint(distroId: String): String =
+        DistroSpec.fromId(distroId).xfceInstallHint()
 
     private fun isSessionRunning(): Boolean {
         val process = wmProcess ?: return false
@@ -823,12 +748,7 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private fun requireInstalled(distroId: String) {
         if (!installer.isInstalled(distroId)) {
-            val name = when {
-                distroId.startsWith("debian") -> "Debian"
-                distroId.startsWith("ubuntu") -> "Ubuntu"
-                distroId.startsWith("fedora") -> "Fedora"
-                else -> "Arch Linux"
-            }
+            val name = DistroSpec.fromId(distroId).displayName
             throw IllegalStateException("$name is not installed yet")
         }
         val missing = builder.missingBinaries()

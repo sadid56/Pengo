@@ -1,3 +1,20 @@
 {
-  "cSpell.words": ["distros", "Libadwaita", "libproot", "linuxmobile", "openbox", "phosh", "prefs", "rootfs", "Termux", "Trixie", "virgl"]
+  "cSpell.words": [
+    "distros",
+    "gpointer",
+    "kotlinx",
+    "Libadwaita",
+    "libproot",
+    "linuxmobile",
+    "nativeui",
+    "openbox",
+    "phosh",
+    "prefs",
+    "rootfs",
+    "shel",
+    "Termux",
+    "Trixie",
+    "virgl",
+    "wldroid"
+  ]
 }

@@ -74,9 +74,15 @@ class TerminalSession extends ChangeNotifier {
     final process = _pty;
     if (process == null) return;
     try {
-      process.kill(ProcessSignal.sigterm);
-      await process.exitCode.timeout(const Duration(seconds: 4));
-    } on TimeoutException {
+      try {
+        process.kill(ProcessSignal.sigterm);
+        await process.exitCode.timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        // Unpack loops like dpkg ignore SIGTERM; escalate to SIGKILL.
+        process.kill(ProcessSignal.sigkill);
+        await process.exitCode.timeout(const Duration(seconds: 2));
+      }
+    } on Object {
       _closing = false;
       rethrow;
     }

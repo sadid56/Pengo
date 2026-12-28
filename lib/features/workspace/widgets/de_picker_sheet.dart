@@ -84,15 +84,16 @@ class _DePickerSheetState extends State<_DePickerSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final distro = widget.distro;
-    final options = {
+    const descriptions = {
       DesktopEnvironment.openbox: 'Touch launcher and dock',
       DesktopEnvironment.xfce4: 'Classic desktop with a taskbar',
-      if (distro.id != 'kali')
-        DesktopEnvironment.lxqt: 'Lightweight Qt desktop',
-      if (distro.id == 'debian') ...{
-        DesktopEnvironment.plasmaMobile: 'Customizable desktop and widgets',
-        DesktopEnvironment.phosh: 'Phone layout with touch gestures',
-      },
+      DesktopEnvironment.lxqt: 'Lightweight Qt desktop',
+      DesktopEnvironment.plasmaMobile: 'Customizable desktop and widgets',
+      DesktopEnvironment.phosh: 'Phone layout with touch gestures',
+    };
+    final options = {
+      for (final de in distro.supportedDesktops)
+        de: descriptions[de] ?? de.label,
     };
 
     return SafeArea(

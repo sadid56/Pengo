@@ -56,9 +56,9 @@ jobs:
             | [
               {
                 de: "openbox", label: "Linux Mobile Lite", marker: "openbox",
-                apt: "openbox librsvg2-common libgtk-3-0t64 libwnck-3-0 pcmanfm qterminal mousepad dunst papirus-icon-theme curl ristretto galculator",
-                dnf: "openbox librsvg2 gtk3 libwnck3 pcmanfm qterminal mousepad dunst papirus-icon-theme curl-minimal ristretto galculator",
-                pacman: "openbox librsvg gtk3 libwnck3 pcmanfm qterminal mousepad dunst papirus-icon-theme curl ristretto galculator"
+                apt: "openbox librsvg2-common libgtk-3-0t64 libwnck-3-0 pcmanfm qterminal mousepad dunst curl ristretto galculator",
+                dnf: "openbox librsvg2 gtk3 libwnck3 pcmanfm qterminal mousepad dunst curl-minimal ristretto galculator",
+                pacman: "openbox librsvg gtk3 libwnck3 pcmanfm qterminal mousepad dunst curl ristretto galculator"
               },
               {
                 de: "xfce4", label: "XFCE4", marker: "",
@@ -68,9 +68,9 @@ jobs:
               },
               {
                 de: "lxqt", label: "LXQt", marker: "lxqt",
-                apt: "lxqt openbox pcmanfm-qt qterminal qt6-svg-plugins lxqt-themes lxqt-config papirus-icon-theme",
-                dnf: "lxqt-session lxqt-x11-session lxqt-panel pcmanfm-qt qterminal openbox qt6-qtsvg lxqt-themes lxqt-config papirus-icon-theme",
-                pacman: "lxqt openbox pcmanfm-qt qterminal qt6-svg lxqt-themes papirus-icon-theme"
+                apt: "lxqt openbox pcmanfm-qt qterminal qt6-svg-plugins lxqt-themes lxqt-config",
+                dnf: "lxqt-session lxqt-x11-session lxqt-panel pcmanfm-qt qterminal openbox qt6-qtsvg lxqt-themes lxqt-config",
+                pacman: "lxqt openbox pcmanfm-qt qterminal qt6-svg lxqt-themes"
               },
               {
                 de: "phosh", label: "Phosh", marker: "phosh",

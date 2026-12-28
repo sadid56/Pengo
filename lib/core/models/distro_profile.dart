@@ -8,6 +8,7 @@ class DistroProfile {
     required this.tagline,
     required this.bootstrapAsset,
     required this.available,
+    required this.supportedDesktops,
   });
 
   static const _releaseBaseUrl =
@@ -19,6 +20,12 @@ class DistroProfile {
   final String tagline;
   final String bootstrapAsset;
   final bool available;
+  final List<DesktopEnvironment> supportedDesktops;
+
+  DesktopEnvironment resolveDesktop(DesktopEnvironment preferred) =>
+      supportedDesktops.contains(preferred)
+          ? preferred
+          : supportedDesktops.first;
 
   String get shortName {
     if (id.startsWith('arch')) return 'Arch';
@@ -64,15 +71,26 @@ class DistroProfile {
     tagline: 'Pre-built Trixie 13 ARM64 desktop',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
+    supportedDesktops: [
+      DesktopEnvironment.openbox,
+      DesktopEnvironment.xfce4,
+      DesktopEnvironment.lxqt,
+      DesktopEnvironment.plasmaMobile,
+      DesktopEnvironment.phosh,
+    ],
   );
 
   static const kali = DistroProfile(
     id: 'kali',
     name: 'Kali Linux',
     environmentName: 'Linux Desktop',
-    tagline: 'Pre-built Rolling ARM64 security desktop (XFCE4)',
+    tagline: 'Pre-built Rolling ARM64 security desktop',
     bootstrapAsset: 'bootstrap_debian_gnome.sh',
     available: true,
+    supportedDesktops: [
+      DesktopEnvironment.openbox,
+      DesktopEnvironment.xfce4,
+    ],
   );
 
   static const fedora = DistroProfile(
@@ -82,6 +100,11 @@ class DistroProfile {
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
     bootstrapAsset: 'bootstrap_fedora_gnome.sh',
     available: true,
+    supportedDesktops: [
+      DesktopEnvironment.openbox,
+      DesktopEnvironment.xfce4,
+      DesktopEnvironment.lxqt,
+    ],
   );
 
   static const arch = DistroProfile(
@@ -91,6 +114,11 @@ class DistroProfile {
     tagline: 'Pre-built Rolling ARM64 desktop',
     bootstrapAsset: 'bootstrap_arch_gnome.sh',
     available: true,
+    supportedDesktops: [
+      DesktopEnvironment.openbox,
+      DesktopEnvironment.xfce4,
+      DesktopEnvironment.lxqt,
+    ],
   );
 
   static const catalog = <DistroProfile>[

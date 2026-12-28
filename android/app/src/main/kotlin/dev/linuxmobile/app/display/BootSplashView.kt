@@ -1,6 +1,7 @@
-package dev.linuxmobile.app
+package dev.linuxmobile.app.display
 
 import android.animation.ValueAnimator
+import dev.linuxmobile.app.distros.DistroSpec
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -31,8 +32,9 @@ internal class BootSplashView(
 
     init {
         val d = context.resources.displayMetrics.density
-        val brand = brandColorFor(distroId)
-        val title = distroLabelFor(distroId)
+        val spec = DistroSpec.fromId(distroId)
+        val brand = spec.brandColor
+        val title = spec.displayName
         val subtitle = deLabelFor(deCode)
 
         setBackgroundColor(Color.rgb(11, 14, 20))
@@ -109,20 +111,6 @@ internal class BootSplashView(
     companion object {
         private fun withAlpha(color: Int, alpha: Int): Int =
             Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
-
-        private fun brandColorFor(id: String): Int = when {
-            id.startsWith("debian") -> Color.rgb(0xD7, 0x0A, 0x53)
-            id.startsWith("kali") -> Color.rgb(0xE5, 0x39, 0x35)
-            id.startsWith("fedora") -> Color.rgb(0x51, 0xA2, 0xDA)
-            else -> Color.rgb(0x17, 0x93, 0xD1)
-        }
-
-        private fun distroLabelFor(id: String): String = when {
-            id.startsWith("debian") -> "Debian"
-            id.startsWith("kali") -> "Kali Linux"
-            id.startsWith("fedora") -> "Fedora"
-            else -> "Arch Linux"
-        }
 
         private fun deLabelFor(de: String): String = when (de) {
             "openbox" -> "Openbox"

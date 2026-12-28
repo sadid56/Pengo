@@ -1,8 +1,9 @@
-package dev.linuxmobile.app
+package dev.linuxmobile.app.display
 
 import android.app.Activity
 import android.os.FileObserver
 import android.view.View
+import dev.linuxmobile.app.DesktopApplication
 
 /** A Linux focus flag highlights the always-available keyboard button without inspecting input. */
 @Suppress("DEPRECATION")

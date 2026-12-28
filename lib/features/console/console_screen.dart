@@ -174,6 +174,17 @@ class _ConsoleScreenState extends State<ConsoleScreen>
         },
         child: Scaffold(
           appBar: AppBar(
+            leading: installed && !controller.isInstalling
+                ? IconButton(
+                    tooltip: 'Console home',
+                    onPressed: () {
+                      if (_searching) _latest();
+                      setState(() => _logsVisible = false);
+                    },
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  )
+                : null,
+            titleSpacing: installed && !controller.isInstalling ? 0 : 10,
             title: _searching
                 ? TextField(
                     autofocus: true,
@@ -187,7 +198,6 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                   )
                 : Text(
                     installed && !controller.isInstalling ? 'Logs' : 'Console'),
-            titleSpacing: 10,
             actions: [
               IconButton(
                 tooltip: _searching ? 'Close search' : 'Search logs',

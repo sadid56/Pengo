@@ -8,13 +8,11 @@ class EnvironmentCard extends StatelessWidget {
   const EnvironmentCard({
     super.key,
     required this.snapshot,
-    required this.onOpenDisplay,
-    required this.onOpenBatterySettings,
+    required this.onOpenSettings,
   });
 
   final RuntimeSnapshot snapshot;
-  final VoidCallback onOpenDisplay;
-  final VoidCallback onOpenBatterySettings;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +34,6 @@ class EnvironmentCard extends StatelessWidget {
               ? 'Ready for native or PRoot sessions'
               : 'Missing ARM64 X11 library',
           ok: snapshot.x11Installed,
-          onTap: snapshot.x11Installed ? onOpenDisplay : null,
         ),
         const SectionDivider(),
         _EnvRow(
@@ -44,7 +41,7 @@ class EnvironmentCard extends StatelessWidget {
           title: AppCopy.backgroundTitle,
           subtitle: AppCopy.backgroundHint,
           ok: null,
-          onTap: onOpenBatterySettings,
+          onTap: onOpenSettings,
         ),
       ],
     );

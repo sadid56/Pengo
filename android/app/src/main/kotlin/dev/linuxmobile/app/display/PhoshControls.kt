@@ -1,4 +1,4 @@
-package dev.linuxmobile.app
+package dev.linuxmobile.app.display
 
 import android.app.Activity
 import android.app.AlertDialog

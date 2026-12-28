@@ -148,6 +148,16 @@ static gboolean update_weather(gpointer unused) {
         return G_SOURCE_CONTINUE;
     }
 
+    // Skip spawning curl when the Android status flag reports offline.
+    gchar *net = NULL;
+    if (g_file_get_contents("/tmp/lm-lite-status", &net, NULL, NULL) &&
+        g_str_has_prefix(net, "Offline")) {
+        g_free(net);
+        gtk_label_set_text(GTK_LABEL(weather), "—");
+        return G_SOURCE_CONTINUE;
+    }
+    g_free(net);
+
     gtk_widget_set_tooltip_text(weather_icon, city);
 
     gchar *place = g_uri_escape_string(city, NULL, FALSE);

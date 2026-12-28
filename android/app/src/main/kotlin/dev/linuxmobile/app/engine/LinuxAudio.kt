@@ -10,7 +10,7 @@ import android.system.StructPollfd
 import java.io.File
 
 /** Drain the session's PulseAudio pipe without blocking teardown on an idle sink. */
-internal object PhoshAudio {
+internal object LinuxAudio {
     fun play(pipe: File, active: () -> Boolean) {
         try {
             val deadline = SystemClock.elapsedRealtime() + 30000

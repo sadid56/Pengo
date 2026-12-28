@@ -427,7 +427,7 @@ int main(int argc, char **argv) {
     gtk_box_pack_start(GTK_BOX(clock_box),clock_text,FALSE,FALSE,0);
     gtk_box_pack_start(GTK_BOX(clock_box),date_text,TRUE,TRUE,0);
     tick(NULL);
-    g_timeout_add_seconds(10,tick,NULL);
+    g_timeout_add_seconds(30,tick,NULL);
     weather_icon=gtk_button_new();
     GtkWidget *info=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
     weather=gtk_label_new("+");

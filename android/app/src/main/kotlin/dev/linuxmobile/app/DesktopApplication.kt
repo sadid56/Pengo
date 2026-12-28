@@ -17,6 +17,9 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import com.termux.x11.LorieApp
 import com.termux.x11.MainActivity as DisplayActivity
+import dev.linuxmobile.app.display.BootSplashView
+import dev.linuxmobile.app.display.KeyboardHint
+import dev.linuxmobile.app.display.PhoshControls
 import kotlin.math.abs
 
 class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {

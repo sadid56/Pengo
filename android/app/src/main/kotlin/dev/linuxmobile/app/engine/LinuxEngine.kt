@@ -120,6 +120,7 @@ class LinuxEngine private constructor(private val context: Context) {
             "activeAppName" to activeAppName?.takeIf { owner == distroId },
             "archAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"),
             "adrenoGpu" to GpuDetector.hasAdrenoDevice(),
+            "username" to SudoBridge.username(context),
             "sudoPasswordSet" to SudoBridge.hasPassword(context),
             "sharedStoragePath" to (builder.ensureSharedStorageDir()?.absolutePath ?: ""),
             "externalDisplayConnected" to hasExternalDisplay(),
@@ -128,6 +129,11 @@ class LinuxEngine private constructor(private val context: Context) {
 
     fun setSudoPassword(password: String?) {
         SudoBridge.setPassword(context, password)
+        LogBus.stateChanged()
+    }
+
+    fun setLinuxAccount(username: String, password: String?) {
+        SudoBridge.setAccount(context, username, password)
         LogBus.stateChanged()
     }
 
@@ -365,7 +371,9 @@ class LinuxEngine private constructor(private val context: Context) {
             .putString("bootDe", requestedDe)
             .apply()
         val isDark = resolveDarkTheme(config)
-        DesktopThemeSync.apply(rootfsDir, requestedDe, isDark)
+        val guestUser = SudoBridge.username(context)
+        SudoBridge.applyUserToRootfs(rootfsDir, guestUser)
+        DesktopThemeSync.apply(rootfsDir, requestedDe, isDark, guestUser)
         val gsettingsCmd = DesktopThemeSync.gsettingsCommand(isDark)
         val rootBg = if (isDark) "#0B0E14" else "#EEF2F7"
         val readyWatcher = DesktopLaunchers.readyWatcher(requestedDe)
@@ -806,8 +814,10 @@ class LinuxEngine private constructor(private val context: Context) {
             done(runCatching {
                 requireInstalled(distroId)
                 check(builder.missingBinaries().isEmpty()) { "Linux runtime is incomplete" }
+                val rootfsDir = installer.distroDir(distroId)
+                SudoBridge.applyUserToRootfs(rootfsDir, SudoBridge.username(context))
                 val pb = builder.buildProcess(
-                    rootfsDir = installer.distroDir(distroId),
+                    rootfsDir = rootfsDir,
                     command = listOf("/bin/sh", "-c",
                         "if [ -x /bin/bash ]; then exec /bin/bash -il; else exec /bin/sh -il; fi"),
                     asRoot = root,

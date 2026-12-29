@@ -26,6 +26,7 @@ class RuntimeSnapshot {
     this.activeAppName,
     this.archAbi = 'arm64-v8a',
     this.adrenoGpu = false,
+    this.username = 'mobile',
     this.sudoPasswordSet = false,
     this.sharedStoragePath = '',
     this.externalDisplayConnected = false,
@@ -48,6 +49,7 @@ class RuntimeSnapshot {
   final String? activeAppName;
   final String archAbi;
   final bool adrenoGpu;
+  final String username;
   final bool sudoPasswordSet;
   final String sharedStoragePath;
   final bool externalDisplayConnected;
@@ -74,6 +76,7 @@ class RuntimeSnapshot {
       activeAppName: map['activeAppName'] as String?,
       archAbi: (map['archAbi'] as String?) ?? 'arm64-v8a',
       adrenoGpu: map['adrenoGpu'] == true,
+      username: (map['username'] as String?) ?? 'mobile',
       sudoPasswordSet: map['sudoPasswordSet'] == true,
       sharedStoragePath: (map['sharedStoragePath'] as String?) ?? '',
       externalDisplayConnected: map['externalDisplayConnected'] == true,

@@ -134,6 +134,16 @@ class LinuxBridge {
     });
   }
 
+  Future<void> setLinuxAccount({
+    required String username,
+    String? password,
+  }) async {
+    await _methodChannel.invokeMethod<void>('setLinuxAccount', {
+      'username': username,
+      'password': password,
+    });
+  }
+
   Future<List<Map<String, String>>> searchPackages({
     required String distroId,
     required String query,

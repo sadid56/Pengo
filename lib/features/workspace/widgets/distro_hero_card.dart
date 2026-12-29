@@ -8,6 +8,7 @@ import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/workspace/widgets/de_picker_sheet.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
+import 'package:linux_mobile/features/workspace/widgets/install_account_dialog.dart';
 
 class DistroHeroCard extends StatelessWidget {
   const DistroHeroCard({
@@ -230,6 +231,16 @@ class DistroHeroCard extends StatelessWidget {
                               ? null
                               : () async {
                                   HapticFeedback.mediumImpact();
+                                  if (!running &&
+                                      !snapshot.distroInstalled &&
+                                      !resumable) {
+                                    final confirmed =
+                                        await showInstallAccountDialog(
+                                      context,
+                                      controller,
+                                    );
+                                    if (!confirmed || !context.mounted) return;
+                                  }
                                   await controller.toggleSession();
                                 },
                       icon: installing ||

@@ -117,7 +117,8 @@ internal class SudoBridge(
                     return
                 }
 
-                val cwd = req.optString("cwd", "/home/mobile").ifBlank { "/home/mobile" }
+                val user = username(context)
+                val cwd = req.optString("cwd", "/home/$user").ifBlank { "/home/$user" }
                 val shellCmd = buildString {
                     append("cd ").append(shellQuote(cwd)).append(" 2>/dev/null || cd /root; exec")
                     for (arg in argv) {
@@ -131,7 +132,7 @@ internal class SudoBridge(
                     asRoot = true,
                     killOnExit = true,
                 )
-                pb.environment()["SUDO_USER"] = "mobile"
+                pb.environment()["SUDO_USER"] = user
                 pb.environment()["SUDO_UID"] = "1050"
                 pb.environment()["SUDO_GID"] = "1050"
                 val proc = pb.start()
@@ -173,8 +174,73 @@ internal class SudoBridge(
 
     companion object {
         private const val PREFS = "sudo_auth"
+        private const val KEY_USER = "username"
         private const val KEY_SALT = "salt"
         private const val KEY_HASH = "hash"
+        private val USER_REGEX = Regex("^[a-z_][a-z0-9_-]{0,31}$")
+
+        fun username(context: Context): String {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val saved = prefs.getString(KEY_USER, null)?.trim().orEmpty()
+            return if (saved.matches(USER_REGEX) && saved != "root") saved else "mobile"
+        }
+
+        fun setAccount(context: Context, rawUsername: String, password: String?) {
+            val clean = rawUsername.trim().lowercase()
+            require(clean.matches(USER_REGEX) && clean != "root") {
+                "Username must start with a letter and use lowercase letters, digits, _ or -"
+            }
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs.edit().putString(KEY_USER, clean).apply()
+            setPassword(context, password)
+        }
+
+        /**
+         * Maps UID 1050 in the rootfs to the chosen username while keeping /home/mobile
+         * as a symlink to /home/<username> so pre-built configs remain intact.
+         */
+        fun applyUserToRootfs(rootfsDir: File, user: String) {
+            if (user == "mobile" || !user.matches(USER_REGEX) || user == "root") return
+            runCatching {
+                val homeRoot = File(rootfsDir, "home").apply { mkdirs() }
+                val targetHome = File(homeRoot, user)
+                val mobileHome = File(homeRoot, "mobile")
+                if (!targetHome.exists()) {
+                    if (mobileHome.isDirectory && !java.nio.file.Files.isSymbolicLink(mobileHome.toPath())) {
+                        if (!mobileHome.renameTo(targetHome)) targetHome.mkdirs()
+                    } else {
+                        targetHome.mkdirs()
+                    }
+                }
+                if (!mobileHome.exists() && !java.nio.file.Files.isSymbolicLink(mobileHome.toPath())) {
+                    runCatching { android.system.Os.symlink(user, mobileHome.path) }
+                }
+                val passwd = File(rootfsDir, "etc/passwd")
+                if (passwd.isFile) {
+                    val updated = passwd.readLines().map { line ->
+                        val parts = line.split(":")
+                        if (parts.size >= 7 && parts[2] == "1050" && parts[3] == "1050") {
+                            "$user:${parts[1]}:1050:1050:${parts[4]}:/home/$user:${parts[6]}"
+                        } else {
+                            line
+                        }
+                    }
+                    passwd.writeText(updated.joinToString("\n") + "\n")
+                }
+                val group = File(rootfsDir, "etc/group")
+                if (group.isFile) {
+                    val updated = group.readLines().map { line ->
+                        val parts = line.split(":")
+                        if (parts.size >= 4 && parts[2] == "1050") {
+                            "$user:${parts[1]}:1050:${parts[3]}"
+                        } else {
+                            line
+                        }
+                    }
+                    group.writeText(updated.joinToString("\n") + "\n")
+                }
+            }
+        }
 
         fun hasPassword(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

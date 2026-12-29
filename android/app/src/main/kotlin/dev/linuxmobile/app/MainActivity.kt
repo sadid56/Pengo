@@ -1,7 +1,6 @@
 package dev.linuxmobile.app
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -69,65 +68,6 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler(::onMethodCall)
     }
 
-    private var pendingInstall: Pair<java.io.File, MethodChannel.Result>? = null
-
-    private fun downloadTermux(result: MethodChannel.Result) {
-        kotlin.concurrent.thread(name = "termux-download") {
-            val download = runCatching { TermuxDownload.fetch(applicationContext) }
-            mainHandler.post {
-                if (isFinishing || isDestroyed) return@post
-                download.fold(
-                    onSuccess = { apk ->
-                        pendingInstall = apk to result
-                        continueInstall()
-                    },
-                    onFailure = { result.error("DOWNLOAD", it.message, null) },
-                )
-            }
-        }
-    }
-
-    override fun onPostResume() {
-        super.onPostResume()
-        if (pendingInstall != null) continueInstall()
-    }
-
-    private var waitingForSettings = false
-
-    private fun continueInstall() {
-        val (apk, result) = pendingInstall ?: return
-        if (!hasWindowFocus() && !waitingForSettings && !isFinishing &&
-            lifecycle.currentState != androidx.lifecycle.Lifecycle.State.RESUMED
-        ) return
-        try {
-            if (!packageManager.canRequestPackageInstalls()) {
-                if (waitingForSettings) {
-                    result.success("Installation permission was not granted.")
-                } else {
-                    waitingForSettings = true
-                    startActivity(Intent(
-                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        android.net.Uri.parse("package:$packageName"),
-                    ))
-                    return
-                }
-            } else {
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this, "$packageName.termuxfiles", apk,
-                )
-                startActivity(Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                })
-                result.success("After installation, open Termux once to initialize it, then retry Start.")
-            }
-        } catch (e: Exception) {
-            result.error("INSTALL", e.message, null)
-        }
-        pendingInstall = null
-        waitingForSettings = false
-    }
-
     private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
@@ -135,51 +75,6 @@ class MainActivity : FlutterActivity() {
                     check(Build.VERSION.SDK_INT >= 29) { "Native Wayland requires Android 10." }
                     startActivity(Intent(this, dev.linuxmobile.app.nativeui.NativeDesktopActivity::class.java))
                     result.success(null)
-                }
-                "openTermux" -> {
-                    val launch = packageManager.getLaunchIntentForPackage("com.termux")
-                    if (launch != null) startActivity(launch)
-                    result.success(launch != null)
-                }
-                "nativeSession" -> {
-                    val mode = call.argument<String>("mode")
-                    require(mode == "xfce" || mode == "weston")
-                    val permission = "com.termux.permission.RUN_COMMAND"
-                    val setup = getSharedPreferences("termux_setup", MODE_PRIVATE)
-                    if (packageManager.getLaunchIntentForPackage("com.termux") == null) {
-                        setup.edit().clear().apply()
-                        if (call.argument<Boolean>("confirmDownload") == true) {
-                            downloadTermux(result)
-                        } else {
-                            result.success("termux_missing")
-                        }
-                    } else if (!setup.getBoolean("confirmed", false) &&
-                        call.argument<Boolean>("setupConfirmed") != true
-                    ) {
-                        result.success("termux_setup")
-                    } else if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                        setup.edit().putBoolean("confirmed", true).apply()
-                        requestPermissions(arrayOf(permission), 1102)
-                        result.success("Grant Termux command permission and tap Start again.")
-                    } else {
-                        setup.edit().putBoolean("confirmed", true).apply()
-                        val config = call.argument<Map<String, Any?>>("config") ?: emptyMap()
-                        engine.applyPointerPrefs(config)
-                        val script = assets.open("native_session.sh").bufferedReader().use { it.readText() }
-                        val cmd = Intent("com.termux.RUN_COMMAND").apply {
-                            setClassName("com.termux", "com.termux.app.RunCommandService")
-                            putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
-                            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(
-                                "-c", script, "linux-mobile", mode, applicationInfo.sourceDir,
-                                applicationInfo.nativeLibraryDir + "/libXlorie.so",
-                                if (config["gpuMode"] == "software") "software" else "auto",
-                            ))
-                            putExtra("com.termux.RUN_COMMAND_BACKGROUND", false)
-                            putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
-                        }
-                        checkNotNull(startService(cmd)) { "Termux command service unavailable" }
-                        result.success("Request sent. Check Termux for progress or errors.")
-                    }
                 }
                 "getRuntimeSnapshot" -> {
                     val distroId = call.argument<String>("distroId") ?: "debian-openbox"
@@ -287,6 +182,12 @@ class MainActivity : FlutterActivity() {
                 "setSudoPassword" -> {
                     val password = call.argument<String>("password")
                     engine.setSudoPassword(password)
+                    result.success(null)
+                }
+                "setLinuxAccount" -> {
+                    val username = call.argument<String>("username") ?: "mobile"
+                    val password = call.argument<String>("password")
+                    engine.setLinuxAccount(username, password)
                     result.success(null)
                 }
                 "searchPackages" -> {

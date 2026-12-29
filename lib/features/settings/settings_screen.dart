@@ -195,8 +195,8 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: scheme.primary,
                 title: 'Desktop sudo password',
                 subtitle: controller.snapshot.sudoPasswordSet
-                    ? 'Password required for sudo in desktop terminals'
-                    : 'Passwordless · Tap to set a sudo password',
+                    ? 'User: ${controller.snapshot.username} · Password protected'
+                    : 'User: ${controller.snapshot.username} · Passwordless · Tap to set',
                 trailing: Icon(
                   Icons.chevron_right_rounded,
                   size: 20,

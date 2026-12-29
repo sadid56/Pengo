@@ -56,6 +56,8 @@ class ProotCommandBuilder(private val context: Context) {
             )
         }
 
+        val guestUser = SudoBridge.username(context)
+        val guestHome = "/home/$guestUser"
         val args = mutableListOf(
             prootBinary.absolutePath,
             "--link2symlink",
@@ -66,7 +68,7 @@ class ProotCommandBuilder(private val context: Context) {
             "-b", "/sys",
             "-b", "${fakeStat.absolutePath}:/proc/stat",
             "-b", "${sharedTmpDir.absolutePath}:/tmp",
-            "-w", if (asRoot) "/root" else "/home/mobile",
+            "-w", if (asRoot) "/root" else guestHome,
         )
 
         // PRoot cannot create Linux namespaces/seccomp sandboxes; run glycin image
@@ -93,8 +95,8 @@ class ProotCommandBuilder(private val context: Context) {
         if (shareStorage) {
             val sharedDir = ensureSharedStorageDir()
             if (sharedDir != null) {
-                File(rootfsDir, "home/mobile/Android").mkdirs()
-                args.addAll(listOf("-b", "${sharedDir.absolutePath}:/home/mobile/Android"))
+                File(rootfsDir, "home/$guestUser/Android").mkdirs()
+                args.addAll(listOf("-b", "${sharedDir.absolutePath}:$guestHome/Android"))
             }
         }
 
@@ -119,8 +121,8 @@ class ProotCommandBuilder(private val context: Context) {
         if (loaderBinary.exists()) {
             env["PROOT_LOADER"] = loaderBinary.absolutePath
         }
-        env["HOME"] = if (asRoot) "/root" else "/home/mobile"
-        env["USER"] = if (asRoot) "root" else "mobile"
+        env["HOME"] = if (asRoot) "/root" else guestHome
+        env["USER"] = if (asRoot) "root" else guestUser
         env["SHELL"] = if (File(rootfsDir, "bin/bash").exists()) "/bin/bash" else "/bin/sh"
         env["TERM"] = "xterm-256color"
         env["LANG"] = "C.UTF-8"
@@ -265,11 +267,12 @@ class ProotCommandBuilder(private val context: Context) {
                 s.close()
                 return "OK", code
 
+            prompt = f"[sudo] password for {os.environ.get('USER', 'mobile')}: "
             pw = ""
             if need_pw:
                 for tries in range(3):
                     try:
-                        pw = getpass.getpass("[sudo] password for mobile: ")
+                        pw = getpass.getpass(prompt)
                     except (EOFError, KeyboardInterrupt):
                         sys.exit(1)
                     st, code = attempt(pw)
@@ -288,7 +291,7 @@ class ProotCommandBuilder(private val context: Context) {
                     sys.exit(code)
                 if st == "AUTH_REQUIRED":
                     try:
-                        pw = getpass.getpass("[sudo] password for mobile: ")
+                        pw = getpass.getpass(prompt)
                     except (EOFError, KeyboardInterrupt):
                         sys.exit(1)
                     st, code = attempt(pw)

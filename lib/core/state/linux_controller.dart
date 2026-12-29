@@ -514,6 +514,19 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
+  Future<void> setLinuxAccount({
+    required String username,
+    String? password,
+  }) async {
+    try {
+      await _bridge.setLinuxAccount(username: username, password: password);
+      await refreshStatus();
+    } on PlatformException catch (e) {
+      errorMessage = e.message ?? 'Could not save Linux account';
+      notifyListeners();
+    }
+  }
+
   Future<void> removeActiveDistro() async {
     await removeDistro(activeContainerId);
   }

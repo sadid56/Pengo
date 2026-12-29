@@ -8,8 +8,9 @@ import java.io.File
  */
 internal object DesktopThemeSync {
 
-    fun apply(rootfsDir: File, de: String, isDark: Boolean) {
-        val home = File(rootfsDir, "home/mobile")
+    fun apply(rootfsDir: File, de: String, isDark: Boolean, username: String = "mobile") {
+        val candidate = File(rootfsDir, "home/$username")
+        val home = if (candidate.isDirectory) candidate else File(rootfsDir, "home/mobile")
         if (!home.isDirectory) return
 
         runCatching { applyGtk(home, isDark) }

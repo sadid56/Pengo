@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -16,7 +15,6 @@ import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -25,17 +23,13 @@ import kotlin.math.sin
 internal class BootSplashView(
     context: Context,
     distroId: String,
-    deCode: String,
 ) : FrameLayout(context) {
 
     private val spinner: BrandSpinnerView
 
     init {
         val d = context.resources.displayMetrics.density
-        val spec = DistroSpec.fromId(distroId)
-        val brand = spec.brandColor
-        val title = spec.displayName
-        val subtitle = deLabelFor(deCode)
+        val brand = DistroSpec.fromId(distroId).brandColor
 
         setBackgroundColor(Color.rgb(11, 14, 20))
         isClickable = true
@@ -63,28 +57,12 @@ internal class BootSplashView(
         }
         container.addView(emblemHolder, LinearLayout.LayoutParams(emblemSize, emblemSize))
 
-        container.addView(TextView(context).apply {
-            text = title
-            textSize = 20f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(Color.rgb(235, 240, 248))
-            gravity = Gravity.CENTER
-            setPadding(0, (18 * d).toInt(), 0, (2 * d).toInt())
-        })
-
-        container.addView(TextView(context).apply {
-            text = subtitle
-            textSize = 13f
-            setTextColor(Color.rgb(148, 160, 180))
-            gravity = Gravity.CENTER
-        })
-
         spinner = BrandSpinnerView(context, brand)
         val spinnerSize = (30 * d).toInt()
         container.addView(
             spinner,
             LinearLayout.LayoutParams(spinnerSize, spinnerSize).apply {
-                topMargin = (28 * d).toInt()
+                topMargin = (24 * d).toInt()
             },
         )
 
@@ -111,15 +89,6 @@ internal class BootSplashView(
     companion object {
         private fun withAlpha(color: Int, alpha: Int): Int =
             Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
-
-        private fun deLabelFor(de: String): String = when (de) {
-            "openbox" -> "Openbox"
-            "xfce4" -> "XFCE4"
-            "lxqt" -> "LXQt"
-            "plasma-mobile" -> "KDE Plasma"
-            "phosh" -> "Phosh"
-            else -> "Desktop"
-        }
     }
 }
 

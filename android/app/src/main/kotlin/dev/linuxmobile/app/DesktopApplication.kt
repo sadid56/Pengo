@@ -19,6 +19,7 @@ import android.widget.ImageButton
 import com.termux.x11.LorieApp
 import com.termux.x11.MainActivity as DisplayActivity
 import dev.linuxmobile.app.display.BootSplashView
+import dev.linuxmobile.app.display.DesktopQuickMenu
 import dev.linuxmobile.app.display.KeyboardHint
 import dev.linuxmobile.app.display.PhoshControls
 import kotlin.math.abs
@@ -78,8 +79,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
 
         val prefs = activity.getSharedPreferences("desktop", 0)
         val distroId = prefs.getString("bootDistro", "debian") ?: "debian"
-        val deCode = prefs.getString("bootDe", "xfce4") ?: "xfce4"
-        val overlay = BootSplashView(activity, distroId, deCode).apply {
+        val overlay = BootSplashView(activity, distroId).apply {
             tag = TAG_LOADING
         }
         decor.addView(
@@ -127,7 +127,6 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val size = (44 * d).toInt()
         val margin = (14 * d).toInt()
         val prefs = activity.getSharedPreferences("desktop", 0)
-        val isPhosh = prefs.getBoolean("phosh", false)
         val slop = android.view.ViewConfiguration.get(activity).scaledTouchSlop
         val handler = Handler(Looper.getMainLooper())
 
@@ -139,10 +138,10 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
             tag = TAG_KBD_BTN
             visibility = View.VISIBLE
             alpha = restAlpha
-            val pad = (10 * d).toInt()
+            val pad = (11 * d).toInt()
             setPadding(pad, pad, pad, pad)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            setImageResource(R.drawable.ic_keyboard_m3)
+            setImageResource(R.drawable.ic_desktop_tools_m3)
             imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(232, 237, 245))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -151,11 +150,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                 setStroke((1 * d).toInt(), Color.argb(75, 255, 255, 255))
             }
             elevation = 4 * d
-            contentDescription = if (isPhosh) {
-                "Keyboard. Drag to move, hold for Phosh controls"
-            } else {
-                "Keyboard. Drag to move"
-            }
+            contentDescription = "Desktop tools. Tap for menu, hold for keyboard, drag to move"
 
             var downRawX = 0f
             var downRawY = 0f
@@ -164,10 +159,10 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
             var dragging = false
             var longPressed = false
             val longPressTask = Runnable {
-                if (isPhosh && !dragging) {
+                if (!dragging) {
                     longPressed = true
                     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                    PhoshControls.show(activity)
+                    activity.toggleKeyboardVisibility()
                 }
             }
 
@@ -182,7 +177,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                         dragging = false
                         longPressed = false
                         v.alpha = 1.0f
-                        if (isPhosh) handler.postDelayed(longPressTask, 500L)
+                        handler.postDelayed(longPressTask, 450L)
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
@@ -210,7 +205,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                                 .apply()
                         } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
                             v.performClick()
-                            activity.toggleKeyboardVisibility()
+                            DesktopQuickMenu.show(activity)
                         }
                         true
                     }

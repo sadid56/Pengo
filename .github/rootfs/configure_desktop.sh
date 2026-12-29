@@ -21,15 +21,25 @@ write_rootfs_file() {
   in_rootfs 'mkdir -p "$(dirname "$1")" && cat > "$1"' "$1"
 }
 
-disable_autostart() {
+disable_unsupported_autostarts() {
+  # Disable XDG autostart daemons requiring systemd/polkitd/UPower/logind
+  # (unavailable in PRoot) by scanning the image's own /etc/xdg/autostart/.
   in_rootfs '
+    [ -d /etc/xdg/autostart ] || exit 0
     mkdir -p /home/mobile/.config/autostart
-    for app in "$@"; do
-      printf "[Desktop Entry]\nType=Application\nHidden=true\n" \
-        > "/home/mobile/.config/autostart/$app.desktop"
+    for file in /etc/xdg/autostart/*.desktop; do
+      [ -f "$file" ] || continue
+      name="$(basename "$file")"
+      lower="$(printf "%s" "$name" | tr "[:upper:]" "[:lower:]")"
+      case "$lower" in
+        *polkit*|*policykit*|*powermanagement*|*power-manager*|*powerdevil*|*screensaver*|*light-locker*|*xscreensaver*|*discover.notifier*|*tracker-miner*)
+          printf "[Desktop Entry]\nType=Application\nHidden=true\n" \
+            > "/home/mobile/.config/autostart/$name"
+          ;;
+      esac
     done
     chown -R 1050:1050 /home/mobile/.config/autostart
-  ' "$@"
+  '
 }
 
 configure_firefox() {
@@ -81,6 +91,9 @@ EOF
 [General]
 icon_theme=Adwaita
 icon_follow_color_scheme=true
+
+[Qt]
+style=Fusion
 EOF
 
   write_rootfs_file /home/mobile/.config/lxqt/panel.conf <<'EOF'
@@ -116,9 +129,6 @@ type=volume
 [worldclock]
 type=worldclock
 EOF
-
-  # Disable daemons requiring systemd/UPower/logind (unavailable in PRoot).
-  disable_autostart lxqt-powermanagement lxqt-policykit-agent
 
   # Hide non-functional power actions; Logout cleanly exits the session.
   in_rootfs '
@@ -176,7 +186,6 @@ EOF
 </channel>
 EOF
 
-  disable_autostart xfce4-power-manager xfce4-screensaver light-locker
   in_rootfs 'chown -R 1050:1050 /home/mobile/.config/xfce4'
 }
 
@@ -197,15 +206,11 @@ EOF
 Indexing-Enabled=false
 EOF
 
-  disable_autostart org.kde.discover.notifier powerdevil
   in_rootfs 'chown -R 1050:1050 /home/mobile/.config'
 }
 
-configure_phosh() {
-  disable_autostart tracker-miner-fs-3 tracker-miner-rss-3
-}
-
 configure_firefox
+disable_unsupported_autostarts
 
 case "$DE" in
   lxqt)
@@ -216,9 +221,6 @@ case "$DE" in
     ;;
   plasma)
     configure_plasma
-    ;;
-  phosh)
-    configure_phosh
     ;;
   *)
     ;;

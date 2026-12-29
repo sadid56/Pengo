@@ -69,60 +69,6 @@ internal object DesktopThemeSync {
         updateIniKey(conf, "General", "icon_follow_color_scheme", "true")
         updateIniKey(conf, "Qt", "style", "Fusion")
         applyLxqtSystemPalette(rootfsDir, conf, isDark)
-
-        // Disable daemons requiring systemd/UPower/logind (prevents "Power Management crashed"
-        // popup on older pre-built LXQt images as well as fresh installs).
-        val autostartDir = File(home, ".config/autostart").apply { mkdirs() }
-        for (app in listOf("lxqt-powermanagement", "lxqt-policykit-agent")) {
-            val desktop = File(autostartDir, "$app.desktop")
-            if (!desktop.isFile) {
-                desktop.writeText("[Desktop Entry]\nType=Application\nHidden=true\n")
-            }
-        }
-
-        // Replace default LXQt panel (which shows empty "Drop application icons here"
-        // quicklaunch) without overwriting panels that already have user-pinned apps.
-        val panel = File(home, ".config/lxqt/panel.conf")
-        val panelText = if (panel.isFile) panel.readText() else ""
-        val hasEmptyQuicklaunch = panelText.contains("quicklaunch") && !panelText.contains("apps\\")
-        if (!panel.isFile || !panelText.contains("__userfile__=true") || hasEmptyQuicklaunch) {
-            panel.parentFile?.mkdirs()
-            panel.writeText(
-                """
-                [General]
-                __userfile__=true
-                panels=panel1
-
-                [panel1]
-                alignment=Left
-                position=Bottom
-                panelSize=36
-                iconSize=22
-                width=100
-                width-percent=true
-                plugins=mainmenu, taskbar, statusnotifier, tray, volume, worldclock
-
-                [mainmenu]
-                type=mainmenu
-
-                [taskbar]
-                type=taskbar
-                buttonWidth=160
-
-                [statusnotifier]
-                type=statusnotifier
-
-                [tray]
-                type=tray
-
-                [volume]
-                type=volume
-
-                [worldclock]
-                type=worldclock
-                """.trimIndent() + "\n",
-            )
-        }
     }
 
     private fun applyLxqtSystemPalette(rootfsDir: File, conf: File, isDark: Boolean) {

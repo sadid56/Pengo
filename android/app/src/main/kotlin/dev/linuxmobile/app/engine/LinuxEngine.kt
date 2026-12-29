@@ -925,16 +925,21 @@ class LinuxEngine private constructor(private val context: Context) {
             parsePackageSearch(spec.packageManager, lines)
         }
         val installed = installedPackageSet(rootfs, spec.packageManager)
-        return parsed.map { row ->
-            val pkg = row["name"].orEmpty()
-            val icon = findGuestIconPath(rootfs, pkg)
-            buildMap {
-                put("name", pkg)
-                put("description", row["description"].orEmpty())
-                put("installed", if (pkg in installed) "true" else "false")
-                if (icon != null) put("iconPath", icon)
+        return parsed
+            .filter { row ->
+                val pkg = row["name"].orEmpty()
+                pkg.isNotEmpty() && pkg !in installed
             }
-        }
+            .map { row ->
+                val pkg = row["name"].orEmpty()
+                val icon = findGuestIconPath(rootfs, pkg)
+                buildMap {
+                    put("name", pkg)
+                    put("description", row["description"].orEmpty())
+                    put("installed", "false")
+                    if (icon != null) put("iconPath", icon)
+                }
+            }
     }
 
     private fun installedPackageSet(rootfs: File, pm: String): Set<String> = runCatching {
@@ -948,6 +953,21 @@ class LinuxEngine private constructor(private val context: Context) {
                     }
                 }
             }
+            "dnf" -> {
+                val pb = builder.buildProcess(
+                    rootfsDir = rootfs,
+                    command = listOf("/bin/sh", "-c", "rpm -qa --qf '%{NAME}\\n' 2>/dev/null"),
+                    asRoot = false,
+                    killOnExit = true,
+                )
+                val proc = pb.start()
+                proc.inputStream.bufferedReader().forEachLine { line ->
+                    val name = line.trim()
+                    if (name.isNotEmpty()) out.add(name)
+                }
+                proc.waitFor(10, TimeUnit.SECONDS)
+                if (proc.isAlive) proc.destroyForcibly()
+            }
             "apt" -> {
                 val status = File(rootfs, "var/lib/dpkg/status")
                 if (status.isFile) {
@@ -955,7 +975,7 @@ class LinuxEngine private constructor(private val context: Context) {
                     status.forEachLine { line ->
                         when {
                             line.startsWith("Package: ") -> pkg = line.removePrefix("Package: ").trim()
-                            line.startsWith("Status: ") && line.contains("installed") && pkg.isNotEmpty() -> {
+                            line.startsWith("Status: ") && line.contains("install ok installed") && pkg.isNotEmpty() -> {
                                 out.add(pkg)
                                 pkg = ""
                             }

@@ -61,8 +61,100 @@ internal object DesktopThemeSync {
             else -> preferred
         }
         val conf = File(home, ".config/lxqt/lxqt.conf")
+        updateIniKey(conf, "General", "__userfile__", "true")
         updateIniKey(conf, "General", "theme", theme)
+        updateIniKey(conf, "General", "icon_theme", "Adwaita")
+        // Load official palette colors dynamically from the guest's installed
+        // /usr/share/lxqt/palettes/ (zero hardcoded hex values).
         updateIniKey(conf, "General", "icon_follow_color_scheme", "true")
+        updateIniKey(conf, "Qt", "style", "Fusion")
+        applyLxqtSystemPalette(rootfsDir, conf, isDark)
+
+        // Disable daemons requiring systemd/UPower/logind (prevents "Power Management crashed"
+        // popup on older pre-built LXQt images as well as fresh installs).
+        val autostartDir = File(home, ".config/autostart").apply { mkdirs() }
+        for (app in listOf("lxqt-powermanagement", "lxqt-policykit-agent")) {
+            val desktop = File(autostartDir, "$app.desktop")
+            if (!desktop.isFile) {
+                desktop.writeText("[Desktop Entry]\nType=Application\nHidden=true\n")
+            }
+        }
+
+        // Replace default LXQt panel (which shows empty "Drop application icons here"
+        // quicklaunch) without overwriting panels that already have user-pinned apps.
+        val panel = File(home, ".config/lxqt/panel.conf")
+        val panelText = if (panel.isFile) panel.readText() else ""
+        val hasEmptyQuicklaunch = panelText.contains("quicklaunch") && !panelText.contains("apps\\")
+        if (!panel.isFile || !panelText.contains("__userfile__=true") || hasEmptyQuicklaunch) {
+            panel.parentFile?.mkdirs()
+            panel.writeText(
+                """
+                [General]
+                __userfile__=true
+                panels=panel1
+
+                [panel1]
+                alignment=Left
+                position=Bottom
+                panelSize=36
+                iconSize=22
+                width=100
+                width-percent=true
+                plugins=mainmenu, taskbar, statusnotifier, tray, volume, worldclock
+
+                [mainmenu]
+                type=mainmenu
+
+                [taskbar]
+                type=taskbar
+                buttonWidth=160
+
+                [statusnotifier]
+                type=statusnotifier
+
+                [tray]
+                type=tray
+
+                [volume]
+                type=volume
+
+                [worldclock]
+                type=worldclock
+                """.trimIndent() + "\n",
+            )
+        }
+    }
+
+    private fun applyLxqtSystemPalette(rootfsDir: File, conf: File, isDark: Boolean) {
+        val palettesDir = File(rootfsDir, "usr/share/lxqt/palettes")
+        if (!palettesDir.isDirectory) return
+        val candidates = if (isDark) {
+            listOf("Dark", "dark", "Graphite", "Frost")
+        } else {
+            listOf("Light", "light", "Clearlooks", "Silver")
+        }
+        val paletteFile = candidates
+            .map { File(palettesDir, it) }
+            .firstOrNull { it.isFile }
+            ?: return
+        var inPalette = false
+        for (raw in paletteFile.readLines()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) continue
+            if (line.startsWith("[") && line.endsWith("]")) {
+                inPalette = line.equals("[Palette]", ignoreCase = true)
+                continue
+            }
+            if (!inPalette) continue
+            val eq = line.indexOf('=')
+            if (eq > 0) {
+                val key = line.substring(0, eq).trim()
+                val value = line.substring(eq + 1).trim()
+                if (key.isNotEmpty() && value.isNotEmpty()) {
+                    updateIniKey(conf, "Palette", key, value)
+                }
+            }
+        }
     }
 
     private fun applyXfce(rootfsDir: File, home: File, isDark: Boolean) {

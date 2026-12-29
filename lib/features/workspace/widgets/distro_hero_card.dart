@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 
 import 'package:linux_mobile/core/models/runtime_state.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/workspace/install_setup_screen.dart';
 import 'package:linux_mobile/features/workspace/widgets/de_picker_sheet.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
-import 'package:linux_mobile/features/workspace/widgets/install_account_dialog.dart';
 
 class DistroHeroCard extends StatelessWidget {
   const DistroHeroCard({
@@ -223,26 +223,25 @@ class DistroHeroCard extends StatelessWidget {
                         disabledForegroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),
-                      onPressed:
-                          (snapshot.runningContainerId != null && !running) ||
-                                  controller.busy ||
-                                  installing ||
-                                  controller.checkingDesktop
-                              ? null
-                              : () async {
-                                  HapticFeedback.mediumImpact();
-                                  if (!running &&
-                                      !snapshot.distroInstalled &&
-                                      !resumable) {
-                                    final confirmed =
-                                        await showInstallAccountDialog(
-                                      context,
-                                      controller,
-                                    );
-                                    if (!confirmed || !context.mounted) return;
-                                  }
-                                  await controller.toggleSession();
-                                },
+                      onPressed: (snapshot.runningContainerId != null &&
+                                  !running) ||
+                              controller.busy ||
+                              installing ||
+                              controller.checkingDesktop
+                          ? null
+                          : () async {
+                              HapticFeedback.mediumImpact();
+                              if (!running &&
+                                  !snapshot.distroInstalled &&
+                                  !resumable) {
+                                final confirmed = await openInstallSetupPage(
+                                  context,
+                                  controller,
+                                );
+                                if (!confirmed || !context.mounted) return;
+                              }
+                              await controller.toggleSession();
+                            },
                       icon: installing ||
                               controller.startingDesktop ||
                               controller.stoppingDesktop

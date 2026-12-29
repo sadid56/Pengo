@@ -523,10 +523,23 @@ class LinuxEngine private constructor(private val context: Context) {
         val own = File(installer.distroDir(distroId), "usr/share/X11/xkb")
         if (own.isDirectory) return own
         val distrosRoot = File(context.filesDir, "distros")
-        return distrosRoot.listFiles()
+        val other = distrosRoot.listFiles()
             ?.asSequence()
             ?.map { File(it, "usr/share/X11/xkb") }
             ?.firstOrNull { it.isDirectory }
+        if (other != null) return other
+        // Fall back to the XKB keymaps bundled inside the APK so X11 never fails
+        // even on older rootfs images that omitted xkeyboard-config.
+        val bundled = File(context.filesDir, "xkb-bundled")
+        if (!File(bundled, "rules/evdev").isFile) {
+            runCatching {
+                bundled.mkdirs()
+                kotlinx.coroutines.runBlocking {
+                    nu.shel.wldroid.compositor.XkbExtractor(context).extract(bundled.absolutePath)
+                }
+            }
+        }
+        return bundled.takeIf { it.isDirectory && it.list()?.isNotEmpty() == true }
     }
 
     private fun startX11Server(distroId: String) {

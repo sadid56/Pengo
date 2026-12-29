@@ -97,6 +97,35 @@ class WorkspaceScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             QuickControlsBar(controller: controller),
+            if (snapshot.distroInstalled) ...[
+              const SizedBox(height: 12),
+              SectionCard(
+                children: [
+                  AppActionRow(
+                    icon: Icons.apps_rounded,
+                    iconColor: scheme.primary,
+                    title: 'Linux apps & packages',
+                    subtitle:
+                        '23 presets & live ${controller.activeProfile.name} repo search',
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onTap: controller.busy || controller.isInstalling
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            showAppsInstallerSheet(
+                              context,
+                              controller,
+                              onOpenConsole: onOpenConsole,
+                            );
+                          },
+                  ),
+                ],
+              ),
+            ],
             AppLayout.sectionGap,
             const SectionHeading('Distributions'),
             for (var row = 0; row < DistroProfile.catalog.length; row += 2) ...[

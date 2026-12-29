@@ -38,7 +38,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
             activity.window.callback = DesktopGestures(activity, callback)
         }
         PhoshControls.attach(activity)
-        attachKeyboardToggle(activity)
+        DesktopQuickMenu.attach(activity)
         keyboard?.stop()
         keyboard = KeyboardHint(activity).also { it.start() }
         attachLoadingOverlay(activity)
@@ -119,116 +119,6 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
 
     private var keyboard: KeyboardHint? = null
     internal fun revealKeyboard() { keyboard?.reveal() }
-
-    private fun attachKeyboardToggle(activity: DisplayActivity) {
-        val decor = activity.window.decorView as? ViewGroup ?: return
-        if (decor.findViewWithTag<ImageButton>(TAG_KBD_BTN) != null) return
-        val d = activity.resources.displayMetrics.density
-        val size = (44 * d).toInt()
-        val margin = (14 * d).toInt()
-        val prefs = activity.getSharedPreferences("desktop", 0)
-        val slop = android.view.ViewConfiguration.get(activity).scaledTouchSlop
-        val handler = Handler(Looper.getMainLooper())
-
-        val hasHwKeyboard = activity.resources.configuration.keyboard ==
-            android.content.res.Configuration.KEYBOARD_QWERTY
-        val restAlpha = if (hasHwKeyboard) 0.30f else 0.65f
-
-        val btn = ImageButton(activity).apply {
-            tag = TAG_KBD_BTN
-            visibility = View.VISIBLE
-            alpha = restAlpha
-            val pad = (11 * d).toInt()
-            setPadding(pad, pad, pad, pad)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            setImageResource(R.drawable.ic_desktop_tools_m3)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(232, 237, 245))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 15 * d
-                setColor(Color.argb(190, 24, 30, 42))
-                setStroke((1 * d).toInt(), Color.argb(75, 255, 255, 255))
-            }
-            elevation = 4 * d
-            contentDescription = "Desktop tools. Tap for menu, hold for keyboard, drag to move"
-
-            var downRawX = 0f
-            var downRawY = 0f
-            var startX = 0f
-            var startY = 0f
-            var dragging = false
-            var longPressed = false
-            val longPressTask = Runnable {
-                if (!dragging) {
-                    longPressed = true
-                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                    activity.toggleKeyboardVisibility()
-                }
-            }
-
-            setOnTouchListener { v, event ->
-                val parentView = v.parent as? View ?: return@setOnTouchListener false
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downRawX = event.rawX
-                        downRawY = event.rawY
-                        startX = v.x
-                        startY = v.y
-                        dragging = false
-                        longPressed = false
-                        v.alpha = 1.0f
-                        handler.postDelayed(longPressTask, 450L)
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - downRawX
-                        val dy = event.rawY - downRawY
-                        if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
-                            dragging = true
-                            handler.removeCallbacks(longPressTask)
-                        }
-                        if (dragging) {
-                            val maxX = (parentView.width - v.width).coerceAtLeast(0).toFloat()
-                            val maxY = (parentView.height - v.height).coerceAtLeast(0).toFloat()
-                            v.x = (startX + dx).coerceIn(0f, maxX)
-                            v.y = (startY + dy).coerceIn(0f, maxY)
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        handler.removeCallbacks(longPressTask)
-                        v.alpha = restAlpha
-                        if (dragging) {
-                            prefs.edit()
-                                .putFloat("kbdBtnX", v.x)
-                                .putFloat("kbdBtnY", v.y)
-                                .apply()
-                        } else if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed) {
-                            v.performClick()
-                            DesktopQuickMenu.show(activity)
-                        }
-                        true
-                    }
-                    else -> false
-                }
-            }
-        }
-        val params = FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = margin
-            bottomMargin = margin
-        }
-        decor.addView(btn, params)
-        if (prefs.contains("kbdBtnX") && prefs.contains("kbdBtnY")) {
-            val savedX = prefs.getFloat("kbdBtnX", 0f)
-            val savedY = prefs.getFloat("kbdBtnY", 0f)
-            btn.post {
-                val maxX = (decor.width - btn.width).coerceAtLeast(0).toFloat()
-                val maxY = (decor.height - btn.height).coerceAtLeast(0).toFloat()
-                btn.x = savedX.coerceIn(0f, maxX)
-                btn.y = savedY.coerceIn(0f, maxY)
-            }
-        }
-    }
 
     companion object {
         internal const val TAG_KBD_BTN = "lm_kbd_toggle"

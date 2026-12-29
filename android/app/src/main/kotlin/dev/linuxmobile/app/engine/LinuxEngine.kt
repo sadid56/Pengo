@@ -765,7 +765,7 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("displayScale", scale.toString())
             putExtra("showAdditionalKbd", "false")
             putExtra("additionalKbdVisible", "false")
-            putExtra("showIMEWhileExternalConnected", (!hasHardwareKeyboard()).toString())
+            putExtra("showIMEWhileExternalConnected", "true")
             putExtra("clipboardEnable", "true")
             putExtra("fullscreen", "true")
             val de = (config["desktopEnvironment"] as? String) ?: "xfce4"

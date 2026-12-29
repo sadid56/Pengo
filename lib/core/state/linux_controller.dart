@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:linux_mobile/core/models/display_config.dart';
 import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:linux_mobile/core/models/linux_app_preset.dart';
 import 'package:linux_mobile/core/models/runtime_state.dart';
 import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:linux_mobile/core/services/linux_bridge.dart';
@@ -98,6 +99,8 @@ class LinuxController extends ChangeNotifier {
       invertScrolling: prefs.getBool('invertScrolling') ?? false,
       pointerCapture: prefs.getBool('pointerCapture') ?? false,
       scaleTouchpad: prefs.getBool('scaleTouchpad') ?? true,
+      shareStorage: prefs.getBool('shareStorage') ?? true,
+      gpuAcceleration: prefs.getBool('gpuAcceleration') ?? true,
     );
     final savedTheme = prefs.getString('themeMode');
     themeMode = switch (savedTheme) {
@@ -181,6 +184,8 @@ class LinuxController extends ChangeNotifier {
     await prefs.setBool('invertScrolling', updated.invertScrolling);
     await prefs.setBool('pointerCapture', updated.pointerCapture);
     await prefs.setBool('scaleTouchpad', updated.scaleTouchpad);
+    await prefs.setBool('shareStorage', updated.shareStorage);
+    await prefs.setBool('gpuAcceleration', updated.gpuAcceleration);
   }
 
   Future<void> updateThemeMode(ThemeMode mode) async {
@@ -457,17 +462,55 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  Future<void> runCommand(String command) async {
+  Future<void> runCommand(String command, {bool asRoot = false}) async {
     final trimmed = command.trim();
     if (trimmed.isEmpty) return;
-    _appendLog('\$ $trimmed');
+    _appendLog('${asRoot ? '#' : '\$'} $trimmed');
     try {
       await _bridge.runShellCommand(
         distroId: activeContainerId,
         command: trimmed,
+        asRoot: asRoot,
       );
     } on PlatformException catch (e) {
       _appendLog('[error] ${e.message ?? 'Command failed'}');
+    }
+  }
+
+  Future<void> installAppPreset(LinuxAppPreset preset) async {
+    final cmd = preset.installCommandFor(activeProfile.id);
+    _appendLog('[apps] Installing ${preset.name}...');
+    await runCommand(cmd, asRoot: true);
+  }
+
+  Future<void> installPackage(String packageName) async {
+    final cmd =
+        LinuxAppPreset.installPackageCommand(activeProfile.id, packageName);
+    _appendLog('[apps] Installing $packageName...');
+    await runCommand(cmd, asRoot: true);
+  }
+
+  Future<List<LinuxPackageResult>> searchPackages(String query) async {
+    final rows = await _bridge.searchPackages(
+      distroId: activeContainerId,
+      query: query.trim(),
+    );
+    return rows
+        .map((row) => LinuxPackageResult(
+              name: row['name'] ?? '',
+              description: row['description'] ?? '',
+            ))
+        .where((item) => item.name.isNotEmpty)
+        .toList();
+  }
+
+  Future<void> setSudoPassword(String? password) async {
+    try {
+      await _bridge.setSudoPassword(password);
+      await refreshStatus();
+    } on PlatformException catch (e) {
+      errorMessage = e.message ?? 'Could not update sudo password';
+      notifyListeners();
     }
   }
 

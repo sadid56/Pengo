@@ -280,8 +280,28 @@ class MainActivity : FlutterActivity() {
                 "runShellCommand" -> {
                     val distroId = call.argument<String>("distroId")!!
                     val command = call.argument<String>("command")!!
-                    engine.runShellCommand(distroId, command)
+                    val asRoot = call.argument<Boolean>("asRoot") == true
+                    engine.runShellCommand(distroId, command, asRoot)
                     result.success(null)
+                }
+                "setSudoPassword" -> {
+                    val password = call.argument<String>("password")
+                    engine.setSudoPassword(password)
+                    result.success(null)
+                }
+                "searchPackages" -> {
+                    val distroId = call.argument<String>("distroId")!!
+                    val query = call.argument<String>("query")!!
+                    engine.searchPackagesAsync(distroId, query) { outcome ->
+                        mainHandler.post {
+                            runCatching {
+                                outcome.fold(
+                                    onSuccess = { result.success(it) },
+                                    onFailure = { result.error("SEARCH_ERROR", it.message, null) },
+                                )
+                            }
+                        }
+                    }
                 }
                 "removeDistro" -> {
                     val distroId = call.argument<String>("distroId")!!

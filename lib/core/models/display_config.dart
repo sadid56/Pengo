@@ -62,6 +62,8 @@ class DisplayConfig {
     this.invertScrolling = false,
     this.pointerCapture = false,
     this.scaleTouchpad = true,
+    this.shareStorage = true,
+    this.gpuAcceleration = true,
   });
 
   final PerformanceProfile profile;
@@ -77,6 +79,8 @@ class DisplayConfig {
   final bool invertScrolling;
   final bool pointerCapture;
   final bool scaleTouchpad;
+  final bool shareStorage;
+  final bool gpuAcceleration;
 
   int get gdkScale => scalePercent >= 250 ? 3 : (scalePercent >= 175 ? 2 : 1);
 
@@ -94,6 +98,8 @@ class DisplayConfig {
     bool? invertScrolling,
     bool? pointerCapture,
     bool? scaleTouchpad,
+    bool? shareStorage,
+    bool? gpuAcceleration,
   }) {
     return DisplayConfig(
       profile: profile ?? this.profile,
@@ -109,6 +115,8 @@ class DisplayConfig {
       invertScrolling: invertScrolling ?? this.invertScrolling,
       pointerCapture: pointerCapture ?? this.pointerCapture,
       scaleTouchpad: scaleTouchpad ?? this.scaleTouchpad,
+      shareStorage: shareStorage ?? this.shareStorage,
+      gpuAcceleration: gpuAcceleration ?? this.gpuAcceleration,
     );
   }
 
@@ -127,5 +135,7 @@ class DisplayConfig {
         'invertScrolling': invertScrolling,
         'pointerCapture': pointerCapture,
         'scaleTouchpad': scaleTouchpad,
+        'shareStorage': shareStorage,
+        'gpuAcceleration': gpuAcceleration,
       };
 }

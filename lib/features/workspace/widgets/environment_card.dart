@@ -29,10 +29,14 @@ class EnvironmentCard extends StatelessWidget {
         const SectionDivider(),
         _EnvRow(
           icon: Icons.monitor_rounded,
-          title: 'Embedded X11',
-          subtitle: snapshot.x11Installed
-              ? 'Ready for native or PRoot sessions'
-              : 'Missing ARM64 X11 library',
+          title: snapshot.externalDisplayConnected
+              ? 'External display connected'
+              : 'Embedded X11',
+          subtitle: snapshot.externalDisplayConnected
+              ? 'Auto landscape · native 100% scaling active'
+              : (snapshot.x11Installed
+                  ? 'Ready for native or PRoot sessions'
+                  : 'Missing ARM64 X11 library'),
           ok: snapshot.x11Installed,
         ),
         const SectionDivider(),

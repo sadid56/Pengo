@@ -5,6 +5,7 @@ import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
 import 'package:linux_mobile/features/settings/widgets/reset_distro_dialog.dart';
 import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
+import 'package:linux_mobile/features/settings/widgets/sudo_password_dialog.dart';
 import 'package:linux_mobile/features/settings/widgets/theme_option_tile.dart';
 import 'package:linux_mobile/design_system/desktop_header.dart';
 import 'package:linux_mobile/design_system/sections.dart';
@@ -180,6 +181,58 @@ class SettingsScreen extends StatelessWidget {
                   HapticFeedback.selectionClick();
                   controller.updateDisplayConfig(
                     config.copyWith(pointerCapture: value),
+                  );
+                },
+              ),
+            ],
+          ),
+          AppLayout.sectionGap,
+          const SectionHeading('Desktop & storage'),
+          SectionCard(
+            children: [
+              AppActionRow(
+                icon: Icons.admin_panel_settings_rounded,
+                iconColor: scheme.primary,
+                title: 'Desktop sudo password',
+                subtitle: controller.snapshot.sudoPasswordSet
+                    ? 'Password required for sudo in desktop terminals'
+                    : 'Passwordless · Tap to set a sudo password',
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+                onTap: () => showSudoPasswordDialog(context, controller),
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.folder_shared_rounded,
+                iconColor: scheme.secondary,
+                title: 'Shared Android folder',
+                subtitle: controller.snapshot.sharedStoragePath.isNotEmpty
+                    ? 'Mounts app Shared folder at ~/Android'
+                    : 'Share files between Android and Linux at ~/Android',
+                value: config.shareStorage,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
+                    config.copyWith(shareStorage: value),
+                  );
+                },
+              ),
+              const SectionDivider(),
+              SettingsSwitchRow(
+                icon: Icons.memory_rounded,
+                iconColor: scheme.tertiary,
+                title: 'Auto GPU acceleration',
+                subtitle: controller.snapshot.adrenoGpu
+                    ? 'Adreno GPU detected · Turnip + Zink enabled'
+                    : 'CPU software rendering (safe fallback on Mali/generic)',
+                value: config.gpuAcceleration,
+                onChanged: (value) {
+                  HapticFeedback.selectionClick();
+                  controller.updateDisplayConfig(
+                    config.copyWith(gpuAcceleration: value),
                   );
                 },
               ),

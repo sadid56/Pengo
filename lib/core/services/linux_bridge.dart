@@ -119,11 +119,37 @@ class LinuxBridge {
   Future<void> runShellCommand({
     required String distroId,
     required String command,
+    bool asRoot = false,
   }) async {
     await _methodChannel.invokeMethod<void>('runShellCommand', {
       'distroId': distroId,
       'command': command,
+      'asRoot': asRoot,
     });
+  }
+
+  Future<void> setSudoPassword(String? password) async {
+    await _methodChannel.invokeMethod<void>('setSudoPassword', {
+      'password': password,
+    });
+  }
+
+  Future<List<Map<String, String>>> searchPackages({
+    required String distroId,
+    required String query,
+  }) async {
+    final raw = await _methodChannel.invokeListMethod<dynamic>(
+      'searchPackages',
+      {'distroId': distroId, 'query': query},
+    );
+    return (raw ?? const <dynamic>[])
+        .whereType<Map<dynamic, dynamic>>()
+        .map((item) => <String, String>{
+              'name': (item['name'] ?? '').toString(),
+              'description': (item['description'] ?? '').toString(),
+            })
+        .where((item) => item['name']!.isNotEmpty)
+        .toList();
   }
 
   Future<void> removeDistro(String distroId) async {

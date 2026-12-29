@@ -76,6 +76,31 @@ class ProotCommandBuilder(private val context: Context) {
             args.addAll(listOf("-b", "${bwrapShim.absolutePath}:/usr/bin/bwrap"))
         }
 
+        // PRoot (-i 1050:1050) cannot honor setuid on /usr/bin/sudo; route `sudo`
+        // through the host-side SudoBridge so desktop terminals can run root commands.
+        val sudoShim = ensureSudoShim()
+        if (File(rootfsDir, "usr/bin/sudo").exists()) {
+            args.addAll(listOf("-b", "${sudoShim.absolutePath}:/usr/bin/sudo"))
+        }
+        if (File(rootfsDir, "usr/sbin/sudo").exists() &&
+            !File(rootfsDir, "usr/sbin").canonicalPath.equals(File(rootfsDir, "usr/bin").canonicalPath)
+        ) {
+            args.addAll(listOf("-b", "${sudoShim.absolutePath}:/usr/sbin/sudo"))
+        }
+
+        // Opt-in Android ↔ Linux shared folder (scoped-storage safe, no extra permissions).
+        val shareStorage = (displayConfig["shareStorage"] as? Boolean) ?: true
+        if (shareStorage) {
+            val sharedDir = ensureSharedStorageDir()
+            if (sharedDir != null) {
+                File(rootfsDir, "home/mobile/Android").mkdirs()
+                args.addAll(listOf("-b", "${sharedDir.absolutePath}:/home/mobile/Android"))
+            }
+        }
+
+        val gpuAcceleration = (displayConfig["gpuAcceleration"] as? Boolean) ?: true
+        GpuDetector.applyBinds(args, gpuAcceleration)
+
         if (asRoot) {
             args.add("-0")
         } else {
@@ -139,7 +164,146 @@ class ProotCommandBuilder(private val context: Context) {
             env["PULSE_SERVER"] = "unix:/tmp/pulse/native"
         }
 
+        GpuDetector.applyEnv(env, gpuAcceleration)
+
         return pb
+    }
+
+    fun ensureSharedStorageDir(): File? = runCatching {
+        val base = context.getExternalFilesDir(null) ?: return null
+        File(base, "Shared").apply { mkdirs() }
+    }.getOrNull()
+
+    private fun ensureSudoShim(): File {
+        val shim = File(context.filesDir, "lm-sudo-shim")
+        val content = """
+            #!/bin/sh
+            # Host-bridged sudo for PRoot sessions (setuid is unavailable under non-root PRoot).
+            set -eu
+            if [ "${'$'}(id -u)" = 0 ]; then
+                while [ "${'$'}#" -gt 0 ]; do
+                    case "${'$'}1" in
+                        -u|-g|-C|-p|-r|-t|-T|-U) shift 2 ;;
+                        --) shift; break ;;
+                        -*) shift ;;
+                        *) break ;;
+                    esac
+                done
+                if [ "${'$'}#" -eq 0 ]; then
+                    exec "${'$'}{SHELL:-/bin/sh}" -l
+                fi
+                exec "${'$'}@"
+            fi
+            if [ -z "${'$'}{LM_SUDO_PORT:-}" ] || [ -z "${'$'}{LM_SUDO_TOKEN:-}" ]; then
+                echo "sudo: open Root shell in Console (or run inside an active desktop session)." >&2
+                exit 1
+            fi
+            if ! command -v python3 >/dev/null 2>&1; then
+                echo "sudo: python3 is required for the desktop sudo bridge; use Console -> Root shell." >&2
+                exit 1
+            fi
+            exec python3 - "${'$'}@" <<'PYEOF'
+            import getpass, json, os, socket, sys
+
+            args = sys.argv[1:]
+            i = 0
+            while i < len(args):
+                a = args[i]
+                if a == "--":
+                    i += 1
+                    break
+                if a in ("-u", "-g", "-C", "-p", "-r", "-t", "-T", "-U"):
+                    i += 2
+                    continue
+                if a.startswith("-") and len(a) > 1:
+                    i += 1
+                    continue
+                break
+            cmd = args[i:]
+            if not cmd:
+                cmd = [os.environ.get("SHELL", "/bin/sh"), "-l"]
+
+            port = int(os.environ["LM_SUDO_PORT"])
+            token = os.environ["LM_SUDO_TOKEN"]
+            need_pw = os.environ.get("LM_SUDO_AUTH") == "1"
+
+            def attempt(password):
+                s = socket.create_connection(("127.0.0.1", port), timeout=10)
+                s.settimeout(None)
+                f = s.makefile("rwb", buffering=0)
+                payload = json.dumps({
+                    "token": token,
+                    "password": password,
+                    "cwd": os.getcwd(),
+                    "argv": cmd,
+                }).encode("utf-8") + b"\n"
+                f.write(payload)
+                status = f.readline().decode("utf-8", "replace").strip()
+                if status != "OK":
+                    s.close()
+                    return status, 1
+                out = sys.stdout.buffer
+                code = 0
+                while True:
+                    hdr = f.readline()
+                    if not hdr:
+                        break
+                    line = hdr.decode("utf-8", "replace").strip()
+                    if line.startswith("O:"):
+                        n = int(line[2:])
+                        rem = n
+                        while rem > 0:
+                            chunk = f.read(rem)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                            rem -= len(chunk)
+                        out.flush()
+                    elif line.startswith("X:"):
+                        code = int(line[2:])
+                        break
+                s.close()
+                return "OK", code
+
+            pw = ""
+            if need_pw:
+                for tries in range(3):
+                    try:
+                        pw = getpass.getpass("[sudo] password for mobile: ")
+                    except (EOFError, KeyboardInterrupt):
+                        sys.exit(1)
+                    st, code = attempt(pw)
+                    if st == "OK":
+                        sys.exit(code)
+                    if st == "AUTH_FAILED":
+                        sys.stderr.write("Sorry, try again.\n")
+                        continue
+                    sys.stderr.write(f"sudo: {st}\n")
+                    sys.exit(1)
+                sys.stderr.write("sudo: 3 incorrect password attempts\n")
+                sys.exit(1)
+            else:
+                st, code = attempt("")
+                if st == "OK":
+                    sys.exit(code)
+                if st == "AUTH_REQUIRED":
+                    try:
+                        pw = getpass.getpass("[sudo] password for mobile: ")
+                    except (EOFError, KeyboardInterrupt):
+                        sys.exit(1)
+                    st, code = attempt(pw)
+                    if st == "OK":
+                        sys.exit(code)
+                sys.stderr.write(f"sudo: {st}\n")
+                sys.exit(1)
+            PYEOF
+        """.trimIndent() + "\n"
+        if (!shim.exists() || shim.readText() != content) {
+            shim.writeText(content)
+            shim.setReadable(true, true)
+            shim.setExecutable(true, true)
+        }
+        return shim
     }
 
     private fun ensureBwrapShim(): File {

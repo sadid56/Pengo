@@ -25,6 +25,10 @@ class RuntimeSnapshot {
     this.runningContainerId,
     this.activeAppName,
     this.archAbi = 'arm64-v8a',
+    this.adrenoGpu = false,
+    this.sudoPasswordSet = false,
+    this.sharedStoragePath = '',
+    this.externalDisplayConnected = false,
   });
 
   final bool lowMemoryDevice;
@@ -43,6 +47,10 @@ class RuntimeSnapshot {
   final String? runningContainerId;
   final String? activeAppName;
   final String archAbi;
+  final bool adrenoGpu;
+  final bool sudoPasswordSet;
+  final String sharedStoragePath;
+  final bool externalDisplayConnected;
 
   factory RuntimeSnapshot.fromMap(Map<dynamic, dynamic> map) {
     final missing = (map['missingBinaries'] as List<dynamic>? ?? const [])
@@ -65,6 +73,10 @@ class RuntimeSnapshot {
       runningContainerId: map['runningContainerId'] as String?,
       activeAppName: map['activeAppName'] as String?,
       archAbi: (map['archAbi'] as String?) ?? 'arm64-v8a',
+      adrenoGpu: map['adrenoGpu'] == true,
+      sudoPasswordSet: map['sudoPasswordSet'] == true,
+      sharedStoragePath: (map['sharedStoragePath'] as String?) ?? '',
+      externalDisplayConnected: map['externalDisplayConnected'] == true,
     );
   }
 }

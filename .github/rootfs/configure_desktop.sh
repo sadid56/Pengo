@@ -21,6 +21,55 @@ write_rootfs_file() {
   in_rootfs 'mkdir -p "$(dirname "$1")" && cat > "$1"' "$1"
 }
 
+disable_autostart() {
+  in_rootfs '
+    mkdir -p /home/mobile/.config/autostart
+    for app in "$@"; do
+      printf "[Desktop Entry]\nType=Application\nHidden=true\n" \
+        > "/home/mobile/.config/autostart/$app.desktop"
+    done
+    chown -R 1050:1050 /home/mobile/.config/autostart
+  ' "$@"
+}
+
+configure_firefox() {
+  # Global Linux policy path read by Firefox and Firefox ESR across all distros.
+  write_rootfs_file /etc/firefox/policies/policies.json <<'EOF'
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisablePocket": true,
+    "DisableFirefoxStudies": true,
+    "DisableFeedbackCommands": true,
+    "DontCheckDefaultBrowser": true,
+    "HardwareAcceleration": false,
+    "Preferences": {
+      "dom.ipc.processCount": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "browser.sessionstore.interval": {
+        "Value": 60000,
+        "Status": "default"
+      },
+      "browser.cache.disk.capacity": {
+        "Value": 131072,
+        "Status": "default"
+      },
+      "toolkit.cosmeticAnimations.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "general.smoothScroll": {
+        "Value": false,
+        "Status": "default"
+      }
+    }
+  }
+}
+EOF
+}
+
 configure_lxqt() {
   write_rootfs_file /home/mobile/.config/lxqt/session.conf <<'EOF'
 [General]
@@ -69,15 +118,12 @@ type=worldclock
 EOF
 
   # Disable daemons requiring systemd/UPower/logind (unavailable in PRoot).
+  disable_autostart lxqt-powermanagement lxqt-policykit-agent
+
+  # Hide non-functional power actions; Logout cleanly exits the session.
   in_rootfs '
-    mkdir -p /home/mobile/.config/autostart /home/mobile/.local/share/applications
+    mkdir -p /home/mobile/.local/share/applications
 
-    for app in lxqt-powermanagement lxqt-policykit-agent; do
-      printf "[Desktop Entry]\nType=Application\nHidden=true\n" \
-        > "/home/mobile/.config/autostart/$app.desktop"
-    done
-
-    # Hide non-functional power actions; Logout cleanly exits the session.
     for entry in lxqt-shutdown lxqt-reboot lxqt-suspend lxqt-hibernate lxqt-lockscreen; do
       src="/usr/share/applications/$entry.desktop"
       if [ -f "$src" ]; then
@@ -123,6 +169,14 @@ EOF
 </channel>
 EOF
 
+  write_rootfs_file /home/mobile/.config/xfce4/xfconf/xfce-perchannel-xml/thunar.xml <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="thunar" version="1.0">
+  <property name="misc-thumbnail-mode" type="string" value="THUNAR_THUMBNAIL_MODE_NEVER"/>
+</channel>
+EOF
+
+  disable_autostart xfce4-power-manager xfce4-screensaver light-locker
   in_rootfs 'chown -R 1050:1050 /home/mobile/.config/xfce4'
 }
 
@@ -138,8 +192,20 @@ EOF
 AnimationDurationFactor=0
 EOF
 
+  write_rootfs_file /home/mobile/.config/baloofilerc <<'EOF'
+[Basic Settings]
+Indexing-Enabled=false
+EOF
+
+  disable_autostart org.kde.discover.notifier powerdevil
   in_rootfs 'chown -R 1050:1050 /home/mobile/.config'
 }
+
+configure_phosh() {
+  disable_autostart tracker-miner-fs-3 tracker-miner-rss-3
+}
+
+configure_firefox
 
 case "$DE" in
   lxqt)
@@ -150,6 +216,9 @@ case "$DE" in
     ;;
   plasma)
     configure_plasma
+    ;;
+  phosh)
+    configure_phosh
     ;;
   *)
     ;;

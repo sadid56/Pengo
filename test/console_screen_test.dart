@@ -57,8 +57,11 @@ class _Bridge extends LinuxBridge {
   Future<RuntimeSnapshot> getRuntimeSnapshot(String distroId) async =>
       RuntimeSnapshot(distroInstalled: installed, sessionRunning: false);
   @override
-  Future<void> runShellCommand(
-      {required String distroId, required String command}) async {
+  Future<void> runShellCommand({
+    required String distroId,
+    required String command,
+    bool asRoot = false,
+  }) async {
     commands.add(command);
   }
 

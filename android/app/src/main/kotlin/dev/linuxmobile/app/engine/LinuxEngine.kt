@@ -33,6 +33,7 @@ class LinuxEngine private constructor(private val context: Context) {
     private val drains = Executors.newFixedThreadPool(if (lowMemoryDevice) 8 else 14)
     private val sessions = Executors.newSingleThreadExecutor()
     private val builder = ProotCommandBuilder(context)
+    private val sudoBridge = SudoBridge(context, builder, drains)
     private val statsCollector = SystemStatsCollector(context, executor)
     private val installer = RootfsInstaller(context, builder) { stage, value, message ->
         installStage = stage
@@ -118,8 +119,26 @@ class LinuxEngine private constructor(private val context: Context) {
             "runningContainerId" to owner,
             "activeAppName" to activeAppName?.takeIf { owner == distroId },
             "archAbi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"),
+            "adrenoGpu" to GpuDetector.hasAdrenoDevice(),
+            "sudoPasswordSet" to SudoBridge.hasPassword(context),
+            "sharedStoragePath" to (builder.ensureSharedStorageDir()?.absolutePath ?: ""),
+            "externalDisplayConnected" to hasExternalDisplay(),
         )
     }
+
+    fun setSudoPassword(password: String?) {
+        SudoBridge.setPassword(context, password)
+        LogBus.stateChanged()
+    }
+
+    private fun hasExternalDisplay(): Boolean = runCatching {
+        val dm = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+        dm != null && (dm.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION).isNotEmpty() ||
+            dm.displays.size > 1)
+    }.getOrDefault(false)
+
+    private fun hasHardwareKeyboard(): Boolean =
+        context.resources.configuration.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY
 
     fun installDistro(
         distroId: String,
@@ -365,6 +384,18 @@ class LinuxEngine private constructor(private val context: Context) {
 
         // Keep renderer tuning local to the desktop, away from terminal workloads.
         val env = pb.environment()
+        sudoBridge.start(distroId, rootfsDir)?.let { info ->
+            env["LM_SUDO_PORT"] = info.port.toString()
+            env["LM_SUDO_TOKEN"] = info.token
+            env["LM_SUDO_AUTH"] = if (info.passwordRequired) "1" else "0"
+        }
+        val gpuEnabled = (config["gpuAcceleration"] as? Boolean) ?: true
+        if (gpuEnabled && GpuDetector.hasAdrenoDevice()) {
+            LogBus.log(distroId, "[gpu] Adreno GPU acceleration enabled (Turnip + Zink)")
+        }
+        if (hasExternalDisplay()) {
+            LogBus.log(distroId, "[display] External display detected — native landscape mode")
+        }
         env["LM_PERFORMANCE_PROFILE"] = profile
         if (profile != "performance") {
             val threads = if (profile == "lite") 2 else 4
@@ -446,6 +477,7 @@ class LinuxEngine private constructor(private val context: Context) {
     private fun stopCurrentSession() {
         val distroId = runningContainerId ?: return
         if (wmProcess != null || activeAppName != null) {
+            sudoBridge.stop()
             DesktopApplication.closeDisplayAndWait()
             LogBus.log(distroId, "[stop] Display closed, stopping Linux processes")
             guests.stop(runningContainerId)
@@ -699,9 +731,10 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("invertScrolling", invertScrolling.toString())
             putExtra("pointerCapture", pointerCapture.toString())
             putExtra("scaleTouchpad", scaleTouchpad.toString())
-            val reduced = config["reduceResolution"] == true
+            val externalDisplay = hasExternalDisplay()
+            val reduced = !externalDisplay && config["reduceResolution"] == true
             putExtra("displayResolutionMode", if (reduced) "scaled" else "native")
-            // Keep 1:1 native pixels when reduced resolution is off so icons/text stay crisp.
+            // Keep 1:1 native pixels when reduced resolution is off or on an external monitor.
             val scale = when {
                 !reduced -> 100
                 profile == "lite" -> 150
@@ -711,13 +744,14 @@ class LinuxEngine private constructor(private val context: Context) {
             putExtra("displayScale", scale.toString())
             putExtra("showAdditionalKbd", "false")
             putExtra("additionalKbdVisible", "false")
-            putExtra("showIMEWhileExternalConnected", "true")
+            putExtra("showIMEWhileExternalConnected", (!hasHardwareKeyboard()).toString())
             putExtra("clipboardEnable", "true")
             putExtra("fullscreen", "true")
             val de = (config["desktopEnvironment"] as? String) ?: "xfce4"
-            val orientation = when (de) {
-                "openbox" -> "auto"
-                "phosh" -> "portrait"
+            val orientation = when {
+                externalDisplay -> "landscape"
+                de == "openbox" -> "auto"
+                de == "phosh" -> "portrait"
                 else -> "landscape"
             }
             putExtra("forceOrientation", orientation)
@@ -784,7 +818,7 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
-    fun runShellCommand(distroId: String, command: String) {
+    fun runShellCommand(distroId: String, command: String, asRoot: Boolean = false) {
         requireInstalled(distroId)
         sessions.execute {
             try {
@@ -792,7 +826,7 @@ class LinuxEngine private constructor(private val context: Context) {
                 val pb = builder.buildProcess(
                     rootfsDir = installer.distroDir(distroId),
                     command = listOf("/bin/sh", "-c", command),
-                    asRoot = false,
+                    asRoot = asRoot,
                 )
                 val process = guests.start(pb, distroId)
                 drains.execute {
@@ -804,6 +838,91 @@ class LinuxEngine private constructor(private val context: Context) {
                 LogBus.log(distroId, "[error] ${t.message}")
             }
         }
+    }
+
+    fun searchPackagesAsync(
+        distroId: String,
+        query: String,
+        done: (Result<List<Map<String, String>>>) -> Unit,
+    ) {
+        executor.execute {
+            done(runCatching { searchPackages(distroId, query) })
+        }
+    }
+
+    private fun searchPackages(distroId: String, rawQuery: String): List<Map<String, String>> {
+        val query = rawQuery.trim()
+        require(query.matches(Regex("[a-zA-Z0-9._+-]{2,64}"))) {
+            "Use 2–64 letters, digits, ., _, +, or -"
+        }
+        requireInstalled(distroId)
+        val spec = DistroSpec.fromId(distroId)
+        val rootfs = installer.distroDir(distroId)
+        val cmd = when (spec.packageManager) {
+            "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
+            "dnf" -> "dnf -q search -- '$query' 2>/dev/null | head -n 80"
+            else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache search -- '$query' 2>/dev/null | head -n 50"
+        }
+        val pb = builder.buildProcess(
+            rootfsDir = rootfs,
+            command = listOf("/bin/sh", "-c", cmd),
+            asRoot = spec.packageManager == "apt",
+            killOnExit = true,
+        )
+        val process = pb.start()
+        val lines = process.inputStream.bufferedReader().readLines()
+        process.waitFor(20, TimeUnit.SECONDS)
+        if (process.isAlive) process.destroyForcibly()
+        return parsePackageSearch(spec.packageManager, lines)
+    }
+
+    private fun parsePackageSearch(pm: String, lines: List<String>): List<Map<String, String>> {
+        val results = mutableListOf<Map<String, String>>()
+        val seen = HashSet<String>()
+        when (pm) {
+            "pacman" -> {
+                var i = 0
+                while (i < lines.size && results.size < 40) {
+                    val line = lines[i]
+                    if (!line.startsWith(" ") && '/' in line) {
+                        val pkg = line.substringAfter('/').substringBefore(' ').trim()
+                        val desc = lines.getOrNull(i + 1)?.trim().orEmpty()
+                        if (pkg.matches(Regex("[a-zA-Z0-9._+-]+")) && seen.add(pkg)) {
+                            results.add(mapOf("name" to pkg, "description" to desc))
+                        }
+                        i += 2
+                    } else {
+                        i++
+                    }
+                }
+            }
+            "dnf" -> {
+                for (line in lines) {
+                    if (results.size >= 40) break
+                    val idx = line.indexOf(" : ")
+                    if (idx <= 0) continue
+                    val rawName = line.substring(0, idx).trim()
+                    val pkg = rawName.substringBeforeLast('.')
+                    val desc = line.substring(idx + 3).trim()
+                    if (pkg.matches(Regex("[a-zA-Z0-9._+-]+")) && seen.add(pkg)) {
+                        results.add(mapOf("name" to pkg, "description" to desc))
+                    }
+                }
+            }
+            else -> {
+                for (line in lines) {
+                    if (results.size >= 40) break
+                    val idx = line.indexOf(" - ")
+                    if (idx <= 0) continue
+                    val pkg = line.substring(0, idx).trim()
+                    val desc = line.substring(idx + 3).trim()
+                    if (pkg.matches(Regex("[a-zA-Z0-9._+-]+")) && seen.add(pkg)) {
+                        results.add(mapOf("name" to pkg, "description" to desc))
+                    }
+                }
+            }
+        }
+        return results
     }
 
     fun removeDistro(distroId: String, done: (Result<Unit>) -> Unit) {

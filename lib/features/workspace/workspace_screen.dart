@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/design_system/design.dart';
 import 'package:linux_mobile/core/models/distro_profile.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/workspace/widgets/apps_installer_sheet.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_card.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_hero_card.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
@@ -33,6 +34,18 @@ class WorkspaceScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Workspace'),
         actions: [
+          if (snapshot.distroInstalled)
+            IconButton(
+              onPressed: controller.busy || controller.isInstalling
+                  ? null
+                  : () => showAppsInstallerSheet(
+                        context,
+                        controller,
+                        onOpenConsole: onOpenConsole,
+                      ),
+              icon: const Icon(Icons.apps_rounded),
+              tooltip: 'Install Linux apps',
+            ),
           IconButton(
             onPressed: controller.refreshStatus,
             icon: const Icon(Icons.refresh_rounded),

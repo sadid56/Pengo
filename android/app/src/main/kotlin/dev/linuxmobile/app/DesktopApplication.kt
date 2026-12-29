@@ -131,10 +131,14 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
         val slop = android.view.ViewConfiguration.get(activity).scaledTouchSlop
         val handler = Handler(Looper.getMainLooper())
 
+        val hasHwKeyboard = activity.resources.configuration.keyboard ==
+            android.content.res.Configuration.KEYBOARD_QWERTY
+        val restAlpha = if (hasHwKeyboard) 0.30f else 0.65f
+
         val btn = ImageButton(activity).apply {
             tag = TAG_KBD_BTN
             visibility = View.VISIBLE
-            alpha = 0.65f
+            alpha = restAlpha
             val pad = (10 * d).toInt()
             setPadding(pad, pad, pad, pad)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
@@ -198,7 +202,7 @@ class DesktopApplication : LorieApp(), ActivityLifecycleCallbacks {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         handler.removeCallbacks(longPressTask)
-                        v.alpha = 0.65f
+                        v.alpha = restAlpha
                         if (dragging) {
                             prefs.edit()
                                 .putFloat("kbdBtnX", v.x)

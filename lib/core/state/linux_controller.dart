@@ -477,15 +477,9 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  Future<void> installAppPreset(LinuxAppPreset preset) async {
-    final cmd = preset.installCommandFor(activeProfile.id);
-    _appendLog('[apps] Installing ${preset.name}...');
-    await runCommand(cmd, asRoot: true);
-  }
-
   Future<void> installPackage(String packageName) async {
     final cmd =
-        LinuxAppPreset.installPackageCommand(activeProfile.id, packageName);
+        LinuxPackageManager.installCommand(activeProfile.id, packageName);
     _appendLog('[apps] Installing $packageName...');
     await runCommand(cmd, asRoot: true);
   }
@@ -499,6 +493,8 @@ class LinuxController extends ChangeNotifier {
         .map((row) => LinuxPackageResult(
               name: row['name'] ?? '',
               description: row['description'] ?? '',
+              installed: row['installed'] == 'true',
+              iconPath: row['iconPath'],
             ))
         .where((item) => item.name.isNotEmpty)
         .toList();

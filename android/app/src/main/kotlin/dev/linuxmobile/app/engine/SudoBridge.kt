@@ -242,6 +242,36 @@ internal class SudoBridge(
             }
         }
 
+        /** Sets a clean distro-named Bash prompt (`user@arch:~$`) instead of Android's `localhost`. */
+        fun applyShellPrompt(rootfsDir: File, user: String, distroHost: String) {
+            runCatching {
+                File(rootfsDir, "etc/hostname").apply { parentFile?.mkdirs() }.writeText("$distroHost\n")
+                val profileScript = File(rootfsDir, "etc/profile.d/99-linux-mobile-prompt.sh")
+                profileScript.parentFile?.mkdirs()
+                val scriptBody = """
+                    if [ -n "${'$'}{LM_HOST:-}" ] && [ -n "${'$'}{BASH_VERSION:-}" ]; then
+                      if [ "${'$'}(id -u)" -eq 0 ]; then
+                        PS1='\[\033[1;31m\]\u@'"${'$'}LM_HOST"'\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]# '
+                      else
+                        PS1='\[\033[1;32m\]\u@'"${'$'}LM_HOST"'\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]\${'$'} '
+                      fi
+                    fi
+                """.trimIndent() + "\n"
+                if (!profileScript.isFile || profileScript.readText() != scriptBody) {
+                    profileScript.writeText(scriptBody)
+                }
+                val hook = "[ -r /etc/profile.d/99-linux-mobile-prompt.sh ] && . /etc/profile.d/99-linux-mobile-prompt.sh"
+                for (rc in listOf(File(rootfsDir, "home/$user/.bashrc"), File(rootfsDir, "root/.bashrc"))) {
+                    rc.parentFile?.mkdirs()
+                    val existing = if (rc.isFile) rc.readText() else ""
+                    if (!existing.contains("99-linux-mobile-prompt.sh")) {
+                        val prefix = if (existing.isEmpty() || existing.endsWith("\n")) existing else "$existing\n"
+                        rc.writeText("$prefix$hook\n")
+                    }
+                }
+            }
+        }
+
         fun hasPassword(context: Context): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             return !prefs.getString(KEY_HASH, null).isNullOrEmpty()

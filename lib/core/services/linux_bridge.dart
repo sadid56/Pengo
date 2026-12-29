@@ -157,6 +157,9 @@ class LinuxBridge {
         .map((item) => <String, String>{
               'name': (item['name'] ?? '').toString(),
               'description': (item['description'] ?? '').toString(),
+              'installed': (item['installed'] ?? 'false').toString(),
+              if (item['iconPath'] != null)
+                'iconPath': item['iconPath'].toString(),
             })
         .where((item) => item['name']!.isNotEmpty)
         .toList();

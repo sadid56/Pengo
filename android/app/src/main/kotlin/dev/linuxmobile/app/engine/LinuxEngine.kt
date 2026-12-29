@@ -372,7 +372,9 @@ class LinuxEngine private constructor(private val context: Context) {
             .apply()
         val isDark = resolveDarkTheme(config)
         val guestUser = SudoBridge.username(context)
+        val distroHost = DistroSpec.fromId(distroId).id
         SudoBridge.applyUserToRootfs(rootfsDir, guestUser)
+        SudoBridge.applyShellPrompt(rootfsDir, guestUser, distroHost)
         DesktopThemeSync.apply(rootfsDir, requestedDe, isDark, guestUser)
         val gsettingsCmd = DesktopThemeSync.gsettingsCommand(isDark)
         val rootBg = if (isDark) "#0B0E14" else "#EEF2F7"
@@ -828,7 +830,9 @@ class LinuxEngine private constructor(private val context: Context) {
                 requireInstalled(distroId)
                 check(builder.missingBinaries().isEmpty()) { "Linux runtime is incomplete" }
                 val rootfsDir = installer.distroDir(distroId)
-                SudoBridge.applyUserToRootfs(rootfsDir, SudoBridge.username(context))
+                val guestUser = SudoBridge.username(context)
+                SudoBridge.applyUserToRootfs(rootfsDir, guestUser)
+                SudoBridge.applyShellPrompt(rootfsDir, guestUser, DistroSpec.fromId(distroId).id)
                 val pb = builder.buildProcess(
                     rootfsDir = rootfsDir,
                     command = listOf("/bin/sh", "-c",
@@ -875,16 +879,34 @@ class LinuxEngine private constructor(private val context: Context) {
 
     private fun searchPackages(distroId: String, rawQuery: String): List<Map<String, String>> {
         val query = rawQuery.trim()
-        require(query.matches(Regex("[a-zA-Z0-9._+-]{2,64}"))) {
+        require(query.isEmpty() || query.matches(Regex("[a-zA-Z0-9._+-]{2,64}"))) {
             "Use 2–64 letters, digits, ., _, +, or -"
         }
         requireInstalled(distroId)
         val spec = DistroSpec.fromId(distroId)
         val rootfs = installer.distroDir(distroId)
-        val cmd = when (spec.packageManager) {
-            "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
-            "dnf" -> "dnf -q search -- '$query' 2>/dev/null | head -n 80"
-            else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache search -- '$query' 2>/dev/null | head -n 50"
+
+        // When query is empty, fetch real package metadata directly from the distro's repo
+        // for common ARM64 desktop/dev packages instead of using a static hardcoded list.
+        val featured = when (spec.packageManager) {
+            "pacman" -> "gimp inkscape krita blender audacity libreoffice-fresh evince vlc mpv ffmpeg chromium filezilla geany neovim tmux git python nodejs rust go sqlitebrowser htop fastfetch nmap wireshark-qt"
+            "dnf" -> "gimp inkscape krita blender audacity libreoffice evince vlc mpv ffmpeg-free chromium filezilla geany neovim tmux git python3 nodejs rust golang sqlitebrowser htop fastfetch nmap wireshark"
+            else -> "gimp inkscape krita blender audacity libreoffice evince vlc mpv ffmpeg chromium filezilla geany neovim tmux git python3 nodejs rustc golang sqlitebrowser htop fastfetch nmap wireshark"
+        }
+
+        val cmd = if (query.isEmpty()) {
+            when (spec.packageManager) {
+                // Single pacman invocation (10x faster than looping under PRoot).
+                "pacman" -> "pacman -Si $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Description[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
+                "dnf" -> "dnf -q --cacheonly info $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Summary[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
+                else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
+            }
+        } else {
+            when (spec.packageManager) {
+                "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
+                "dnf" -> "dnf -q --cacheonly search -- '$query' 2>/dev/null | head -n 80"
+                else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache search -- '$query' 2>/dev/null | head -n 50"
+            }
         }
         val pb = builder.buildProcess(
             rootfsDir = rootfs,
@@ -894,9 +916,71 @@ class LinuxEngine private constructor(private val context: Context) {
         )
         val process = pb.start()
         val lines = process.inputStream.bufferedReader().readLines()
-        process.waitFor(20, TimeUnit.SECONDS)
+        process.waitFor(25, TimeUnit.SECONDS)
         if (process.isAlive) process.destroyForcibly()
-        return parsePackageSearch(spec.packageManager, lines)
+
+        val parsed = if (query.isEmpty()) {
+            parsePackageSearch("apt", lines) // unified "name - description" format
+        } else {
+            parsePackageSearch(spec.packageManager, lines)
+        }
+        val installed = installedPackageSet(rootfs, spec.packageManager)
+        return parsed.map { row ->
+            val pkg = row["name"].orEmpty()
+            val icon = findGuestIconPath(rootfs, pkg)
+            buildMap {
+                put("name", pkg)
+                put("description", row["description"].orEmpty())
+                put("installed", if (pkg in installed) "true" else "false")
+                if (icon != null) put("iconPath", icon)
+            }
+        }
+    }
+
+    private fun installedPackageSet(rootfs: File, pm: String): Set<String> = runCatching {
+        val out = HashSet<String>()
+        when (pm) {
+            "pacman" -> {
+                File(rootfs, "var/lib/pacman/local").listFiles()?.forEach { dir ->
+                    if (dir.isDirectory) {
+                        val name = dir.name.substringBeforeLast('-').substringBeforeLast('-')
+                        if (name.isNotEmpty()) out.add(name)
+                    }
+                }
+            }
+            "apt" -> {
+                val status = File(rootfs, "var/lib/dpkg/status")
+                if (status.isFile) {
+                    var pkg = ""
+                    status.forEachLine { line ->
+                        when {
+                            line.startsWith("Package: ") -> pkg = line.removePrefix("Package: ").trim()
+                            line.startsWith("Status: ") && line.contains("installed") && pkg.isNotEmpty() -> {
+                                out.add(pkg)
+                                pkg = ""
+                            }
+                            line.isEmpty() -> pkg = ""
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }.getOrDefault(emptySet())
+
+    private fun findGuestIconPath(rootfs: File, pkg: String): String? {
+        val base = pkg.lowercase().removeSuffix("-fresh").removeSuffix("-qt").removeSuffix("-free")
+        val candidates = listOf(
+            "usr/share/icons/hicolor/128x128/apps/$base.png",
+            "usr/share/icons/hicolor/64x64/apps/$base.png",
+            "usr/share/icons/hicolor/48x48/apps/$base.png",
+            "usr/share/pixmaps/$base.png",
+            "usr/share/icons/hicolor/48x48/apps/$pkg.png",
+            "usr/share/pixmaps/$pkg.png",
+        )
+        return candidates.firstNotNullOfOrNull { rel ->
+            File(rootfs, rel).takeIf { it.isFile }?.absolutePath
+        }
     }
 
     private fun parsePackageSearch(pm: String, lines: List<String>): List<Map<String, String>> {

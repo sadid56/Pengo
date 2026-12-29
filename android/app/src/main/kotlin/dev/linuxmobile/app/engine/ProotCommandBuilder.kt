@@ -121,8 +121,11 @@ class ProotCommandBuilder(private val context: Context) {
         if (loaderBinary.exists()) {
             env["PROOT_LOADER"] = loaderBinary.absolutePath
         }
+        val distroHost = dev.linuxmobile.app.distros.DistroSpec.fromId(rootfsDir.name).id
         env["HOME"] = if (asRoot) "/root" else guestHome
         env["USER"] = if (asRoot) "root" else guestUser
+        env["HOSTNAME"] = distroHost
+        env["LM_HOST"] = distroHost
         env["SHELL"] = if (File(rootfsDir, "bin/bash").exists()) "/bin/bash" else "/bin/sh"
         env["TERM"] = "xterm-256color"
         env["LANG"] = "C.UTF-8"

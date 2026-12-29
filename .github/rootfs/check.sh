@@ -7,6 +7,7 @@ export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 test "$(cat /var/lib/linux-mobile/prebuilt.ready)" = "$1"
 test -d /home/mobile
 test -s /etc/passwd
+test -d /usr/share/X11/xkb
 
 check() {
   for exe in "$@"; do

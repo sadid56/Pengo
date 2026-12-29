@@ -54,10 +54,10 @@ jobs:
         run: |
           MATRIX="$(jq -cn --slurpfile catalog config/desktops.json '
             [
-              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
-              {id: "kali", name: "Kali Linux", url: "https://images.linuxcontainers.org/images/kali/current/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 x11-xserver-utils fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
-              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo firefox"},
-              {id: "arch", name: "Arch Linux ARM", url: "https://de3.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
+              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
+              {id: "kali", name: "Kali Linux", url: "https://images.linuxcontainers.org/images/kali/current/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
+              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot xkeyboard-config google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo firefox"},
+              {id: "arch", name: "Arch Linux ARM", url: "https://de3.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr xkeyboard-config noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
             ] as $distros
             | [
               {

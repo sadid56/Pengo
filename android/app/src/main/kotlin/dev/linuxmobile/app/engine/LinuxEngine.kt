@@ -479,12 +479,22 @@ class LinuxEngine private constructor(private val context: Context) {
         x11Owner = null
     }
 
+    private fun resolveXkbDir(distroId: String): File? {
+        val own = File(installer.distroDir(distroId), "usr/share/X11/xkb")
+        if (own.isDirectory) return own
+        val distrosRoot = File(context.filesDir, "distros")
+        return distrosRoot.listFiles()
+            ?.asSequence()
+            ?.map { File(it, "usr/share/X11/xkb") }
+            ?.firstOrNull { it.isDirectory }
+    }
+
     private fun startX11Server(distroId: String) {
         try {
             val x11Dir = RootfsArchive.member(builder.tmpDir(distroId), ".X11-unix").apply { mkdirs() }
             File(x11Dir, "X0").delete()
             val apkPath = context.applicationInfo.sourceDir
-            val xkbDir = File(installer.distroDir(distroId), "usr/share/X11/xkb")
+            val xkbDir = resolveXkbDir(distroId)
             val pb = ProcessBuilder(
                 "/system/bin/app_process",
                 "/",
@@ -498,8 +508,10 @@ class LinuxEngine private constructor(private val context: Context) {
             pb.environment()["CLASSPATH"] = apkPath
             pb.environment()["TMPDIR"] = builder.tmpDir(distroId).absolutePath
             pb.environment()["HOME"] = context.filesDir.absolutePath
-            if (xkbDir.exists()) {
+            if (xkbDir != null) {
                 pb.environment()["XKB_CONFIG_ROOT"] = xkbDir.absolutePath
+            } else {
+                LogBus.log(distroId, "[x11] Missing /usr/share/X11/xkb — install xkeyboard-config (Arch/Fedora) or xkb-data (Debian/Kali)")
             }
             val process = pb.start()
             x11Owner = distroId

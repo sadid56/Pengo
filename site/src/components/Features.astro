@@ -1,0 +1,98 @@
+---
+import { Layers, LayoutGrid, Lock, Monitor, ShieldCheck, Zap } from '@lucide/astro';
+
+const features = [
+  {
+    title: 'Zero External Apps',
+    desc: 'Built-in Termux:X11 display server, PRoot, and BusyBox bundled directly inside one standalone APK — no Termux or VNC viewer needed.',
+    icon: Monitor,
+    featured: true,
+    chips: ['Embedded Termux:X11', 'PRoot ARM64', 'BusyBox'],
+  },
+  {
+    title: 'Real sudo & Custom User',
+    desc: 'Choose your own Linux username and optional sudo password during install. A loopback host bridge makes sudo work natively inside desktop terminals.',
+    icon: ShieldCheck,
+    featured: true,
+    terminal: 'sadid@arch:~$ sudo pacman -Syu',
+  },
+  {
+    title: 'Auto Adreno GPU Acceleration',
+    desc: 'Automatically enables Turnip + Zink hardware rendering on Snapdragon Adreno devices while staying rock-solid on Mali/CPU via llvmpipe.',
+    icon: Zap,
+  },
+  {
+    title: 'Live Repo App Drawer',
+    desc: 'Search and 1-tap install real packages straight from apt, dnf5, or pacman with live console progress and instant cancellation.',
+    icon: LayoutGrid,
+  },
+  {
+    title: 'Signed Pre-built Images',
+    desc: 'Every ARM64 rootfs archive is built on GitHub Actions, Ed25519-signed, and SHA-256 verified before extraction on your phone.',
+    icon: Lock,
+  },
+  {
+    title: 'Audio, Storage & External Display',
+    desc: 'PulseAudio routes Linux sound to Android speakers, ~/Android shares files cleanly, and external monitors switch automatically to landscape.',
+    icon: Layers,
+  },
+];
+---
+
+<section class="py-12 md:py-16" id="features">
+  <div class="mx-auto max-w-6xl px-5 md:px-8">
+    <div class="mb-8 max-w-2xl">
+      <span class="mb-3.5 inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-mid px-3 py-1 text-[11px] font-bold tracking-wider text-primary uppercase">
+        Why Pengo
+      </span>
+      <h2 class="mb-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+        Engineered to feel native on mobile.
+      </h2>
+      <p class="text-base leading-relaxed text-ink-muted">
+        No manual shell scripts, no broken polkit popups, no copy-pasting setup commands.
+        Install once and boot straight into a tuned desktop.
+      </p>
+    </div>
+
+    <!-- Bento Grid: 2 flagship cards on top, 4 balanced cards below -->
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
+      {features.map((f) => {
+        const Icon = f.icon;
+        return (
+          <article
+            class:list={[
+              'm3-card flex flex-col gap-3.5 overflow-hidden rounded-[26px] p-6',
+              f.featured ? 'lg:col-span-6' : 'lg:col-span-3 md:col-span-1',
+            ]}
+          >
+            <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary" aria-hidden="true">
+              <Icon size={21} stroke-width={2} />
+            </div>
+
+            <h3 class="text-base font-extrabold tracking-tight">{f.title}</h3>
+            <p class="text-sm leading-relaxed text-ink-muted">{f.desc}</p>
+
+            {f.chips && (
+              <div class="mt-auto flex flex-wrap gap-1.5 pt-2">
+                {f.chips.map((c) => (
+                  <span class="rounded-full border border-border-subtle bg-surface-mid px-2.5 py-1 text-[11px] font-semibold text-ink">
+                    {c}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {f.terminal && (
+              <div class="mt-auto pt-2">
+                <div class="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-dim px-3.5 py-2 font-mono text-xs text-success">
+                  <span class="h-2 w-2 rounded-full bg-success"></span>
+                  <span class="truncate">{f.terminal}</span>
+                </div>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>

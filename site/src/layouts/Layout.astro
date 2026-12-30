@@ -1,0 +1,110 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Pengo — Pocket Linux Desktop for Android',
+  description = 'Run full ARM64 Linux desktops (Debian, Kali, Fedora, Arch) on Android with embedded Termux:X11, real sudo, audio bridge, and Adreno GPU acceleration — no root, no Termux, no VNC.',
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const siteUrl = 'https://sadid56.github.io/Pengo/';
+const ogImage = 'https://sadid56.github.io/Pengo/images/pengo-icon.png';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Pengo',
+  alternateName: 'Pengo Linux Desktop',
+  description,
+  url: siteUrl,
+  downloadUrl: 'https://github.com/sadid56/Pengo/releases',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Android 9.0+ (ARM64)',
+  softwareVersion: '1.0.0-beta.1',
+  image: ogImage,
+  isAccessibleForFree: true,
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  codeRepository: 'https://github.com/sadid56/Pengo',
+  author: {
+    '@type': 'Person',
+    name: 'Sadid Hasan',
+    url: 'https://github.com/sadid56',
+  },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta
+      name="keywords"
+      content="Pengo, Linux on Android, ARM64 Linux desktop, Debian Android, Kali Linux Android, Fedora Android, Arch Linux ARM, Termux X11, PRoot Linux, Android Linux app, no root Linux"
+    />
+    <meta name="author" content="Sadid Hasan" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href={siteUrl} />
+
+    <!-- Theme & PWA -->
+    <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f8fc" media="(prefers-color-scheme: light)" />
+    <link rel="manifest" href={`${base}/manifest.webmanifest`} />
+    <link rel="icon" type="image/png" href={`${base}/favicon.png`} />
+    <link rel="apple-touch-icon" href={`${base}/favicon.png`} />
+
+    <!-- Open Graph -->
+    <meta property="og:site_name" content="Pengo" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={siteUrl} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
+    <meta property="og:image:alt" content="Pengo — Pocket Linux Desktop for Android" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script is:inline>
+      (() => {
+        const stored = localStorage.getItem('pengo-theme');
+        const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+        const theme = stored || (prefersLight ? 'light' : 'dark');
+        if (theme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

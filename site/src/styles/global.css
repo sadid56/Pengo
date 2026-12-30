@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-low: var(--surface-container-low);
+  --color-surface-mid: var(--surface-container);
+  --color-surface-high: var(--surface-container-high);
+  --color-surface-highest: var(--surface-container-highest);
+
+  --color-ink: var(--on-surface);
+  --color-ink-muted: var(--on-surface-variant);
+  --color-border-subtle: var(--outline-variant);
+
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-container);
+
+  --color-amber-accent: var(--accent-amber);
+  --color-amber-soft: var(--accent-amber-soft);
+  --color-success: var(--success);
+}
+
+:root {
+  --surface: #0b0e14;
+  --surface-dim: #080a0f;
+  --surface-container-low: #121620;
+  --surface-container: #171c28;
+  --surface-container-high: #1e2536;
+  --surface-container-highest: #273046;
+
+  --on-surface: #f1f5f9;
+  --on-surface-variant: #94a3b8;
+  --outline-variant: rgba(148, 163, 184, 0.16);
+
+  --primary: #8ab4f8;
+  --on-primary: #0b192c;
+  --primary-container: rgba(138, 180, 248, 0.14);
+
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.14);
+  --success: #34d399;
+
+  --nav-bg: rgba(11, 14, 20, 0.8);
+}
+
+[data-theme='light'] {
+  --surface: #f6f8fc;
+  --surface-dim: #eef2f8;
+  --surface-container-low: #ffffff;
+  --surface-container: #f1f4f9;
+  --surface-container-high: #e7ecf5;
+  --surface-container-highest: #dce3f0;
+
+  --on-surface: #0f172a;
+  --on-surface-variant: #475569;
+  --outline-variant: rgba(15, 23, 42, 0.1);
+
+  --primary: #1a56db;
+  --on-primary: #ffffff;
+  --primary-container: rgba(26, 86, 219, 0.1);
+
+  --accent-amber: #d97706;
+  --accent-amber-soft: rgba(217, 119, 6, 0.12);
+  --success: #059669;
+
+  --nav-bg: rgba(246, 248, 252, 0.84);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface);
+  color: var(--on-surface);
+}
+
+body {
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.icon-moon {
+  display: none;
+}
+
+[data-theme='light'] .icon-sun {
+  display: none;
+}
+
+[data-theme='light'] .icon-moon {
+  display: block;
+}
+
+/* Modern luminous Hero backdrop (adaptive Dark & Light) */
+.hero-spotlight {
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(138, 180, 248, 0.18) 38%,
+    rgba(138, 180, 248, 0) 72%
+  );
+}
+
+.hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 28%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 35%, #000 28%, transparent 100%);
+}
+
+.hero-orb-left {
+  background: radial-gradient(circle, rgba(138, 180, 248, 0.3) 0%, rgba(138, 180, 248, 0) 70%);
+}
+
+.hero-orb-amber {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.18) 0%, rgba(245, 158, 11, 0) 72%);
+}
+
+[data-theme='light'] .hero-spotlight {
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(26, 86, 219, 0.14) 42%,
+    rgba(26, 86, 219, 0) 74%
+  );
+}
+
+[data-theme='light'] .hero-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.065) 1px, transparent 1px);
+}
+
+[data-theme='light'] .hero-orb-left {
+  background: radial-gradient(circle, rgba(26, 86, 219, 0.2) 0%, rgba(26, 86, 219, 0) 70%);
+}
+
+[data-theme='light'] .hero-orb-amber {
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.15) 0%, rgba(217, 119, 6, 0) 72%);
+}
+
+/* Shared flagship Material 3 luminous card */
+.m3-card {
+  position: relative;
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme='light'] .m3-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 24px rgba(15, 23, 42, 0.05);
+}

@@ -1,0 +1,116 @@
+---
+import { Download } from '@lucide/astro';
+import { HERO_SHOTS } from '../data/pengo';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const releasesUrl = 'https://github.com/sadid56/Pengo/releases';
+---
+
+<section class="hero-shiny relative isolate overflow-hidden pt-26 pb-10 md:pt-32 md:pb-14">
+  <!-- Modern shiny radial aura + top spotlight beam + subtle masked grid -->
+  <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <div class="hero-spotlight absolute -top-44 left-1/2 h-[540px] w-[960px] -translate-x-1/2 rounded-full blur-[90px]"></div>
+    <div class="hero-grid-pattern absolute inset-0"></div>
+    <div class="hero-orb-left absolute -top-28 -left-24 h-[480px] w-[480px] rounded-full blur-[100px]"></div>
+    <div
+      class="hero-orb-right absolute top-4 -right-16 h-[480px] w-[480px] rounded-full blur-[105px]"
+      style="background: radial-gradient(circle, rgba(23,147,209,0.34) 0%, rgba(23,147,209,0) 70%);"
+    ></div>
+    <!-- Smooth bottom fade into page surface -->
+    <div
+      class="absolute inset-x-0 bottom-0 h-44"
+      style="background: linear-gradient(to bottom, transparent 0%, var(--surface) 100%);"
+    ></div>
+  </div>
+
+  <div class="relative z-10 mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 md:px-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
+    <div>
+      <h1 class="mb-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.45rem]">
+        A full Linux desktop.<br />
+        <span class="text-primary">Right in your pocket.</span>
+      </h1>
+
+      <p class="mb-8 max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
+        Run <strong class="font-semibold text-ink">Debian</strong>,{' '}
+        <strong class="font-semibold text-ink">Kali</strong>,{' '}
+        <strong class="font-semibold text-ink">Fedora</strong>, and{' '}
+        <strong class="font-semibold text-ink">Arch Linux</strong> natively on ARM64 Android with
+        embedded Termux:X11, real{' '}
+        <code class="rounded-md bg-surface-high px-1.5 py-0.5 font-mono text-[0.9em] text-ink">sudo</code>,
+        audio, and Adreno GPU acceleration — no root, no Termux, no VNC setup.
+      </p>
+
+      <div class="mb-4 flex flex-wrap gap-3">
+        <a
+          href={releasesUrl}
+          id="download-apk-btn"
+          rel="noopener noreferrer"
+          class="inline-flex h-11 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-sm font-bold text-on-primary shadow-lg transition-all hover:brightness-105 active:scale-97"
+        >
+          <Download size={19} stroke-width={2.2} />
+          <span id="download-apk-label">Download Pengo APK</span>
+        </a>
+      </div>
+
+      <p id="download-apk-meta" class="text-xs text-ink-muted">
+        Android 9+ · ARM64 (arm64-v8a) · Signed pre-built rootfs images
+      </p>
+    </div>
+
+    <!-- Both real-device screenshots expanded & cleanly staggered -->
+    <div class="mx-auto flex w-full max-w-[540px] flex-col gap-4 sm:gap-0">
+      {HERO_SHOTS.map((shot, idx) => (
+        <figure
+          class:list={[
+            'm-0 overflow-hidden rounded-[22px] border border-white/14 bg-surface-low p-1.5 shadow-[0_22px_54px_rgba(0,0,0,0.48)]',
+            idx === 0
+              ? 'relative z-10 w-[94%] self-start -rotate-[1.2deg] scale-[0.98]'
+              : 'relative z-20 w-[94%] self-end rotate-[1.2deg] scale-100 sm:-mt-5',
+          ]}
+        >
+          <div class="overflow-hidden rounded-[17px] bg-black">
+            <img
+              src={`${base}${shot.image}`}
+              alt={shot.alt}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              class="aspect-[20/9] w-full object-cover"
+            />
+          </div>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const api = 'https://api.github.com/repos/sadid56/Pengo/releases';
+    const dlBtn = document.getElementById('download-apk-btn');
+    const dlLabel = document.getElementById('download-apk-label');
+    const dlMeta = document.getElementById('download-apk-meta');
+
+    fetch(api, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((releases) => {
+        if (!Array.isArray(releases)) return;
+        const appRelease = releases.find(
+          (r) =>
+            !r.draft &&
+            r.tag_name !== 'rootfs-latest' &&
+            Array.isArray(r.assets) &&
+            r.assets.some((a) => a.name && a.name.endsWith('.apk'))
+        );
+        if (!appRelease) return;
+        const apk = appRelease.assets.find((a) => a.name.endsWith('.apk'));
+        if (!apk) return;
+        const sizeMb = (apk.size / (1024 * 1024)).toFixed(1);
+        const tag = appRelease.tag_name;
+        if (dlBtn) dlBtn.setAttribute('href', apk.browser_download_url);
+        if (dlLabel) dlLabel.textContent = `Download ${tag} (${sizeMb} MB)`;
+        if (dlMeta) {
+          dlMeta.textContent = `${apk.name} · Android 9+ · arm64-v8a · Verified signed build`;
+        }
+      })
+      .catch(() => {});
+  })();
+</script>

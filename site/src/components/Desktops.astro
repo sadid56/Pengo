@@ -1,0 +1,192 @@
+---
+const desktops = [
+  {
+    id: 'lite',
+    name: 'Pengo Lite',
+    subtitle: 'Openbox · GTK3 Shell',
+    tag: 'Fastest · Touch-first',
+    accent: '#34d399',
+    desc: 'Custom mobile launcher & bottom dock designed for phones. Instant boot and minimal RAM usage.',
+  },
+  {
+    id: 'xfce4',
+    name: 'XFCE4',
+    subtitle: 'Classic Desktop',
+    tag: 'Most Popular',
+    accent: '#8ab4f8',
+    desc: 'Top panel, bottom dock, and snappy window management tuned with zero compositing overhead.',
+  },
+  {
+    id: 'lxqt',
+    name: 'LXQt',
+    subtitle: 'Lightweight Qt',
+    tag: 'Low RAM',
+    accent: '#38bdf8',
+    desc: 'Clean Qt desktop with dynamic Android Light/Dark palette sync and crisp system icons.',
+  },
+  {
+    id: 'plasma',
+    name: 'KDE Plasma',
+    subtitle: 'Full Desktop Suite',
+    tag: 'Feature Rich',
+    accent: '#a78bfa',
+    desc: 'Customizable desktop environment with Breeze light/dark sync and smooth X11 rendering.',
+  },
+  {
+    id: 'phosh',
+    name: 'Phosh',
+    subtitle: 'Mobile Wayland Shell',
+    tag: 'Phone Gestures',
+    accent: '#f59e0b',
+    desc: 'Native phone gesture shell with dedicated brightness & volume quick controls.',
+  },
+];
+---
+
+<section class="relative isolate overflow-hidden py-12 md:py-16" id="desktops">
+  <!-- Soft right-side ambient spotlight -->
+  <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <div
+      class="absolute top-1/2 -right-32 h-[520px] w-[520px] -translate-y-1/2 rounded-full blur-[130px]"
+      style="background: radial-gradient(circle, rgba(138,180,248,0.16) 0%, transparent 70%);"
+    ></div>
+  </div>
+
+  <div class="mx-auto max-w-6xl px-5 md:px-8">
+    <div class="mb-8 max-w-2xl">
+      <span class="mb-3.5 inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-mid px-3 py-1 text-[11px] font-bold tracking-wider text-primary uppercase">
+        Desktop Environments
+      </span>
+      <h2 class="mb-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+        Pick the desktop that fits your workflow.
+      </h2>
+      <p class="text-base leading-relaxed text-ink-muted">
+        Every environment syncs automatically with your Android Light or Dark theme and
+        ships pre-configured for smooth mobile rendering.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {desktops.map((de) => (
+        <article class="m3-card flex flex-col gap-4 overflow-hidden rounded-[26px] p-5">
+          <!-- Mini Material 3 Desktop Layout Wireframe -->
+          <div
+            class="relative h-28 w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface-mid p-2.5"
+            aria-hidden="true"
+          >
+            <div
+              class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full blur-2xl"
+              style={`background: ${de.accent}; opacity: 0.22;`}
+            ></div>
+
+            {de.id === 'lite' && (
+              <div class="flex h-full flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="h-1.5 w-10 rounded-full bg-white/25"></span>
+                  <span class="h-1.5 w-6 rounded-full bg-white/20"></span>
+                </div>
+                <div class="mx-auto grid grid-cols-4 gap-2">
+                  <span class="h-5 w-5 rounded-lg bg-emerald-400/35"></span>
+                  <span class="h-5 w-5 rounded-lg bg-sky-400/35"></span>
+                  <span class="h-5 w-5 rounded-lg bg-amber-400/35"></span>
+                  <span class="h-5 w-5 rounded-lg bg-indigo-400/35"></span>
+                </div>
+                <div class="mx-auto flex h-4 w-24 items-center justify-center gap-1.5 rounded-full bg-white/10">
+                  <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                  <span class="h-1.5 w-6 rounded-full bg-white/30"></span>
+                </div>
+              </div>
+            )}
+
+            {de.id === 'xfce4' && (
+              <div class="flex h-full flex-col justify-between">
+                <div class="flex h-3 items-center justify-between rounded-md bg-white/10 px-1.5">
+                  <span class="h-1.5 w-8 rounded-full bg-sky-400/80"></span>
+                  <span class="h-1.5 w-5 rounded-full bg-white/30"></span>
+                </div>
+                <div class="grid flex-1 grid-cols-2 gap-2 py-2">
+                  <div class="rounded-lg border border-white/10 bg-surface-low/80 p-1.5">
+                    <span class="block h-1.5 w-8 rounded-full bg-white/25"></span>
+                  </div>
+                  <div class="rounded-lg border border-sky-400/30 bg-surface-low/95 p-1.5">
+                    <span class="block h-1.5 w-10 rounded-full bg-sky-400/70"></span>
+                  </div>
+                </div>
+                <div class="mx-auto flex h-3.5 w-20 items-center justify-center gap-1 rounded-full bg-white/10">
+                  <span class="h-1.5 w-1.5 rounded-sm bg-sky-400"></span>
+                  <span class="h-1.5 w-1.5 rounded-sm bg-white/40"></span>
+                  <span class="h-1.5 w-1.5 rounded-sm bg-white/40"></span>
+                </div>
+              </div>
+            )}
+
+            {de.id === 'lxqt' && (
+              <div class="flex h-full flex-col justify-between">
+                <div class="flex flex-1 items-center justify-center">
+                  <div class="h-14 w-32 rounded-xl border border-sky-400/25 bg-surface-low/90 p-2">
+                    <div class="mb-1.5 flex gap-1">
+                      <span class="h-1.5 w-1.5 rounded-full bg-white/30"></span>
+                      <span class="h-1.5 w-8 rounded-full bg-sky-400/70"></span>
+                    </div>
+                    <span class="block h-1.5 w-20 rounded-full bg-white/15"></span>
+                  </div>
+                </div>
+                <div class="flex h-3.5 items-center justify-between rounded-md bg-white/10 px-1.5">
+                  <span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
+                  <span class="h-1.5 w-10 rounded-full bg-white/25"></span>
+                </div>
+              </div>
+            )}
+
+            {de.id === 'plasma' && (
+              <div class="flex h-full flex-col justify-between">
+                <div class="flex flex-1 gap-2 pb-2">
+                  <div class="w-1/3 rounded-xl border border-violet-400/25 bg-surface-low/85 p-1.5">
+                    <span class="mb-1 block h-1.5 w-6 rounded-full bg-violet-400/70"></span>
+                    <span class="block h-1.5 w-8 rounded-full bg-white/20"></span>
+                  </div>
+                  <div class="flex-1 rounded-xl border border-white/10 bg-surface-low/90 p-1.5">
+                    <span class="mb-1.5 block h-1.5 w-12 rounded-full bg-white/30"></span>
+                    <span class="block h-1.5 w-16 rounded-full bg-white/15"></span>
+                  </div>
+                </div>
+                <div class="flex h-4 items-center justify-center gap-2 rounded-full bg-white/10">
+                  <span class="h-2 w-2 rounded-full bg-violet-400"></span>
+                  <span class="h-2 w-2 rounded-full bg-white/35"></span>
+                  <span class="h-2 w-2 rounded-full bg-white/35"></span>
+                </div>
+              </div>
+            )}
+
+            {de.id === 'phosh' && (
+              <div class="mx-auto flex h-full w-24 flex-col justify-between rounded-xl border border-amber-400/30 bg-surface-low/90 p-2">
+                <div class="flex justify-between">
+                  <span class="h-1 w-5 rounded-full bg-white/35"></span>
+                  <span class="h-1 w-3 rounded-full bg-amber-400/80"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
+                  <span class="h-3 rounded bg-white/15"></span>
+                  <span class="h-3 rounded bg-amber-400/35"></span>
+                  <span class="h-3 rounded bg-white/15"></span>
+                </div>
+                <span class="mx-auto h-1 w-8 rounded-full bg-white/40"></span>
+              </div>
+            )}
+          </div>
+
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold tracking-tight">{de.name}</h3>
+              <span class="text-xs text-ink-muted">{de.subtitle}</span>
+            </div>
+            <span class="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-bold text-primary">
+              {de.tag}
+            </span>
+          </div>
+
+          <p class="mt-auto text-sm leading-relaxed text-ink-muted">{de.desc}</p>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>

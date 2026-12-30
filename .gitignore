@@ -9,6 +9,12 @@ android/app/src/main/jniLibs/
 *.iml
 .idea/
 .DS_Store
+
+# Astro site build outputs
+site/node_modules/
+site/dist/
+site/.astro/
+
 android/vendor/
 android/.kotlin/
 .commandcode/

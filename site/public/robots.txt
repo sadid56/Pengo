@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sadid56.github.io/Pengo/sitemap.xml

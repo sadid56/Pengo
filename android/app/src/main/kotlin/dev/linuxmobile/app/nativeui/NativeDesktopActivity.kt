@@ -126,7 +126,7 @@ class NativeDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
                     repeat(100) {
                         if (client !== process) return@poll
                         if (compositor.getClientCount() > 0) {
-                            status.text = "Linux Mobile    /    Wayland    /    ARM64"
+                            status.text = "Pengo    /    Wayland    /    ARM64"
                             return@poll
                         }
                         delay(100)

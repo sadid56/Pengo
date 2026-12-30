@@ -41,7 +41,7 @@ class _LinuxMobileAppState extends State<LinuxMobileApp> {
       listenable: controller,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Linux Mobile',
+          title: 'Pengo',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),

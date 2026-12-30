@@ -253,6 +253,54 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                         ),
                         Divider(height: 1, color: scheme.subtleBorder),
                       ],
+                      if (controller.shellCommandRunning) ...[
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+                          color: scheme.surfaceContainerHigh,
+                          child: Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  controller.installingPackageName != null
+                                      ? 'Installing ${controller.installingPackageName}...'
+                                      : 'Running command...',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: scheme.errorContainer,
+                                  foregroundColor: scheme.onErrorContainer,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  controller.cancelShellCommand();
+                                },
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Divider(height: 1, color: scheme.subtleBorder),
+                      ],
                       Expanded(
                           child: Stack(children: [
                         Positioned.fill(

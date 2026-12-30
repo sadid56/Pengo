@@ -3,8 +3,10 @@ import 'package:linux_mobile/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:linux_mobile/core/models/display_config.dart';
 import 'package:linux_mobile/core/models/runtime_state.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/settings/widgets/performance_picker_sheet.dart';
 import 'package:linux_mobile/features/workspace/install_setup_screen.dart';
 import 'package:linux_mobile/features/workspace/widgets/de_picker_sheet.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
@@ -162,18 +164,54 @@ class DistroHeroCard extends StatelessWidget {
                           },
                   ),
                   _MetaPill(
-                    icon: Icons.aspect_ratio_rounded,
-                    label: '${controller.displayConfig.scalePercent}%',
+                    icon: Icons.speed_rounded,
+                    label: '${controller.displayConfig.profile.label} ▾',
                     accent: scheme.onSurfaceVariant,
+                    onTap: installing || controller.busy
+                        ? null
+                        : () async {
+                            HapticFeedback.selectionClick();
+                            final current = controller.displayConfig.profile;
+                            final choice = await showPerformanceProfilePicker(
+                              context,
+                              current: current,
+                            );
+                            if (!context.mounted ||
+                                choice == null ||
+                                choice == current) {
+                              return;
+                            }
+                            await controller.updateDisplayConfig(
+                              controller.displayConfig.copyWith(
+                                profile: choice,
+                                reduceResolution: switch (choice) {
+                                  PerformanceProfile.auto =>
+                                    controller.snapshot.lowMemoryDevice,
+                                  PerformanceProfile.performance => false,
+                                  _ => true,
+                                },
+                              ),
+                            );
+                          },
                   ),
-                  _MetaPill(
-                    icon: snapshot.x11Installed
-                        ? Icons.check_circle_rounded
-                        : Icons.warning_amber_rounded,
-                    label: snapshot.x11Installed ? 'X11 ready' : 'X11 missing',
-                    accent:
-                        snapshot.x11Installed ? scheme.success : scheme.error,
-                  ),
+                  if (!snapshot.x11Installed)
+                    _MetaPill(
+                      icon: Icons.warning_amber_rounded,
+                      label: 'X11 missing',
+                      accent: scheme.error,
+                    )
+                  else if (snapshot.distroInstalled)
+                    _MetaPill(
+                      icon: Icons.person_rounded,
+                      label: '@${snapshot.username}',
+                      accent: scheme.onSurfaceVariant,
+                    )
+                  else
+                    _MetaPill(
+                      icon: Icons.memory_rounded,
+                      label: 'ARM64',
+                      accent: scheme.onSurfaceVariant,
+                    ),
                 ],
               ),
               if (installing) ...[

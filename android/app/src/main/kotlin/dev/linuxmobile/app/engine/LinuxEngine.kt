@@ -127,7 +127,12 @@ class LinuxEngine private constructor(private val context: Context) {
         )
     }
 
-    fun setSudoPassword(password: String?) {
+    fun setSudoPassword(password: String?, currentPassword: String? = null) {
+        if (SudoBridge.hasPassword(context)) {
+            require(!currentPassword.isNullOrEmpty() && SudoBridge.verifyPassword(context, currentPassword)) {
+                "Current password is incorrect"
+            }
+        }
         SudoBridge.setPassword(context, password)
         LogBus.stateChanged()
     }
@@ -336,7 +341,7 @@ class LinuxEngine private constructor(private val context: Context) {
             }
             "openbox" -> {
                 check(File(rootfsDir, "usr/local/bin/lm-lite").isFile) {
-                    "Linux Mobile Lite is missing from this Openbox image."
+                    "Pengo Lite is missing from this Openbox image."
                 }
                 "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Openbox /usr/local/bin/lm-lite"
             }
@@ -845,6 +850,15 @@ class LinuxEngine private constructor(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var activeShellProcess: Process? = null
+
+    @Volatile
+    private var activeShellDistro: String? = null
+
+    @Volatile
+    private var shellCancelled: Boolean = false
+
     fun runShellCommand(distroId: String, command: String, asRoot: Boolean = false) {
         requireInstalled(distroId)
         sessions.execute {
@@ -854,16 +868,60 @@ class LinuxEngine private constructor(private val context: Context) {
                     rootfsDir = installer.distroDir(distroId),
                     command = listOf("/bin/sh", "-c", command),
                     asRoot = asRoot,
+                    killOnExit = true,
                 )
+                shellCancelled = false
                 val process = guests.start(pb, distroId)
+                activeShellProcess = process
+                activeShellDistro = distroId
+                LogBus.shellCommandState(distroId, running = true)
                 drains.execute {
-                    readOutput(distroId, process, "console")
-                    val code = process.exitValue()
-                    if (code == 0) LogBus.log(distroId, "[done]") else LogBus.log(distroId, "[exit $code]")
+                    try {
+                        readOutput(distroId, process, "console")
+                        val code = process.exitValue()
+                        if (shellCancelled) {
+                            LogBus.log(distroId, "[cancelled]")
+                        } else if (code == 0) {
+                            LogBus.log(distroId, "[done]")
+                        } else {
+                            LogBus.log(distroId, "[exit $code]")
+                        }
+                    } finally {
+                        if (activeShellProcess === process) {
+                            activeShellProcess = null
+                            activeShellDistro = null
+                            LogBus.shellCommandState(distroId, running = false)
+                        }
+                    }
                 }
             } catch (t: Throwable) {
+                LogBus.shellCommandState(distroId, running = false)
                 LogBus.log(distroId, "[error] ${t.message}")
             }
+        }
+    }
+
+    fun cancelShellCommand(distroId: String) {
+        val process = activeShellProcess ?: return
+        if (activeShellDistro != null && activeShellDistro != distroId) return
+        shellCancelled = true
+        executor.execute {
+            runCatching {
+                process.destroy()
+                if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly()
+                    process.waitFor(1000, TimeUnit.MILLISECONDS)
+                }
+                // Remove stale pacman lockfile left behind after mid-install cancellation.
+                if (distroId.startsWith("arch-")) {
+                    File(installer.distroDir(distroId), "var/lib/pacman/db.lck").delete()
+                }
+            }
+            if (activeShellProcess === process) {
+                activeShellProcess = null
+                activeShellDistro = null
+            }
+            LogBus.shellCommandState(distroId, running = false)
         }
     }
 
@@ -894,29 +952,37 @@ class LinuxEngine private constructor(private val context: Context) {
             else -> "gimp inkscape krita blender audacity libreoffice evince vlc mpv ffmpeg chromium filezilla geany neovim tmux git python3 nodejs rustc golang sqlitebrowser htop fastfetch nmap wireshark"
         }
 
+        val aptSync = "if ! ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1; then " +
+            "DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root update -qq >/dev/null 2>&1 || true; " +
+            "fi"
+        val dnfCache = "CACHE=\"\"; " +
+            "[ -n \"\$(find /var/cache/libdnf5 /var/cache/dnf " +
+            "\\( -name '*.solv' -o -name '*.sqlite' -o -name 'repomd.xml' \\) 2>/dev/null | head -n 1)\" ] " +
+            "&& CACHE=\"-C\""
+
         val cmd = if (query.isEmpty()) {
             when (spec.packageManager) {
                 // Single pacman invocation (10x faster than looping under PRoot).
                 "pacman" -> "pacman -Si $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Description[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
-                "dnf" -> "dnf -q --cacheonly info $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Summary[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
-                else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
+                "dnf" -> "$dnfCache; dnf -q \$CACHE repoquery --available --qf '%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u"
+                else -> "$aptSync; apt-cache show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
             }
         } else {
             when (spec.packageManager) {
                 "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
-                "dnf" -> "dnf -q --cacheonly search -- '$query' 2>/dev/null | head -n 80"
-                else -> "if [ -z \"\$(ls -A /var/lib/apt/lists 2>/dev/null)\" ]; then apt-get update -qq >/dev/null 2>&1 || true; fi; apt-cache search -- '$query' 2>/dev/null | head -n 50"
+                "dnf" -> "$dnfCache; dnf -q \$CACHE search -- '$query' 2>/dev/null | head -n 80"
+                else -> "$aptSync; apt-cache search -- '$query' 2>/dev/null | head -n 50"
             }
         }
         val pb = builder.buildProcess(
             rootfsDir = rootfs,
             command = listOf("/bin/sh", "-c", cmd),
-            asRoot = spec.packageManager == "apt",
+            asRoot = spec.packageManager != "pacman",
             killOnExit = true,
         )
         val process = pb.start()
         val lines = process.inputStream.bufferedReader().readLines()
-        process.waitFor(25, TimeUnit.SECONDS)
+        process.waitFor(60, TimeUnit.SECONDS)
         if (process.isAlive) process.destroyForcibly()
 
         val parsed = if (query.isEmpty()) {
@@ -1024,13 +1090,29 @@ class LinuxEngine private constructor(private val context: Context) {
                 }
             }
             "dnf" -> {
-                for (line in lines) {
+                val archSuffix = Regex("\\.(aarch64|noarch|x86_64|armhfp|i686|src)$")
+                for (raw in lines) {
                     if (results.size >= 40) break
-                    val idx = line.indexOf(" : ")
-                    if (idx <= 0) continue
-                    val rawName = line.substring(0, idx).trim()
-                    val pkg = rawName.substringBeforeLast('.')
-                    val desc = line.substring(idx + 3).trim()
+                    val line = raw.trim()
+                    if (line.isEmpty() ||
+                        line.startsWith("Matched fields:") ||
+                        line.startsWith("===") ||
+                        line.startsWith("Updating ") ||
+                        line.startsWith("Repositories ") ||
+                        line.startsWith("No matches")
+                    ) {
+                        continue
+                    }
+                    // Support both dnf4 ("pkg.arch : Summary") and dnf5 ("pkg.arch\tSummary").
+                    val parts = when {
+                        " : " in line -> line.split(" : ", limit = 2)
+                        '\t' in line -> line.split('\t', limit = 2)
+                        else -> line.split(Regex("\\s{2,}"), limit = 2)
+                    }
+                    if (parts.size < 2) continue
+                    val rawName = parts[0].trim()
+                    val pkg = rawName.replace(archSuffix, "")
+                    val desc = parts[1].trim()
                     if (pkg.matches(Regex("[a-zA-Z0-9._+-]+")) && seen.add(pkg)) {
                         results.add(mapOf("name" to pkg, "description" to desc))
                     }

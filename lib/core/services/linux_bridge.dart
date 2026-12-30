@@ -128,9 +128,19 @@ class LinuxBridge {
     });
   }
 
-  Future<void> setSudoPassword(String? password) async {
+  Future<void> cancelShellCommand(String distroId) async {
+    await _methodChannel.invokeMethod<void>('cancelShellCommand', {
+      'distroId': distroId,
+    });
+  }
+
+  Future<void> setSudoPassword(
+    String? password, {
+    String? currentPassword,
+  }) async {
     await _methodChannel.invokeMethod<void>('setSudoPassword', {
       'password': password,
+      if (currentPassword != null) 'currentPassword': currentPassword,
     });
   }
 

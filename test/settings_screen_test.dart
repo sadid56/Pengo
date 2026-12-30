@@ -45,6 +45,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lite'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Use Lite'));
+    await tester.pumpAndSettle();
     expect(prefs.getString('performanceProfile'), 'lite');
     expect(controller.displayConfig.toMap()['performanceProfile'], 'lite');
     await tester.ensureVisible(find.text('Trackpad'));
@@ -59,14 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.displayConfig.audioEnabled, isFalse);
     expect(prefs.getBool('audioEnabled'), isFalse);
-    await tester.scrollUntilVisible(find.text('Remove Debian desktop'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove Debian desktop'));
-    await tester.pumpAndSettle();
-    expect(find.text('Remove Debian · Openbox?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(controller.snapshot.distroInstalled, isTrue);
+    expect(find.text('Storage'), findsNothing);
+    expect(find.text('Remove Debian desktop'), findsNothing);
   });
 }

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/design_system/design.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
-import 'package:linux_mobile/features/settings/widgets/reset_distro_dialog.dart';
 import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
 import 'package:linux_mobile/features/settings/widgets/sudo_password_dialog.dart';
 import 'package:linux_mobile/features/settings/widgets/theme_option_tile.dart';
@@ -24,9 +23,6 @@ class SettingsScreen extends StatelessWidget {
     final config = controller.displayConfig;
     final profile = controller.activeProfile;
     final scheme = Theme.of(context).colorScheme;
-    final isRemovingActive =
-        controller.removingDistroId == controller.activeContainerId ||
-            controller.removingDistroId == profile.id;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -289,43 +285,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          if (controller.snapshot.distroInstalled || isRemovingActive) ...[
-            AppLayout.sectionGap,
-            const SectionHeading('Storage'),
-            SectionCard(
-              children: [
-                AppActionRow(
-                  icon: Icons.delete_outline_rounded,
-                  iconColor: scheme.error,
-                  title: isRemovingActive
-                      ? 'Removing ${profile.name}...'
-                      : 'Remove ${profile.name} desktop',
-                  titleColor: scheme.error,
-                  subtitle:
-                      'Deletes the installed ${controller.displayConfig.desktopEnvironment.label} container and its files',
-                  trailing: isRemovingActive
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: scheme.error,
-                          ),
-                        )
-                      : Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: scheme.error,
-                        ),
-                  onTap: controller.busy ||
-                          controller.isInstalling ||
-                          controller.removingDistroId != null
-                      ? null
-                      : () => confirmResetDistro(context, controller),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

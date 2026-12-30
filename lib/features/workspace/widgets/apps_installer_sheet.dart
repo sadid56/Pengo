@@ -398,8 +398,8 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                                 HapticFeedback.selectionClick();
                                 final prefix =
                                     '${widget.controller.activeContainerId}::';
-                                _repoCache
-                                    .removeWhere((k, _) => k.startsWith(prefix));
+                                _repoCache.removeWhere(
+                                    (k, _) => k.startsWith(prefix));
                                 Navigator.pop(context);
                                 widget.controller
                                     .installPackage(_packages[i].name);

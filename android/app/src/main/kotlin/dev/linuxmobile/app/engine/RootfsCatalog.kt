@@ -7,7 +7,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 internal object RootfsCatalog {
-    private const val BASE = "https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest"
+    private const val BASE = "https://github.com/sadid56/Pengo/releases/download/rootfs-latest"
     private val desktops = mapOf(
         "debian" to setOf("openbox", "xfce4", "lxqt", "plasma", "phosh"),
         "kali" to setOf("openbox", "xfce4"),
@@ -61,7 +61,7 @@ internal object RootfsCatalog {
         val digest = item.getString("sha256")
         // Old unsigned releases are usable only with a digest pinned inside the APK.
         if (publicKey.isEmpty()) {
-            check(JSONObject(pins).optString(id) == digest) { "Update Linux Mobile to verify this image" }
+            check(JSONObject(pins).optString(id) == digest) { "Update Pengo to verify this image" }
         }
         val image = Image(item.getLong("sizeBytes"), digest,
             item.optLong("installedSizeBytes"), item.optInt("schemaVersion", 1))

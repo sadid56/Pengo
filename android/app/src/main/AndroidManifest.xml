@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" tools:ignore="ProtectedPermissions" />
 
     <application
-        android:label="Linux Mobile"
+        android:label="Pengo"
         android:name=".DesktopApplication" tools:replace="android:name"
         android:icon="@mipmap/ic_launcher"
         android:extractNativeLibs="true"

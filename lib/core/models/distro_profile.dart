@@ -17,7 +17,7 @@ class DistroProfile {
   });
 
   static const _releaseBaseUrl =
-      'https://github.com/sadid56/linux-mobile/releases/download/rootfs-latest';
+      'https://github.com/sadid56/Pengo/releases/download/rootfs-latest';
 
   final String id;
   final String name;

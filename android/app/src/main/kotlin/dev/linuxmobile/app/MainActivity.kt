@@ -179,9 +179,15 @@ class MainActivity : FlutterActivity() {
                     engine.runShellCommand(distroId, command, asRoot)
                     result.success(null)
                 }
+                "cancelShellCommand" -> {
+                    val distroId = call.argument<String>("distroId")!!
+                    engine.cancelShellCommand(distroId)
+                    result.success(null)
+                }
                 "setSudoPassword" -> {
                     val password = call.argument<String>("password")
-                    engine.setSudoPassword(password)
+                    val currentPassword = call.argument<String>("currentPassword")
+                    engine.setSudoPassword(password, currentPassword)
                     result.success(null)
                 }
                 "setLinuxAccount" -> {

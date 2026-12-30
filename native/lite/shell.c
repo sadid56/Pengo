@@ -163,7 +163,7 @@ static void rebuild(void) {
     gtk_widget_show_all(grid);
     gtk_label_set_text(
         GTK_LABEL(status),
-        tasks ? (count ? "Running apps" : "No open windows") : drawer ? "All apps" : "Linux Mobile Lite"
+        tasks ? (count ? "Running apps" : "No open windows") : drawer ? "All apps" : "Pengo Lite"
     );
 }
 
@@ -392,7 +392,7 @@ int main(int argc, char **argv) {
     // Home window
     home = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_widget_set_name(home, "home");
-    gtk_window_set_title(GTK_WINDOW(home), "Linux Mobile Lite");
+    gtk_window_set_title(GTK_WINDOW(home), "Pengo Lite");
     gtk_window_set_decorated(GTK_WINDOW(home), FALSE);
     gtk_window_set_skip_taskbar_hint(GTK_WINDOW(home), TRUE);
     gtk_window_set_skip_pager_hint(GTK_WINDOW(home), TRUE);
@@ -406,7 +406,7 @@ int main(int argc, char **argv) {
     brand=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,9);
     gtk_box_pack_start(GTK_BOX(box),brand,FALSE,FALSE,0);
     gtk_container_add(GTK_CONTAINER(brand),art(BRAND,20,FALSE));
-    status=gtk_label_new("Linux Mobile Lite");
+    status=gtk_label_new("Pengo Lite");
     gtk_widget_set_name(status,"status");
     gtk_label_set_ellipsize(GTK_LABEL(status),PANGO_ELLIPSIZE_END);
     gtk_container_add(GTK_CONTAINER(brand),status);

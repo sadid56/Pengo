@@ -14,7 +14,7 @@ export XDG_RUNTIME_DIR="$TMPDIR/linux-mobile"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 exec 8>"$XDG_RUNTIME_DIR/session.lock"
-flock -n 8 || { echo 'A Linux Mobile session is already running.'; exit 1; }
+flock -n 8 || { echo 'A Pengo session is already running.'; exit 1; }
 if [[ ! -f "$HOME/.linux-mobile-$mode-v1" ]] || ! command -v xdpyinfo >/dev/null; then
   pkg install -y x11-repo
   pkg update -y
@@ -47,7 +47,7 @@ if [[ "$4" != software ]] && timeout 8 vulkaninfo --summary 2>/dev/null | grep -
 fi
 echo "Renderer: ${GALLIUM_DRIVER:-software}. Opening desktop…"
 am start -n dev.linuxmobile.app/com.termux.x11.MainActivity 8>&- ||
-  echo 'Open Embedded X11 in Linux Mobile if the display does not appear.'
+  echo 'Open Embedded X11 in Pengo if the display does not appear.'
 if [[ "$mode" == weston ]]; then
   dbus-run-session -- weston --backend=x11-backend.so --fullscreen --socket=wayland-lm 8>&-
 else

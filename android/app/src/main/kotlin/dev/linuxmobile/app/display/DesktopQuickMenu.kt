@@ -104,7 +104,19 @@ internal object DesktopQuickMenu {
             val prevRight = root.x + root.width
             bar.visibility = View.GONE
             fab.alpha = restAlpha
-            fab.animate().rotation(0f).setDuration(160L).start()
+            fab.setImageResource(R.drawable.ic_desktop_tools_m3)
+            fab.background = rippleSurface(
+                fillColor = SURFACE_BTN,
+                radiusPx = 15 * d,
+                strokeColor = Color.argb(75, 255, 255, 255),
+                strokePx = (1 * d).toInt(),
+            )
+            fab.rotation = 90f
+            fab.animate()
+                .rotation(0f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
             if (onRightHalf) {
                 clampRootPosition(anchorRightEdge = true, prevRight = prevRight)
             }
@@ -198,7 +210,7 @@ internal object DesktopQuickMenu {
                 })
             }
 
-            // 6. Back to Linux Mobile app
+            // 6. Back to Pengo app
             bar.addView(iconAction(activity, d, R.drawable.ic_home_m3, PRIMARY, "Back to app") {
                 collapse()
                 val intent = Intent(activity, MainActivity::class.java).apply {
@@ -254,7 +266,19 @@ internal object DesktopQuickMenu {
                 .setInterpolator(DecelerateInterpolator())
                 .start()
             fab.alpha = 1f
-            fab.animate().rotation(45f).setDuration(160L).start()
+            fab.setImageResource(R.drawable.ic_close_m3)
+            fab.background = rippleSurface(
+                fillColor = Color.argb(235, 36, 46, 66),
+                radiusPx = btnSize / 2f,
+                strokeColor = Color.argb(95, 255, 255, 255),
+                strokePx = (1 * d).toInt(),
+            )
+            fab.rotation = -90f
+            fab.animate()
+                .rotation(0f)
+                .setDuration(200L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
             clampRootPosition(anchorRightEdge = onRightHalf, prevRight = prevRight)
         }
 

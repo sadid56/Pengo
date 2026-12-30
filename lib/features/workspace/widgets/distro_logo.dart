@@ -1,10 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/core/models/distro_profile.dart';
 import 'package:linux_mobile/design_system/design.dart';
 
-/// Renders an original-feel vector emblem for each supported distribution.
+/// Renders the official brand emblem for each supported distribution.
 class DistroLogo extends StatelessWidget {
   const DistroLogo({
     super.key,
@@ -20,247 +18,55 @@ class DistroLogo extends StatelessWidget {
   static Color brandColorFor(String distroId) =>
       Color(DistroProfile.byId(distroId).brandColorValue);
 
+  static String assetFor(String distroId) {
+    final id = DistroProfile.byId(distroId).id;
+    return switch (id) {
+      'debian' => 'assets/distros/debian.png',
+      'kali' => 'assets/distros/kali.png',
+      'fedora' => 'assets/distros/fedora.png',
+      _ => 'assets/distros/arch.png',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final brand = brandColorFor(distroId);
-    final bgColor = brand.withValues(alpha: highlighted ? 0.22 : 0.14);
-    final fgColor = Theme.of(context).colorScheme.brandInk(brand);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = highlighted
+        ? brand.withValues(alpha: isDark ? 0.24 : 0.16)
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.72 : 0.8);
 
-    return Container(
+    return AnimatedContainer(
+      duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
       width: size,
       height: size,
-      padding: EdgeInsets.all(size * 0.2),
+      padding: EdgeInsets.all(size * 0.16),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(size * 0.29),
-        border: highlighted
-            ? Border.all(color: brand.withValues(alpha: 0.55), width: 1.5)
-            : null,
+        borderRadius: BorderRadius.circular(size * 0.30),
+        border: Border.all(
+          color: highlighted
+              ? brand.withValues(alpha: 0.55)
+              : scheme.outlineVariant.withValues(alpha: 0.35),
+          width: highlighted ? 1.5 : 1.0,
+        ),
       ),
-      child: CustomPaint(
-        painter: _painterFor(distroId, fgColor),
+      child: Image.asset(
+        assetFor(distroId),
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => Center(
+          child: Text(
+            DistroProfile.byId(distroId).shortName.substring(0, 1),
+            style: TextStyle(
+              fontSize: size * 0.42,
+              fontWeight: FontWeight.w800,
+              color: scheme.brandInk(brand),
+            ),
+          ),
+        ),
       ),
     );
   }
-
-  CustomPainter _painterFor(String id, Color color) =>
-      switch (DistroProfile.byId(id).id) {
-        'debian' => _DebianLogoPainter(color: color),
-        'kali' => _KaliLogoPainter(color: color),
-        'fedora' => _FedoraLogoPainter(color: color),
-        _ => _ArchLogoPainter(color: color),
-      };
-}
-
-class _KaliLogoPainter extends CustomPainter {
-  const _KaliLogoPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.085
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
-
-    // Iconic Kali dragon sweeping wings, arched neck, head, and curled tail.
-    final body = Path()
-      // Tail curl sweeping from bottom-right up into body
-      ..moveTo(w * 0.88, h * 0.90)
-      ..cubicTo(w * 0.84, h * 0.72, w * 0.64, h * 0.64, w * 0.50, h * 0.58)
-      // Lower tail / belly curve looping left
-      ..moveTo(w * 0.82, h * 0.80)
-      ..cubicTo(w * 0.68, h * 0.68, w * 0.42, h * 0.64, w * 0.36, h * 0.44)
-      // Arched neck sweeping to dragon head on right
-      ..moveTo(w * 0.36, h * 0.44)
-      ..cubicTo(w * 0.38, h * 0.24, w * 0.56, h * 0.22, w * 0.68, h * 0.34)
-      ..lineTo(w * 0.82, h * 0.43)
-      ..lineTo(w * 0.74, h * 0.48)
-      ..lineTo(w * 0.60, h * 0.42)
-      // Upper wing stroke 1 (topmost sweeping left)
-      ..moveTo(w * 0.44, h * 0.28)
-      ..cubicTo(w * 0.32, h * 0.16, w * 0.16, h * 0.12, w * 0.06, h * 0.14)
-      // Middle wing stroke 2
-      ..moveTo(w * 0.40, h * 0.35)
-      ..cubicTo(w * 0.28, h * 0.24, w * 0.14, h * 0.22, w * 0.08, h * 0.26)
-      // Lower wing stroke 3
-      ..moveTo(w * 0.37, h * 0.42)
-      ..cubicTo(w * 0.26, h * 0.34, w * 0.16, h * 0.33, w * 0.12, h * 0.37);
-
-    canvas.drawPath(body, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _KaliLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _DebianLogoPainter extends CustomPainter {
-  const _DebianLogoPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w * 0.50;
-    final cy = h * 0.44;
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
-
-    // Iconic Debian tapered spiral swirl (outer curl -> inner eye -> tail)
-    final outer = Path();
-    const steps = 64;
-    for (var i = 0; i <= steps; i++) {
-      final t = i / steps;
-      // Start near bottom-right tail, sweep counter-clockwise tightening inward
-      final angle = (0.72 * math.pi) + t * (2.55 * math.pi);
-      final radius = (w * 0.44) * (1.0 - t * 0.70);
-      final x = cx + math.cos(angle) * radius * 0.96;
-      final y = cy +
-          math.sin(angle) * radius * 1.02 +
-          (t < 0.22 ? (0.22 - t) * h * 0.48 : 0);
-      if (i == 0) {
-        outer.moveTo(x, y);
-      } else {
-        outer.lineTo(x, y);
-      }
-    }
-    stroke.strokeWidth = w * 0.135;
-    canvas.drawPath(outer, stroke);
-
-    // Inner curl highlight tip
-    final innerDot = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-    canvas.drawCircle(
-        Offset(cx - w * 0.02, cy + h * 0.03), w * 0.075, innerDot);
-  }
-
-  @override
-  bool shouldRepaint(covariant _DebianLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _FedoraLogoPainter extends CustomPainter {
-  const _FedoraLogoPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final r = w * 0.45;
-
-    // Iconic Fedora rounded-speech-bubble badge
-    final bgPath = Path()
-      ..moveTo(w * 0.50, h * 0.05)
-      ..arcToPoint(
-        Offset(w * 0.95, h * 0.50),
-        radius: Radius.circular(r),
-      )
-      ..arcToPoint(
-        Offset(w * 0.50, h * 0.95),
-        radius: Radius.circular(r),
-      )
-      ..lineTo(w * 0.18, h * 0.95)
-      ..quadraticBezierTo(w * 0.05, h * 0.95, w * 0.05, h * 0.82)
-      ..lineTo(w * 0.05, h * 0.50)
-      ..arcToPoint(
-        Offset(w * 0.50, h * 0.05),
-        radius: Radius.circular(r),
-      )
-      ..close();
-
-    final fillPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-    canvas.drawPath(bgPath, fillPaint);
-
-    // Stylized white inner 'f' infinity stroke
-    final fPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.115
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
-
-    // Lower-left loop
-    canvas.drawCircle(Offset(w * 0.40, h * 0.64), w * 0.145, fPaint);
-    // Upper-right arch & vertical stem
-    final stem = Path()
-      ..moveTo(w * 0.545, h * 0.64)
-      ..lineTo(w * 0.545, h * 0.36)
-      ..arcToPoint(
-        Offset(w * 0.77, h * 0.33),
-        radius: Radius.circular(w * 0.13),
-        clockwise: true,
-      );
-    canvas.drawPath(stem, fPaint);
-    // Crossbar
-    canvas.drawLine(
-      Offset(w * 0.40, h * 0.495),
-      Offset(w * 0.66, h * 0.495),
-      fPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _FedoraLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _ArchLogoPainter extends CustomPainter {
-  const _ArchLogoPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    final path = Path()
-      ..moveTo(w * 0.50, 0)
-      ..cubicTo(w * 0.45, h * 0.14, w * 0.40, h * 0.25, w * 0.34, h * 0.37)
-      ..cubicTo(w * 0.38, h * 0.41, w * 0.43, h * 0.45, w * 0.50, h * 0.49)
-      ..cubicTo(w * 0.42, h * 0.46, w * 0.36, h * 0.43, w * 0.31, h * 0.41)
-      ..cubicTo(w * 0.21, h * 0.61, w * 0.11, h * 0.80, 0, h)
-      ..cubicTo(w * 0.15, h * 0.91, w * 0.27, h * 0.85, w * 0.37, h * 0.83)
-      ..cubicTo(w * 0.37, h * 0.79, w * 0.36, h * 0.75, w * 0.37, h * 0.70)
-      ..cubicTo(w * 0.38, h * 0.60, w * 0.44, h * 0.55, w * 0.50, h * 0.55)
-      ..cubicTo(w * 0.56, h * 0.55, w * 0.62, h * 0.60, w * 0.63, h * 0.70)
-      ..cubicTo(w * 0.64, h * 0.75, w * 0.63, h * 0.79, w * 0.63, h * 0.83)
-      ..cubicTo(w * 0.73, h * 0.85, w * 0.85, h * 0.91, w, h)
-      ..cubicTo(w * 0.89, h * 0.80, w * 0.79, h * 0.61, w * 0.69, h * 0.41)
-      ..cubicTo(w * 0.64, h * 0.43, w * 0.58, h * 0.46, w * 0.50, h * 0.49)
-      ..cubicTo(w * 0.57, h * 0.45, w * 0.62, h * 0.41, w * 0.66, h * 0.37)
-      ..cubicTo(w * 0.60, h * 0.25, w * 0.55, h * 0.14, w * 0.50, 0)
-      ..close();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArchLogoPainter oldDelegate) =>
-      oldDelegate.color != color;
 }

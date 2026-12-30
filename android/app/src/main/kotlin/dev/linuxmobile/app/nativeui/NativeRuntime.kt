@@ -73,7 +73,7 @@ class NativeRuntime(private val context: Context) {
             export PS1='\[\033[1;36m\]\w\[\033[0m\] \$ '
             export HISTFILE="${'$'}HOME/.bash_history"
             alias ll='ls -lah'
-            printf '\033[1;36mLinux Mobile\033[0m  •  ARM64 / Wayland\n'
+            printf '\033[1;36mPengo\033[0m  •  ARM64 / Wayland\n'
             if [ -r ~/.bashrc ]; then . ~/.bashrc; fi
         """.trimIndent())
     }

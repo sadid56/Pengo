@@ -1,7 +1,7 @@
 name: linux_mobile
-description: Mobile-first Linux workspace for Android with Arch Linux and GNOME Mobile apps.
+description: Pengo — Pocket Linux desktop for Android (Debian, Kali, Fedora, Arch).
 publish_to: none
-version: 0.1.6+7
+version: 1.0.0-beta.1+8
 
 environment:
   sdk: ^3.6.0
@@ -23,3 +23,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/
+    - assets/distros/

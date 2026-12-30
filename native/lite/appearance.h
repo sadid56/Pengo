@@ -200,7 +200,7 @@ static void apply_light(void) {
 
 static void settings(GtkButton *button, gpointer unused) {
     GtkWidget *dialog = gtk_dialog_new_with_buttons(
-        "Linux Mobile Lite",
+        "Pengo Lite",
         GTK_WINDOW(home),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
         "Cancel", GTK_RESPONSE_CANCEL,

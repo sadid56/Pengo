@@ -34,6 +34,10 @@ class LinuxController extends ChangeNotifier {
   String? errorMessage;
   bool busy = false;
   String? removingDistroId;
+  int removeDeletedBytes = 0;
+  int removeTotalBytes = 0;
+  bool shellCommandRunning = false;
+  String? installingPackageName;
 
   final Map<String, List<String>> _logsByContainer = <String, List<String>>{};
   List<String> get logs =>
@@ -430,6 +434,8 @@ class LinuxController extends ChangeNotifier {
     if (busy) return;
     busy = true;
     removingDistroId = distroId;
+    removeDeletedBytes = 0;
+    removeTotalBytes = 0;
     statusMessage = 'Removing ${DistroProfile.byId(distroId).name}...';
     _appendLog('Removing ${DistroProfile.byId(distroId).name} rootfs...',
         containerId: distroId);
@@ -458,6 +464,8 @@ class LinuxController extends ChangeNotifier {
     } finally {
       busy = false;
       removingDistroId = null;
+      removeDeletedBytes = 0;
+      removeTotalBytes = 0;
       notifyListeners();
     }
   }
@@ -480,8 +488,23 @@ class LinuxController extends ChangeNotifier {
   Future<void> installPackage(String packageName) async {
     final cmd =
         LinuxPackageManager.installCommand(activeProfile.id, packageName);
+    installingPackageName = packageName;
+    shellCommandRunning = true;
+    notifyListeners();
     _appendLog('[apps] Installing $packageName...');
     await runCommand(cmd, asRoot: true);
+  }
+
+  Future<void> cancelShellCommand() async {
+    try {
+      await _bridge.cancelShellCommand(activeContainerId);
+    } on PlatformException catch (e) {
+      _appendLog('[error] ${e.message ?? 'Could not cancel command'}');
+    } finally {
+      shellCommandRunning = false;
+      installingPackageName = null;
+      notifyListeners();
+    }
   }
 
   Future<List<LinuxPackageResult>> searchPackages(String query) async {
@@ -500,13 +523,19 @@ class LinuxController extends ChangeNotifier {
         .toList();
   }
 
-  Future<void> setSudoPassword(String? password) async {
+  Future<String?> setSudoPassword(
+    String? password, {
+    String? currentPassword,
+  }) async {
     try {
-      await _bridge.setSudoPassword(password);
+      await _bridge.setSudoPassword(
+        password,
+        currentPassword: currentPassword,
+      );
       await refreshStatus();
+      return null;
     } on PlatformException catch (e) {
-      errorMessage = e.message ?? 'Could not update sudo password';
-      notifyListeners();
+      return e.message ?? 'Could not update sudo password';
     }
   }
 
@@ -562,6 +591,21 @@ class LinuxController extends ChangeNotifier {
           _ => installState,
         };
         notifyListeners();
+      case 'remove_progress':
+        final targetId = event['distroId'] as String?;
+        if (targetId != null && targetId == removingDistroId) {
+          removeDeletedBytes = (event['deletedBytes'] as num?)?.toInt() ?? 0;
+          removeTotalBytes = (event['totalBytes'] as num?)?.toInt() ?? 0;
+          notifyListeners();
+        }
+      case 'shell_command':
+        final targetId = event['distroId'] as String?;
+        if (targetId == null || targetId == activeContainerId) {
+          final running = event['running'] == true;
+          shellCommandRunning = running;
+          if (!running) installingPackageName = null;
+          notifyListeners();
+        }
       case 'state':
         refreshStatus();
     }

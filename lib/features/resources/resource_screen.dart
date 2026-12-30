@@ -4,12 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:linux_mobile/design_system/design.dart';
+import 'package:linux_mobile/core/models/distro_profile.dart';
 import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/resources/widgets/device_card.dart';
 import 'package:linux_mobile/features/resources/widgets/installed_distros_card.dart';
 import 'package:linux_mobile/features/resources/widgets/overview_section.dart';
 import 'package:linux_mobile/features/resources/widgets/resource_card.dart';
+import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
 
 class ResourceScreen extends StatefulWidget {
   const ResourceScreen({
@@ -132,9 +134,103 @@ class _ResourceScreenState extends State<ResourceScreen>
         ],
       ),
     );
-    if (confirmed == true) {
-      await widget.controller.removeDistro(id);
+    if (confirmed == true && mounted) {
+      await _runRemoveWithProgressDialog(id);
       await _refresh();
+    }
+  }
+
+  Future<void> _runRemoveWithProgressDialog(String id) async {
+    final distro = DistroProfile.byId(id);
+    final label = desktopDisplayName(id);
+    final navigator = Navigator.of(context, rootNavigator: true);
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final scheme = theme.colorScheme;
+        return PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: Row(
+              children: [
+                DistroLogo(distroId: distro.id, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Removing $label',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: ListenableBuilder(
+              listenable: widget.controller,
+              builder: (context, _) {
+                final deleted = widget.controller.removeDeletedBytes;
+                final total = widget.controller.removeTotalBytes;
+                final hasTotal = total > 0;
+                final fraction =
+                    hasTotal ? (deleted / total).clamp(0.0, 1.0) : null;
+                final deletedMb = (deleted / (1024 * 1024)).toStringAsFixed(1);
+                final totalMb = (total / (1024 * 1024)).toStringAsFixed(1);
+                final pct = hasTotal ? ((fraction! * 100).round()) : 0;
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: fraction,
+                        minHeight: 7,
+                        color: scheme.error,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            hasTotal
+                                ? '$deletedMb MB / $totalMb MB deleted'
+                                : 'Calculating size...',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (hasTotal)
+                          Text(
+                            '$pct%',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.error,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    try {
+      await widget.controller.removeDistro(id);
+    } finally {
+      if (mounted && navigator.canPop()) {
+        navigator.pop();
+      }
     }
   }
 

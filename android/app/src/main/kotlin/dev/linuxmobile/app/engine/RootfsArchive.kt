@@ -11,15 +11,41 @@ import java.nio.file.StandardOpenOption.WRITE
 import java.util.zip.GZIPInputStream
 
 internal object RootfsArchive {
+    fun sizeBytes(file: File): Long {
+        val path = file.toPath()
+        if (!Files.exists(path, NOFOLLOW_LINKS)) return 0L
+        if (Files.isSymbolicLink(path)) return 0L
+        if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
+            var total = 0L
+            runCatching {
+                Files.newDirectoryStream(path).use { children ->
+                    children.forEach { total += sizeBytes(it.toFile()) }
+                }
+            }
+            return total
+        }
+        return runCatching { Files.size(path) }.getOrDefault(0L)
+    }
+
     // Do not use File.deleteRecursively here: guest directories contain symlinks.
-    fun delete(file: File) {
+    fun delete(file: File, onBytesDeleted: ((Long) -> Unit)? = null) {
         val path = file.toPath()
         if (Files.isDirectory(path, NOFOLLOW_LINKS)) {
             Files.newDirectoryStream(path).use { children ->
-                children.forEach { delete(it.toFile()) }
+                children.forEach { delete(it.toFile(), onBytesDeleted) }
             }
         }
+        val bytes = if (onBytesDeleted != null &&
+            Files.isRegularFile(path, NOFOLLOW_LINKS)
+        ) {
+            runCatching { Files.size(path) }.getOrDefault(0L)
+        } else {
+            0L
+        }
         Files.deleteIfExists(path)
+        if (bytes > 0L && onBytesDeleted != null) {
+            onBytesDeleted(bytes)
+        }
     }
 
     // Only relative member names. Absolute symlink *values* are guest paths

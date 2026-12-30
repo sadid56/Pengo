@@ -41,10 +41,14 @@ class EnvironmentCard extends StatelessWidget {
         ),
         const SectionDivider(),
         _EnvRow(
-          icon: Icons.battery_saver_rounded,
-          title: AppCopy.backgroundTitle,
-          subtitle: AppCopy.backgroundHint,
-          ok: null,
+          icon: snapshot.adrenoGpu ? Icons.bolt_rounded : Icons.memory_outlined,
+          title: 'Graphics',
+          subtitle: !(snapshot.binariesReady && snapshot.x11Installed)
+              ? 'Renderer unavailable'
+              : (snapshot.adrenoGpu
+                  ? 'Adreno GPU · Turnip + Zink ready'
+                  : 'Software renderer · CPU (llvmpipe)'),
+          ok: snapshot.binariesReady && snapshot.x11Installed,
           onTap: onOpenSettings,
         ),
       ],

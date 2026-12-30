@@ -32,6 +32,27 @@ object LogBus : EventChannel.StreamHandler {
         )
     }
 
+    fun removeProgress(distroId: String, deletedBytes: Long, totalBytes: Long) {
+        emit(
+            mapOf(
+                "type" to "remove_progress",
+                "distroId" to distroId,
+                "deletedBytes" to deletedBytes,
+                "totalBytes" to totalBytes,
+            ),
+        )
+    }
+
+    fun shellCommandState(distroId: String, running: Boolean) {
+        emit(
+            mapOf(
+                "type" to "shell_command",
+                "distroId" to distroId,
+                "running" to running,
+            ),
+        )
+    }
+
     fun stateChanged() {
         emit(mapOf("type" to "state"))
     }

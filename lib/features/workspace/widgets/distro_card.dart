@@ -50,12 +50,16 @@ class _DistroCardState extends State<DistroCard>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final motion = AppMotion.of(context);
     final id = widget.distro.id;
+    final accent = scheme.brandInk(widget.brand);
+    final radius = BorderRadius.circular(18);
 
     return AnimatedScale(
-      scale: motion && _pressed ? 0.955 : 1.0,
+      scale: motion && _pressed ? 0.96 : 1.0,
       duration:
           motion ? Duration(milliseconds: _pressed ? 90 : 180) : Duration.zero,
       curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
@@ -64,87 +68,109 @@ class _DistroCardState extends State<DistroCard>
             AppMotion.duration(context, const Duration(milliseconds: 220)),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: widget.isActive
-              ? widget.brand.withValues(alpha: 0.12)
-              : scheme.surfaceContainerLow,
-          borderRadius: AppLayout.tile,
-        ),
-        child: InkWell(
-          borderRadius: AppLayout.tile,
-          onHighlightChanged: (v) {
-            if (widget.enabled && _pressed != v) setState(() => _pressed = v);
-          },
-          onTap: widget.enabled
-              ? () {
-                  if (motion) _anim.forward(from: 0);
-                  widget.onTap();
-                }
+          gradient: widget.isActive
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    widget.brand.withValues(alpha: isDark ? 0.22 : 0.14),
+                    widget.brand.withValues(alpha: isDark ? 0.08 : 0.04),
+                  ],
+                )
               : null,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(
-              children: [
-                AnimatedBuilder(
-                  animation: _anim,
-                  child: DistroLogo(
-                    distroId: id,
-                    size: 38,
-                    highlighted: widget.isActive,
+          color: widget.isActive ? null : scheme.surfaceContainerLow,
+          borderRadius: radius,
+          border: Border.all(
+            color: widget.isActive
+                ? widget.brand.withValues(alpha: isDark ? 0.65 : 0.50)
+                : scheme.outlineVariant.withValues(alpha: 0.38),
+            width: widget.isActive ? 1.5 : 1.0,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: radius,
+            splashColor: widget.brand.withValues(alpha: 0.14),
+            highlightColor: widget.brand.withValues(alpha: 0.06),
+            onHighlightChanged: (v) {
+              if (widget.enabled && _pressed != v) setState(() => _pressed = v);
+            },
+            onTap: widget.enabled
+                ? () {
+                    if (motion) _anim.forward(from: 0);
+                    widget.onTap();
+                  }
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Row(
+                children: [
+                  AnimatedBuilder(
+                    animation: _anim,
+                    child: DistroLogo(
+                      distroId: id,
+                      size: 42,
+                      highlighted: widget.isActive,
+                    ),
+                    builder: (context, child) {
+                      final t = _anim.value;
+                      if (!motion || t == 0 || t == 1) return child!;
+                      final pop = Curves.easeOutBack.transform(
+                        t < 0.45 ? t / 0.45 : (1 - t) / 0.55,
+                      );
+                      return Transform.scale(
+                        scale: 1 + pop * 0.12,
+                        child: child,
+                      );
+                    },
                   ),
-                  builder: (context, child) {
-                    final t = _anim.value;
-                    if (!motion || t == 0 || t == 1) return child!;
-                    final pop = Curves.easeOutBack.transform(
-                      t < 0.45 ? t / 0.45 : (1 - t) / 0.55,
-                    );
-                    return Transform.scale(
-                      scale: 1 + pop * 0.14,
-                      child: child,
-                    );
-                  },
-                ),
-                const SizedBox(width: AppLayout.gridGap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.distro.shortName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: widget.isActive
-                                  ? scheme.brandInk(widget.brand)
-                                  : scheme.onSurface,
-                            ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        widget.version,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.distro.shortName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.1,
+                            color: widget.isActive ? accent : scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.version,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                AnimatedScale(
-                  scale: widget.isActive ? 1.0 : 0.0,
-                  duration: AppMotion.duration(
-                      context, const Duration(milliseconds: 220)),
-                  curve: Curves.easeOutBack,
-                  child: widget.isActive
-                      ? Icon(
-                          Icons.check_circle_rounded,
-                          size: 18,
-                          color: scheme.brandInk(widget.brand),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+                  AnimatedScale(
+                    scale: widget.isActive ? 1.0 : 0.0,
+                    duration: AppMotion.duration(
+                      context,
+                      const Duration(milliseconds: 220),
+                    ),
+                    curve: Curves.easeOutBack,
+                    child: widget.isActive
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            size: 18,
+                            color: accent,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/design_system/design.dart';
 import 'package:linux_mobile/core/models/display_config.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:linux_mobile/features/settings/widgets/performance_picker_sheet.dart';
 import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
 import 'package:linux_mobile/design_system/sections.dart';
 
@@ -42,23 +43,9 @@ class DisplayInputSection extends StatelessWidget {
           subtitle: '${config.profile.label} · Restart desktop for full effect',
           trailing: const Icon(Icons.expand_more_rounded),
           onTap: () async {
-            final choice = await showDialog<PerformanceProfile>(
-              context: context,
-              builder: (dialog) => SimpleDialog(
-                title: const Text('Desktop performance'),
-                children: [
-                  for (final profile in PerformanceProfile.values)
-                    ListTile(
-                      title: Text(profile.label),
-                      subtitle: Text(profile.description),
-                      selected: config.profile == profile,
-                      trailing: config.profile == profile
-                          ? const Icon(Icons.check_rounded)
-                          : null,
-                      onTap: () => Navigator.pop(dialog, profile),
-                    ),
-                ],
-              ),
+            final choice = await showPerformanceProfilePicker(
+              context,
+              current: config.profile,
             );
             if (!context.mounted ||
                 choice == null ||

@@ -1,11 +1,11 @@
-# Linux Mobile
+# Pengo
 
 Run Linux desktops (**Debian**, **Kali**, **Fedora**, **Arch Linux**) on ARM64 Android using PRoot and embedded Termux:X11.
 
-- **Desktops:** Openbox (Linux Mobile Lite), XFCE4, LXQt, KDE Plasma, Phosh
+- **Desktops:** Openbox (Pengo Lite), XFCE4, LXQt, KDE Plasma, Phosh
 - **Usage:** Pick a distro → choose a supported desktop → tap **Install** or **Start**
 
-## Linux Mobile Lite
+## Pengo Lite
 
 Openbox is first in the picker. Existing desktop preferences are preserved. Tap the mint grid in the dock to return home or the overlapping windows for running tasks. **Software** lists installed applications. Search also works from the home screen. Swipe up from the dock to return home or sideways to switch windows.
 

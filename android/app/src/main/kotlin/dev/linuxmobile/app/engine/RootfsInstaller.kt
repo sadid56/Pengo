@@ -180,12 +180,39 @@ class RootfsInstaller(
     }
 
     fun remove(distroId: String) {
-        RootfsArchive.delete(distroDir(distroId))
-        RootfsArchive.delete(RootfsArchive.member(context.filesDir, "runtime/$distroId"))
+        val targets = mutableListOf(
+            distroDir(distroId),
+            RootfsArchive.member(context.filesDir, "runtime/$distroId"),
+        )
         val downloads = RootfsArchive.member(context.filesDir, "downloads")
         for (suffix in listOf("gz", "gz.part", "xz", "xz.part")) {
-            java.nio.file.Files.deleteIfExists(File(downloads, "$distroId-rootfs.tar.$suffix").toPath())
+            val archive = File(downloads, "$distroId-rootfs.tar.$suffix")
+            if (archive.exists()) targets.add(archive)
         }
+
+        val totalBytes = targets.sumOf { RootfsArchive.sizeBytes(it) }
+        var deletedBytes = 0L
+        var lastReportMs = 0L
+        var lastReportedBytes = 0L
+        LogBus.removeProgress(distroId, 0L, totalBytes)
+
+        for (target in targets) {
+            RootfsArchive.delete(target) { bytes ->
+                deletedBytes += bytes
+                val now = System.currentTimeMillis()
+                if (now - lastReportMs >= 80L || deletedBytes - lastReportedBytes >= 4L * 1024 * 1024) {
+                    lastReportMs = now
+                    lastReportedBytes = deletedBytes
+                    LogBus.removeProgress(
+                        distroId,
+                        minOf(deletedBytes, totalBytes),
+                        totalBytes,
+                    )
+                }
+            }
+        }
+
+        LogBus.removeProgress(distroId, totalBytes, totalBytes)
         LogBus.log(distroId, "Removed $distroId rootfs")
         LogBus.stateChanged()
     }

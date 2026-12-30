@@ -118,7 +118,7 @@ class LinuxSessionService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val builder = Notification.Builder(context, CHANNEL_ID)
-                .setContentTitle("Linux Mobile")
+                .setContentTitle("Pengo")
                 .setContentText(status)
                 .setSmallIcon(android.R.drawable.ic_menu_manage)
                 .setContentIntent(pendingIntent)

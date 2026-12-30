@@ -1,14 +1,8 @@
 ---
 import { ArrowUpRight, ChevronRight, Download, Menu, Moon, Sun, X } from '@lucide/astro';
+import { LATEST_FALLBACK_APK, NAV_LINKS, SITE_LINKS } from '../data/pengo';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const repoUrl = 'https://github.com/sadid56/Pengo';
-
-const navLinks = [
-  { href: '#distros', label: 'Distros' },
-  { href: '#desktops', label: 'Desktops' },
-  { href: '#features', label: 'Features' },
-];
 ---
 
 <header
@@ -31,7 +25,7 @@ const navLinks = [
     </a>
 
     <div class="hidden items-center gap-7 text-sm font-semibold text-ink-muted md:flex">
-      {navLinks.map((link) => (
+      {NAV_LINKS.map((link) => (
         <a href={link.href} class="transition-colors hover:text-ink">{link.label}</a>
       ))}
     </div>
@@ -49,7 +43,7 @@ const navLinks = [
       </button>
 
       <a
-        href={repoUrl}
+        href={SITE_LINKS.repo}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Pengo on GitHub"
@@ -117,7 +111,7 @@ const navLinks = [
     </div>
 
     <nav class="flex flex-1 flex-col gap-1.5" aria-label="Mobile">
-      {navLinks.map((link) => (
+      {NAV_LINKS.map((link) => (
         <a
           href={link.href}
           class="sidebar-link flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-high"
@@ -127,7 +121,7 @@ const navLinks = [
         </a>
       ))}
       <a
-        href={`${repoUrl}/releases`}
+        href={SITE_LINKS.releases}
         target="_blank"
         rel="noopener noreferrer"
         class="sidebar-link flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-high"
@@ -139,8 +133,9 @@ const navLinks = [
 
     <div class="border-t border-border-subtle pt-4">
       <a
-        href={`${repoUrl}/releases`}
-        target="_blank"
+        id="sidebar-download-btn"
+        href={LATEST_FALLBACK_APK.url}
+        download={LATEST_FALLBACK_APK.fileName}
         rel="noopener noreferrer"
         class="sidebar-link flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-on-primary shadow-md"
       >

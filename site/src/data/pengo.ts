@@ -67,6 +67,40 @@ export const DISTROS: DistroItem[] = [
   },
 ];
 
+const GITHUB_OWNER = 'sadid56';
+const GITHUB_REPO = 'Pengo';
+const REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
+const SITE_URL = `https://${GITHUB_OWNER}.github.io/${GITHUB_REPO}/`;
+
+export const SITE_LINKS = {
+  siteUrl: SITE_URL,
+  ogImage: `${SITE_URL}images/pengo-icon.png`,
+  repo: REPO_URL,
+  releases: `${REPO_URL}/releases`,
+  issues: `${REPO_URL}/issues`,
+  releasesApi: `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases`,
+  authorName: 'Sadid Hasan',
+  authorUrl: `https://github.com/${GITHUB_OWNER}`,
+} as const;
+
+export const NAV_LINKS = [
+  { href: '#distros', label: 'Distros' },
+  { href: '#desktops', label: 'Desktops' },
+  { href: '#features', label: 'Features' },
+] as const;
+
+export const FOOTER_LINKS = [
+  { href: SITE_LINKS.repo, label: 'GitHub' },
+  { href: SITE_LINKS.releases, label: 'Releases' },
+  { href: SITE_LINKS.issues, label: 'Issues' },
+] as const;
+
+export const LATEST_FALLBACK_APK = {
+  tag: 'v1.0.0-beta.1',
+  fileName: 'pengo-v1.0.0-beta.1-arm64.apk',
+  url: `${SITE_LINKS.releases}/download/v1.0.0-beta.1/pengo-v1.0.0-beta.1-arm64.apk`,
+} as const;
+
 export interface HeroShot {
   id: string;
   image: string;

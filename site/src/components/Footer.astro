@@ -1,4 +1,6 @@
 ---
+import { FOOTER_LINKS } from '../data/pengo';
+
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const year = new Date().getFullYear();
 ---
@@ -21,9 +23,16 @@ const year = new Date().getFullYear();
       </div>
 
       <div class="flex flex-wrap gap-6 text-sm font-semibold text-ink-muted">
-        <a href="https://github.com/sadid56/Pengo" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">GitHub</a>
-        <a href="https://github.com/sadid56/Pengo/releases" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">Releases</a>
-        <a href="https://github.com/sadid56/Pengo/issues" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">Issues</a>
+        {FOOTER_LINKS.map((link) => (
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="transition-colors hover:text-ink"
+          >
+            {link.label}
+          </a>
+        ))}
       </div>
     </div>
 

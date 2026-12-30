@@ -1,9 +1,9 @@
 ---
 import { Download } from '@lucide/astro';
-import { HERO_SHOTS } from '../data/pengo';
+import { HERO_SHOTS, LATEST_FALLBACK_APK, SITE_LINKS } from '../data/pengo';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const releasesUrl = 'https://github.com/sadid56/Pengo/releases';
+const releasesApi = SITE_LINKS.releasesApi;
 ---
 
 <section class="hero-shiny relative isolate overflow-hidden pt-26 pb-10 md:pt-32 md:pb-14">
@@ -42,13 +42,14 @@ const releasesUrl = 'https://github.com/sadid56/Pengo/releases';
 
       <div class="mb-4 flex flex-wrap gap-3">
         <a
-          href={releasesUrl}
+          href={LATEST_FALLBACK_APK.url}
+          download={LATEST_FALLBACK_APK.fileName}
           id="download-apk-btn"
           rel="noopener noreferrer"
           class="inline-flex h-11 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-sm font-bold text-on-primary shadow-lg transition-all hover:brightness-105 active:scale-97"
         >
           <Download size={19} stroke-width={2.2} />
-          <span id="download-apk-label">Download Pengo APK</span>
+          <span id="download-apk-label">Download {LATEST_FALLBACK_APK.tag}</span>
         </a>
       </div>
 
@@ -82,14 +83,13 @@ const releasesUrl = 'https://github.com/sadid56/Pengo/releases';
   </div>
 </section>
 
-<script is:inline>
+<script is:inline define:vars={{ releasesApi }}>
   (() => {
-    const api = 'https://api.github.com/repos/sadid56/Pengo/releases';
     const dlBtn = document.getElementById('download-apk-btn');
     const dlLabel = document.getElementById('download-apk-label');
     const dlMeta = document.getElementById('download-apk-meta');
 
-    fetch(api, { headers: { Accept: 'application/vnd.github+json' } })
+    fetch(releasesApi, { headers: { Accept: 'application/vnd.github+json' } })
       .then((res) => (res.ok ? res.json() : []))
       .then((releases) => {
         if (!Array.isArray(releases)) return;
@@ -105,7 +105,15 @@ const releasesUrl = 'https://github.com/sadid56/Pengo/releases';
         if (!apk) return;
         const sizeMb = (apk.size / (1024 * 1024)).toFixed(1);
         const tag = appRelease.tag_name;
-        if (dlBtn) dlBtn.setAttribute('href', apk.browser_download_url);
+        const sidebarBtn = document.getElementById('sidebar-download-btn');
+        if (dlBtn) {
+          dlBtn.setAttribute('href', apk.browser_download_url);
+          dlBtn.setAttribute('download', apk.name);
+        }
+        if (sidebarBtn) {
+          sidebarBtn.setAttribute('href', apk.browser_download_url);
+          sidebarBtn.setAttribute('download', apk.name);
+        }
         if (dlLabel) dlLabel.textContent = `Download ${tag} (${sizeMb} MB)`;
         if (dlMeta) {
           dlMeta.textContent = `${apk.name} · Android 9+ · arm64-v8a · Verified signed build`;

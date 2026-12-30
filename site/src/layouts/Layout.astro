@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { LATEST_FALLBACK_APK, SITE_LINKS } from '../data/pengo';
 
 interface Props {
   title?: string;
@@ -12,8 +13,7 @@ const {
 } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const siteUrl = 'https://sadid56.github.io/Pengo/';
-const ogImage = 'https://sadid56.github.io/Pengo/images/pengo-icon.png';
+const { siteUrl, ogImage } = SITE_LINKS;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -22,10 +22,10 @@ const jsonLd = {
   alternateName: 'Pengo Linux Desktop',
   description,
   url: siteUrl,
-  downloadUrl: 'https://github.com/sadid56/Pengo/releases',
+  downloadUrl: SITE_LINKS.releases,
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'Android 9.0+ (ARM64)',
-  softwareVersion: '1.0.0-beta.1',
+  softwareVersion: LATEST_FALLBACK_APK.tag.replace(/^v/, ''),
   image: ogImage,
   isAccessibleForFree: true,
   offers: {
@@ -33,11 +33,11 @@ const jsonLd = {
     price: '0',
     priceCurrency: 'USD',
   },
-  codeRepository: 'https://github.com/sadid56/Pengo',
+  codeRepository: SITE_LINKS.repo,
   author: {
     '@type': 'Person',
-    name: 'Sadid Hasan',
-    url: 'https://github.com/sadid56',
+    name: SITE_LINKS.authorName,
+    url: SITE_LINKS.authorUrl,
   },
 };
 ---

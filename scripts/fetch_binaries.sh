@@ -45,26 +45,26 @@ download_pkg "busybox"
 
 cp "$WORK_DIR/proot/data/data/com.termux/files/usr/bin/proot" "$DEST_DIR/libproot.so"
 
-LOADER_BIN="$(find "$WORK_DIR/proot" -name 'loader' -type f | head -n 1 || true)"
+LOADER_BIN="$(find "$WORK_DIR/proot" -name 'loader' -type f | LC_ALL=C sort | head -n 1 || true)"
 if [ -n "$LOADER_BIN" ]; then
   cp "$LOADER_BIN" "$DEST_DIR/libproot_loader.so"
 fi
 
-TALLOC_SO="$(find "$WORK_DIR/libtalloc" -name 'libtalloc.so*' -type f | head -n 1)"
+TALLOC_SO="$(find "$WORK_DIR/libtalloc" -name 'libtalloc.so*' -type f | LC_ALL=C sort | head -n 1)"
 cp "$TALLOC_SO" "$DEST_DIR/libtalloc.so"
 
-SHMEM_SO="$(find "$WORK_DIR/libandroid-shmem" -name 'libandroid-shmem.so*' -type f | head -n 1)"
+SHMEM_SO="$(find "$WORK_DIR/libandroid-shmem" -name 'libandroid-shmem.so*' -type f | LC_ALL=C sort | head -n 1)"
 cp "$SHMEM_SO" "$DEST_DIR/libandroid-shmem.so"
 
-SELINUX_SO="$(find "$WORK_DIR/libandroid-selinux" -name 'libandroid-selinux.so*' -type f | head -n 1)"
+SELINUX_SO="$(find "$WORK_DIR/libandroid-selinux" -name 'libandroid-selinux.so*' -type f | LC_ALL=C sort | head -n 1)"
 cp "$SELINUX_SO" "$DEST_DIR/libandroid-selinux.so"
 
-PCRE2_SO="$(find "$WORK_DIR/pcre2" -name 'libpcre2-8.so*' -type f | head -n 1)"
+PCRE2_SO="$(find "$WORK_DIR/pcre2" -name 'libpcre2-8.so*' -type f | LC_ALL=C sort | head -n 1)"
 cp "$PCRE2_SO" "$DEST_DIR/libpcre2-8.so"
 
 cp "$WORK_DIR/busybox/data/data/com.termux/files/usr/bin/busybox" "$DEST_DIR/libbusybox.so"
 
-BUSYBOX_LIB="$(find "$WORK_DIR/busybox" -name 'libbusybox.so.*' -type f | head -n 1 || true)"
+BUSYBOX_LIB="$(find "$WORK_DIR/busybox" -name 'libbusybox.so.*' -type f | LC_ALL=C sort | head -n 1 || true)"
 if [ -n "$BUSYBOX_LIB" ]; then
   BUSYBOX_LIB_NAME="$(basename "$BUSYBOX_LIB")"
   cp "$BUSYBOX_LIB" "$DEST_DIR/libbusybox_core.so"
@@ -77,6 +77,18 @@ if [ -n "${BUSYBOX_LIB_NAME:-}" ] && [ -f "$DEST_DIR/libbusybox_core.so" ]; then
   patchelf --page-size 16384 --replace-needed "$BUSYBOX_LIB_NAME" libbusybox_core.so "$DEST_DIR/libbusybox.so"
   patchelf --page-size 16384 --set-soname libbusybox_core.so "$DEST_DIR/libbusybox_core.so"
 fi
+for dyn_lib in \
+  libproot.so \
+  libtalloc.so \
+  libandroid-shmem.so \
+  libandroid-selinux.so \
+  libpcre2-8.so \
+  libbusybox.so \
+  libbusybox_core.so; do
+  if [ -f "$DEST_DIR/$dyn_lib" ]; then
+    patchelf --page-size 16384 --remove-rpath "$DEST_DIR/$dyn_lib"
+  fi
+done
 
 chmod 755 "$DEST_DIR"/*.so
 ls -lh "$DEST_DIR"

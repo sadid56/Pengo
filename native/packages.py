@@ -1,6 +1,6 @@
 """Reproduce the ARM64 desktop from the checked-in package hashes."""
 import concurrent.futures
-import hashlib
+from download import fetch
 import json
 from pathlib import Path
 import shutil
@@ -16,10 +16,7 @@ PACKAGES = json.loads(LOCK.read_text())
 def unpack(pair):
     name, item = pair
     apk = CACHE / (name + ".deb")
-    if not apk.exists() or hashlib.sha256(apk.read_bytes()).hexdigest() != item["sha256"]:
-        subprocess.run(["curl", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "-fsSL", item["url"], "-o", apk],check=True)
-    if hashlib.sha256(apk.read_bytes()).hexdigest() != item["sha256"]:
-        raise RuntimeError(f"Invalid checksum for {name}")
+    fetch(item["url"], item["sha256"], apk)
     if name == "wldroid":
         shutil.copyfile(apk, OUT / "compositor.aar")
         return

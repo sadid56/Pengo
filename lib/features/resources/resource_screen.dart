@@ -182,7 +182,7 @@ class _ResourceScreenState extends State<ResourceScreen>
               ],
             ),
             content: ListenableBuilder(
-              listenable: widget.controller,
+              listenable: widget.controller.removalProgressVersion,
               builder: (context, _) {
                 final deleted = widget.controller.removeDeletedBytes;
                 final total = widget.controller.removeTotalBytes;

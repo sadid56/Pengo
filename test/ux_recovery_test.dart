@@ -16,7 +16,9 @@ import 'package:pengo/features/settings/widgets/sudo_password_dialog.dart';
 class _Bridge extends LinuxBridge {
   @override
   Future<void> setLinuxAccount(
-      {required String username, String? password}) async {
+      {required String distroId,
+      required String username,
+      String? password}) async {
     throw PlatformException(code: 'failed', message: 'Cannot save');
   }
 

@@ -35,7 +35,7 @@ class WorkspaceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: controller.downloadChanges,
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
         final snapshot = controller.snapshot;
@@ -148,22 +148,6 @@ class WorkspaceScreen extends StatelessWidget {
                   onOpenConsole: onOpenConsole,
                 ),
                 const SizedBox(height: 16),
-                if (!snapshot.distroInstalled &&
-                    !controller.isInstalling &&
-                    !snapshot.installResumable &&
-                    snapshot.binariesReady) ...[
-                  const Card(
-                      child: ExpansionTile(
-                    leading: Icon(Icons.tips_and_updates_outlined),
-                    title: Text('First desktop?'),
-                    childrenPadding: EdgeInsets.fromLTRB(18, 0, 18, 18),
-                    children: [
-                      Text(
-                          '1. Pick a distribution below, or keep Debian.\n\n2. Tap the desktop name above to compare layouts. Openbox is the lightweight option.\n\n3. Tap Install, choose a username and continue. Keep Wi-Fi connected until setup finishes, then tap Start.'),
-                    ],
-                  )),
-                  AppLayout.cardGap,
-                ],
                 QuickControlsBar(controller: controller),
                 AppLayout.sectionGap,
                 const SectionHeading('Distributions'),

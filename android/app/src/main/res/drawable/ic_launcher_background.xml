@@ -6,7 +6,7 @@
                 android:type="linear"
                 android:angle="315"
                 android:startColor="#283044"
-                android:centerColor="#181D29"
+                android:centerColor="@color/ic_launcher_brand_bg"
                 android:endColor="#0E1118" />
         </shape>
     </item>

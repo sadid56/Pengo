@@ -49,6 +49,7 @@ class _DesktopBridge extends LinuxBridge {
       });
 
   String? archive;
+  String? accountId;
   bool installed = false;
   bool failSetup = false;
   bool running = false;
@@ -86,9 +87,12 @@ class _DesktopBridge extends LinuxBridge {
 
   @override
   Future<void> setLinuxAccount({
+    required String distroId,
     required String username,
     String? password,
-  }) async {}
+  }) async {
+    accountId = distroId;
+  }
 
   @override
   Future<void> openX11Display() async {
@@ -149,6 +153,7 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       final key = de == DesktopEnvironment.plasmaMobile ? 'plasma' : de.code;
+      expect(bridge.accountId, 'debian-$key');
       expect(bridge.archive, endsWith('/debian-$key-arm64.tar.gz'));
       expect(bridge.calls, ['install debian-$key']);
       expect(find.text('Start'), findsOneWidget);

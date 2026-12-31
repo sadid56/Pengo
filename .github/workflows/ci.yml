@@ -28,11 +28,11 @@ jobs:
       - run: bash .github/rootfs/test.sh
       - name: Test process ownership
         run: |
-          kotlinc android/app/src/main/kotlin/dev/linuxmobile/app/engine/SessionProcesses.kt test/SessionProcessesTest.kt -include-runtime -d "$RUNNER_TEMP/processes.jar"
+          kotlinc android/app/src/main/kotlin/dev/pengo/app/engine/SessionProcesses.kt test/SessionProcessesTest.kt -include-runtime -d "$RUNNER_TEMP/processes.jar"
           java -jar "$RUNNER_TEMP/processes.jar"
       - name: Test image verification
         run: |
           android_jar="$(find "$ANDROID_HOME/platforms" -name android.jar | sort | tail -1)"
           test -f "$android_jar"
-          kotlinc -classpath "$android_jar" android/app/src/main/kotlin/dev/linuxmobile/app/engine/RootfsCatalog.kt test/RootfsCatalogTest.kt -include-runtime -d "$RUNNER_TEMP/catalog.jar"
+          kotlinc -classpath "$android_jar" android/app/src/main/kotlin/dev/pengo/app/engine/RootfsCatalog.kt test/RootfsCatalogTest.kt -include-runtime -d "$RUNNER_TEMP/catalog.jar"
           java -jar "$RUNNER_TEMP/catalog.jar"

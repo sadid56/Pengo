@@ -26,8 +26,7 @@ download_pkg() {
   mkdir -p "$out_dir"
 
   echo "Downloading $pkg_name..."
-  curl --proto "=https" -fsSL "$REPO_BASE/$rel_path" -o "$deb_file"
-  echo "$digest  $deb_file" | shasum -a 256 -c -
+  python3 "$(dirname "$0")/../native/download.py" "$REPO_BASE/$rel_path" "$digest" "$deb_file"
   if command -v dpkg-deb >/dev/null 2>&1; then
     dpkg-deb -x "$deb_file" "$out_dir"
   elif tar --version 2>/dev/null | grep -qi bsdtar; then
@@ -71,15 +70,12 @@ if [ -n "$BUSYBOX_LIB" ]; then
   cp "$BUSYBOX_LIB" "$DEST_DIR/libbusybox_core.so"
 fi
 
-if command -v patchelf >/dev/null 2>&1; then
-  patchelf --replace-needed libtalloc.so.2 libtalloc.so "$DEST_DIR/libproot.so" || true
-  patchelf --set-soname libtalloc.so "$DEST_DIR/libtalloc.so" || true
-  if [ -n "${BUSYBOX_LIB_NAME:-}" ] && [ -f "$DEST_DIR/libbusybox_core.so" ]; then
-    patchelf --replace-needed "$BUSYBOX_LIB_NAME" libbusybox_core.so "$DEST_DIR/libbusybox.so" || true
-    patchelf --set-soname libbusybox_core.so "$DEST_DIR/libbusybox_core.so" || true
-  fi
-else
-  echo "Warning: install patchelf (brew install patchelf) so libproot.so and libbusybox.so link properly on Android."
+command -v patchelf >/dev/null || { echo 'patchelf is required to prepare the Android runtime' >&2; exit 1; }
+patchelf --page-size 16384 --replace-needed libtalloc.so.2 libtalloc.so "$DEST_DIR/libproot.so"
+patchelf --page-size 16384 --set-soname libtalloc.so "$DEST_DIR/libtalloc.so"
+if [ -n "${BUSYBOX_LIB_NAME:-}" ] && [ -f "$DEST_DIR/libbusybox_core.so" ]; then
+  patchelf --page-size 16384 --replace-needed "$BUSYBOX_LIB_NAME" libbusybox_core.so "$DEST_DIR/libbusybox.so"
+  patchelf --page-size 16384 --set-soname libbusybox_core.so "$DEST_DIR/libbusybox_core.so"
 fi
 
 chmod 755 "$DEST_DIR"/*.so

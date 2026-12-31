@@ -46,7 +46,7 @@ if [[ "$4" != software ]] && timeout 8 vulkaninfo --summary 2>/dev/null | grep -
   fi
 fi
 echo "Renderer: ${GALLIUM_DRIVER:-software}. Opening desktop…"
-am start -n dev.linuxmobile.app/com.termux.x11.MainActivity 8>&- ||
+am start -n dev.pengo.app/com.termux.x11.MainActivity 8>&- ||
   echo 'Open Embedded X11 in Pengo if the display does not appear.'
 if [[ "$mode" == weston ]]; then
   dbus-run-session -- weston --backend=x11-backend.so --fullscreen --socket=wayland-lm 8>&-

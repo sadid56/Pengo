@@ -96,7 +96,7 @@ Future<void> showRunningTerminalsSheet(
   );
 }
 
-class _RunningTerminalsSheet extends StatelessWidget {
+class _RunningTerminalsSheet extends StatefulWidget {
   const _RunningTerminalsSheet({
     required this.controller,
     required this.onSelectContainer,
@@ -106,14 +106,57 @@ class _RunningTerminalsSheet extends StatelessWidget {
   final Future<void> Function(String containerId) onSelectContainer;
 
   @override
+  State<_RunningTerminalsSheet> createState() => _RunningTerminalsSheetState();
+}
+
+class _RunningTerminalsSheetState extends State<_RunningTerminalsSheet> {
+  final Set<String> _quitting = <String>{};
+
+  Future<void> _confirmAndQuit(String id) async {
+    if (_quitting.contains(id)) return;
+    final scheme = Theme.of(context).colorScheme;
+    final quit = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Quit ${desktopDisplayName(id)}?'),
+        content: const Text(
+          'Running commands will stop. Unsaved work may be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Quit'),
+          ),
+        ],
+      ),
+    );
+    if (quit != true || !mounted) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _quitting.add(id));
+    try {
+      await widget.controller.quitTerminal(id);
+    } finally {
+      if (mounted) setState(() => _quitting.remove(id));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
     return ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (context, _) {
-        final running = controller.runningTerminalIds;
+        final running = widget.controller.runningTerminalIds;
         return SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -168,38 +211,20 @@ class _RunningTerminalsSheet extends StatelessWidget {
                   )
                 else
                   for (var i = 0; i < running.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 8),
+                    if (i > 0) const SizedBox(height: 3),
                     _RunningTerminalRow(
                       containerId: running[i],
-                      isCurrent: running[i] == controller.activeContainerId,
+                      isCurrent:
+                          running[i] == widget.controller.activeContainerId,
+                      quitting: _quitting.contains(running[i]),
+                      isFirst: i == 0,
+                      isLast: i == running.length - 1,
                       onOpen: () async {
                         HapticFeedback.selectionClick();
                         Navigator.pop(context);
-                        await onSelectContainer(running[i]);
+                        await widget.onSelectContainer(running[i]);
                       },
-                      onQuit: () async {
-                        final id = running[i];
-                        final quit = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                                    title:
-                                        Text('Quit ${desktopDisplayName(id)}?'),
-                                    content: const Text(
-                                        'Running commands will stop. Unsaved work may be lost.'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, false),
-                                          child: const Text('Cancel')),
-                                      FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(ctx, true),
-                                          child: const Text('Quit')),
-                                    ]));
-                        if (quit != true || !context.mounted) return;
-                        HapticFeedback.mediumImpact();
-                        await controller.quitTerminal(id);
-                      },
+                      onQuit: () => _confirmAndQuit(running[i]),
                     ),
                   ],
               ],
@@ -215,12 +240,18 @@ class _RunningTerminalRow extends StatelessWidget {
   const _RunningTerminalRow({
     required this.containerId,
     required this.isCurrent,
+    required this.quitting,
+    required this.isFirst,
+    required this.isLast,
     required this.onOpen,
     required this.onQuit,
   });
 
   final String containerId;
   final bool isCurrent;
+  final bool quitting;
+  final bool isFirst;
+  final bool isLast;
   final VoidCallback onOpen;
   final VoidCallback onQuit;
 
@@ -229,32 +260,40 @@ class _RunningTerminalRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final distro = DistroProfile.byId(containerId);
-    final stacked = MediaQuery.sizeOf(context).width < 400 ||
-        MediaQuery.textScalerOf(context).scale(14) > 17;
+    const outer = Radius.circular(22);
+    const inner = Radius.circular(6);
+    final radius = BorderRadius.vertical(
+      top: isFirst ? outer : inner,
+      bottom: isLast ? outer : inner,
+    );
 
     return Material(
       color: isCurrent
-          ? scheme.secondaryContainer.withValues(alpha: 0.7)
+          ? scheme.surfaceContainerHighest
           : scheme.surfaceContainerHigh.withValues(alpha: 0.6),
-      borderRadius: AppLayout.tile,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: isCurrent
+            ? BorderSide(color: scheme.primary.withValues(alpha: 0.45))
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onOpen,
+        onTap: quitting ? null : onOpen,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Flex(
-            direction: stacked ? Axis.vertical : Axis.horizontal,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              DistroLogo(distroId: distro.id, size: 38),
+              DistroLogo(distroId: distro.id, size: 40),
               const SizedBox(width: 12),
-              Flexible(
-                fit: stacked ? FlexFit.loose : FlexFit.tight,
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       desktopDisplayName(containerId),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -262,40 +301,73 @@ class _RunningTerminalRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: scheme.success,
-                            shape: BoxShape.circle,
+                        if (quitting)
+                          ExpressiveLoadingIndicator(
+                            size: 12,
+                            color: scheme.error,
+                          )
+                        else
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: scheme.success,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            quitting
+                                ? 'Closing shell…'
+                                : isCurrent
+                                    ? 'Active · Root shell'
+                                    : 'Running · Root shell',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: quitting
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                            child: Text(
-                          isCurrent
-                              ? 'Active · Root shell'
-                              : 'Running · Root shell',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        )),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: const StadiumBorder(),
                   foregroundColor: scheme.error,
-                  side: BorderSide(color: scheme.error.withValues(alpha: 0.5)),
+                  disabledForegroundColor: scheme.error.withValues(alpha: 0.72),
+                  side: BorderSide(color: scheme.error.withValues(alpha: 0.45)),
                 ),
-                onPressed: onQuit,
-                child: const Text('Quit'),
+                onPressed: quitting ? null : onQuit,
+                child: quitting
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ExpressiveLoadingIndicator(
+                            size: 14,
+                            color: scheme.error,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Quitting…',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      )
+                    : const Text(
+                        'Quit',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
               ),
             ],
           ),

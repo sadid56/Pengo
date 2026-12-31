@@ -8,13 +8,13 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation(project(":lorie"))
     implementation(files("../vendor/native/compositor.aar"))
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
 }
 
 android {
-    namespace = "dev.linuxmobile.app"
-    compileSdk = 36
+    namespace = "dev.pengo.app"
+    compileSdk = 37
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -27,12 +27,14 @@ android {
         val manifestKey = providers.environmentVariable("LM_ROOTFS_PUBLIC_KEY").orNull.orEmpty()
         require(manifestKey.matches(Regex("[A-Za-z0-9+/=]*"))) { "Invalid rootfs public key" }
         buildConfigField("String", "ROOTFS_PUBLIC_KEY", "\"$manifestKey\"")
-        applicationId = "dev.linuxmobile.app"
+        applicationId = "dev.pengo.app"
         minSdk = 28
-        targetSdk = 36
+        targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
+        // The bundled Linux images and runtime have no ChromeOS x86 equivalent.
+        //noinspection ChromeOsAbiSupport
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -48,6 +50,8 @@ android {
 
     packaging {
         jniLibs {
+            // PRoot and the compositor are ARM64-only. Flutter plugins may add other ABIs.
+            excludes += setOf("**/armeabi-v7a/**", "**/x86/**", "**/x86_64/**")
             useLegacyPackaging = true
         }
     }

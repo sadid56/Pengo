@@ -158,73 +158,68 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
             const SizedBox(height: 6),
             _FieldHint(text: 'Home directory: /home/$previewUser'),
             const SizedBox(height: 16),
-            TextField(
-              controller: _passCtrl,
-              enabled: !_saving,
-              obscureText: _obscurePass,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _continue(),
-              decoration: InputDecoration(
-                labelText: 'Sudo password (optional)',
-                hintText: 'Leave empty for passwordless sudo',
-                prefixIcon: const Icon(Icons.lock_outline_rounded),
-                suffixIcon: IconButton(
-                  onPressed: () => setState(() => _obscurePass = !_obscurePass),
-                  icon: Icon(
-                    _obscurePass
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+            if (snapshot.sudoPasswordSet)
+              const _FieldHint(
+                  text:
+                      'This desktop will keep its sudo password. You can change it in Settings.')
+            else ...[
+              TextField(
+                controller: _passCtrl,
+                enabled: !_saving,
+                obscureText: _obscurePass,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _continue(),
+                decoration: InputDecoration(
+                  labelText: 'Sudo password (optional)',
+                  hintText: 'Leave empty for passwordless sudo',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscurePass = !_obscurePass),
+                    icon: Icon(
+                      _obscurePass
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    tooltip: _obscurePass ? 'Show password' : 'Hide password',
                   ),
-                  tooltip: _obscurePass ? 'Show password' : 'Hide password',
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            const _FieldHint(
-              text: 'Used for sudo commands inside desktop terminals',
-            ),
+              const SizedBox(height: 6),
+              const _FieldHint(
+                text: 'Used for sudo commands inside desktop terminals',
+              ),
+            ],
             if (_saveError != null)
               Semantics(
                   liveRegion: true,
                   child:
                       Text(_saveError!, style: TextStyle(color: scheme.error))),
             const SizedBox(height: 22),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    backgroundColor: scheme.primary,
-                    foregroundColor: scheme.onPrimary,
-                    disabledBackgroundColor:
-                        scheme.primary.withValues(alpha: 0.72),
-                    disabledForegroundColor: scheme.onPrimary,
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: _saving ? null : _continue,
-                  icon: _saving
-                      ? ExpressiveLoadingIndicator(
-                          size: 18,
-                          color: scheme.onPrimary,
-                        )
-                      : const Icon(Icons.download_rounded),
-                  label: Text(
-                    _saving ? 'Starting…' : 'Continue',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  disabledBackgroundColor:
+                      scheme.primary.withValues(alpha: 0.72),
+                  disabledForegroundColor: scheme.onPrimary,
+                  shape: const StadiumBorder(),
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 50),
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed:
-                      _saving ? null : () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel'),
+                onPressed: _saving ? null : _continue,
+                icon: _saving
+                    ? ExpressiveLoadingIndicator(
+                        size: 18,
+                        color: scheme.onPrimary,
+                      )
+                    : const Icon(Icons.download_rounded),
+                label: Text(
+                  _saving ? 'Starting…' : 'Continue',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ],
+              ),
             ),
           ],
         ),

@@ -20,7 +20,7 @@ for name, desktops in catalog.items():
     dart.append('];')
     native.append(f'        "{name}" to setOf({", ".join(map(json.dumps, desktops))}),')
 native.append('    )')
-kt = root/'android/app/src/main/kotlin/dev/linuxmobile/app/engine/RootfsCatalog.kt'
+kt = root/'android/app/src/main/kotlin/dev/pengo/app/engine/RootfsCatalog.kt'
 source = kt.read_text()
 start = source.index('    private val desktops')
 end = source.index('\n\n    fun validate', start)

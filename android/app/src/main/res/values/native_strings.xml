@@ -1,0 +1,7 @@
+<resources>
+    <string name="native_opening">"Opening Bash…"</string>
+    <string name="native_ready">"Pengo    /    Wayland    /    ARM64"</string>
+    <string name="native_timeout">"No Wayland client yet. Close and retry."</string>
+    <string name="native_exited">"Shell exited. Tap Terminal to restart."</string>
+    <string name="native_unavailable">"Native session unavailable"</string>
+</resources>

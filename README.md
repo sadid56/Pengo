@@ -22,7 +22,7 @@ For local Linux testing, install GTK3, libwnck3 and X11 development headers, a C
 
 ## Build
 
-Requires Flutter, Android SDK 36, JDK 21, Python 3, git, curl, and `patchelf`.
+Requires Flutter, Android SDK 36 and 37, JDK 21, Python 3, git, curl, and `patchelf`.
 
 ```bash
 bash scripts/fetch_binaries.sh

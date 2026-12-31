@@ -6,8 +6,8 @@ import 'package:pengo/core/models/runtime_state.dart';
 import 'package:pengo/core/models/system_stats.dart';
 
 class LinuxBridge {
-  static const _methodChannel = MethodChannel('dev.linuxmobile.app/engine');
-  static const _logChannel = EventChannel('dev.linuxmobile.app/logs');
+  static const _methodChannel = MethodChannel('dev.pengo.app/engine');
+  static const _logChannel = EventChannel('dev.pengo.app/logs');
 
   Stream<Map<String, dynamic>> get events => _logChannel
       .receiveBroadcastStream()
@@ -136,19 +136,23 @@ class LinuxBridge {
 
   Future<void> setSudoPassword(
     String? password, {
+    required String distroId,
     String? currentPassword,
   }) async {
     await _methodChannel.invokeMethod<void>('setSudoPassword', {
+      'distroId': distroId,
       'password': password,
       if (currentPassword != null) 'currentPassword': currentPassword,
     });
   }
 
   Future<void> setLinuxAccount({
+    required String distroId,
     required String username,
     String? password,
   }) async {
     await _methodChannel.invokeMethod<void>('setLinuxAccount', {
+      'distroId': distroId,
       'username': username,
       'password': password,
     });

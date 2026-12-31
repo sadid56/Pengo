@@ -176,8 +176,8 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
               child: Row(
                 children: [
-                  DistroLogo(distroId: profile.id, size: 26),
-                  const SizedBox(width: 10),
+                  DistroLogo(distroId: profile.id, size: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +282,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
             ),
             // Borderless M3 tonal filter pills
             SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(16) + 32,
+              height: MediaQuery.textScalerOf(context).scale(14) + 20,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -306,7 +306,25 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
             ),
             const SizedBox(height: 12),
             if (_loading)
-              const LoadingTiles(count: 3)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 64),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ExpressiveLoadingIndicator(
+                      size: 44,
+                      contained: true,
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Loading packages…',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              )
             else if (query.length == 1)
               const Padding(
                   padding: AppLayout.page,

@@ -209,30 +209,10 @@ class DistroHeroCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (installing) ...[
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                    value: controller.progress > 0
-                        ? controller.progress
-                        : AppMotion.of(context)
-                            ? null
-                            : 0),
-                if (activeJob?.sizeHint case final String hint)
-                  Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(hint,
-                          style: Theme.of(context).textTheme.bodySmall)),
-                const SizedBox(height: 8),
-                Text(activeJob?.message ?? controller.statusMessage,
-                    style: Theme.of(context).textTheme.bodyMedium),
-              ],
               const SizedBox(height: 18),
-              Flex(
-                mainAxisSize: MainAxisSize.min,
-                direction: installing ? Axis.vertical : Axis.horizontal,
+              Row(
                 children: [
-                  Flexible(
-                    fit: installing ? FlexFit.loose : FlexFit.tight,
+                  Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(50),
@@ -311,12 +291,13 @@ class DistroHeroCard extends StatelessWidget {
                                                                 .error
                                                         ? 'Retry'
                                                         : 'Install',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
-                  SizedBox(
-                      width: AppLayout.gridGap, height: installing ? 8 : 0),
+                  const SizedBox(width: AppLayout.gridGap),
                   if (installing) ...[
                     OutlinedButton(
                       onPressed: controller
@@ -371,6 +352,7 @@ class DistroHeroCard extends StatelessWidget {
                         minimumSize: const Size(0, 50),
                         backgroundColor: scheme.surface.withValues(alpha: .92),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
+                        shape: const StadiumBorder(),
                       ),
                       child: const Text('Cancel'),
                     ),

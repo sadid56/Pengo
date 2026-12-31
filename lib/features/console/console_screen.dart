@@ -349,10 +349,10 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                             ? Padding(
                                 key: const ValueKey('shell-running'),
                                 padding:
-                                    const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                                    const EdgeInsets.fromLTRB(10, 6, 10, 4),
                                 child: Container(
                                   padding:
-                                      const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                                      const EdgeInsets.fromLTRB(12, 4, 4, 4),
                                   decoration: BoxDecoration(
                                     color: scheme.surfaceContainerHigh,
                                     borderRadius: BorderRadius.circular(999),
@@ -395,11 +395,10 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                                             HapticFeedback.mediumImpact();
                                             controller.cancelShellCommand();
                                           },
-                                          child: Container(
-                                            constraints: const BoxConstraints(minHeight: 48),
+                                          child: Padding(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 10,
-                                              vertical: 5,
+                                              vertical: 6,
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,

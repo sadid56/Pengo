@@ -31,7 +31,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.0.0'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
@@ -56,7 +56,11 @@ jobs:
       - name: Android release lint
         run: |
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
-          cd android && ./gradlew :app:testDebugUnitTest :app:lintRelease
+          cd android
+          ./gradlew :app:testDebugUnitTest :app:lintRelease -Ptarget-platform=android-arm64
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath -Ptarget-platform=android-arm64 > "$RUNNER_TEMP/runtime.txt"
+          cd ..
+          python3 tool/audit_dependencies.py "$RUNNER_TEMP/runtime.txt"
       - name: Build ARM64 release APK
         env:
           LM_ROOTFS_PUBLIC_KEY: ${{ vars.LM_ROOTFS_PUBLIC_KEY }}
@@ -74,6 +78,8 @@ jobs:
           unset LM_KEYSTORE_BASE64
           flutter build apk --release --target-platform android-arm64 --no-pub
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
+
+          python3 tool/check_release_apk.py build/app/outputs/flutter-apk/app-release.apk
 
       - name: Prepare release asset
         id: asset

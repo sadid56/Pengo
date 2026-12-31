@@ -31,7 +31,7 @@ class _DownloadsSheet extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return ListenableBuilder(
-      listenable: controller,
+      listenable: controller.downloadChanges,
       builder: (context, _) {
         final jobs = controller.downloadQueue;
         final hasFinished = jobs.any((j) =>

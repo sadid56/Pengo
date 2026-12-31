@@ -88,6 +88,7 @@ class LinuxController extends ChangeNotifier {
       );
     }
   }
+
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
   DistroProfile activeProfile = DistroProfile.debian;
@@ -176,6 +177,10 @@ class LinuxController extends ChangeNotifier {
   List<String> get logs =>
       List.unmodifiable(_logsByContainer[activeContainerId] ?? const []);
   final logVersion = ValueNotifier<int>(0);
+  final installProgressVersion = ValueNotifier<int>(0);
+  final removalProgressVersion = ValueNotifier<int>(0);
+  late final Listenable downloadChanges =
+      Listenable.merge([this, installProgressVersion]);
   final themeVersion = ValueNotifier<int>(0);
   bool _useDeviceResolutionDefault = false;
 
@@ -739,6 +744,7 @@ class LinuxController extends ChangeNotifier {
     try {
       await _bridge.setSudoPassword(
         password,
+        distroId: activeContainerId,
         currentPassword: currentPassword,
       );
       await refreshStatus();
@@ -753,7 +759,8 @@ class LinuxController extends ChangeNotifier {
     String? password,
   }) async {
     try {
-      await _bridge.setLinuxAccount(username: username, password: password);
+      await _bridge.setLinuxAccount(
+          distroId: activeContainerId, username: username, password: password);
       await refreshStatus();
       return errorMessage;
     } on PlatformException catch (e) {
@@ -784,9 +791,11 @@ class LinuxController extends ChangeNotifier {
         final job = id == null ? null : downloadJobFor(id);
         if (job == null) return;
         int mb(String key) => ((event[key] as num) / 1048576).ceil();
-        job.sizeHint = "${mb('download')} MB to download · ${mb('required')} MB needed · ${mb('free')} MB free";
-        notifyListeners();
+        job.sizeHint =
+            "${mb('download')} MB to download · ${mb('required')} MB needed · ${mb('free')} MB free";
+        installProgressVersion.value++;
       case 'progress':
+        final wasInstalling = isInstalling;
         final targetId = event['distroId'] as String?;
         if (isCancelling(targetId ?? activeContainerId)) return;
         final stage = event['stage'] as String?;
@@ -801,9 +810,8 @@ class LinuxController extends ChangeNotifier {
           'error' => DistroInstallState.error,
           _ => null,
         };
-        final job = targetId != null
-            ? downloadJobFor(targetId)
-            : activeDownload;
+        final job =
+            targetId != null ? downloadJobFor(targetId) : activeDownload;
         if (job != null) {
           if (value != null) job.progress = value.clamp(0.0, 1.0);
           if (message != null) job.message = message;
@@ -814,13 +822,17 @@ class LinuxController extends ChangeNotifier {
           if (message != null) statusMessage = message;
           if (nextState != null) installState = nextState;
         }
-        notifyListeners();
+        if (wasInstalling != isInstalling) {
+          notifyListeners();
+        } else {
+          installProgressVersion.value++;
+        }
       case 'remove_progress':
         final targetId = event['distroId'] as String?;
         if (targetId != null && targetId == removingDistroId) {
           removeDeletedBytes = (event['deletedBytes'] as num?)?.toInt() ?? 0;
           removeTotalBytes = (event['totalBytes'] as num?)?.toInt() ?? 0;
-          notifyListeners();
+          removalProgressVersion.value++;
         }
       case 'shell_command':
         final targetId = event['distroId'] as String?;
@@ -854,6 +866,9 @@ class LinuxController extends ChangeNotifier {
       shell.dispose();
     }
     logVersion.dispose();
+    installProgressVersion.dispose();
+    removalProgressVersion.dispose();
+    themeVersion.dispose();
     super.dispose();
   }
 }

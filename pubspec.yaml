@@ -1,4 +1,4 @@
-name: linux_mobile
+name: pengo
 description: Pengo — Pocket Linux desktop for Android (Debian, Kali, Fedora, Arch).
 publish_to: none
 version: 1.0.0-beta.1+8

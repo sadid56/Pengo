@@ -1,15 +1,15 @@
-import 'package:linux_mobile/core/services/terminal_session.dart';
+import 'package:pengo/core/services/terminal_session.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/core/models/linux_app_preset.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
-import 'package:linux_mobile/core/services/linux_bridge.dart';
-import 'package:linux_mobile/design_system/theme.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/models/linux_app_preset.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/models/system_stats.dart';
+import 'package:pengo/core/services/linux_bridge.dart';
+import 'package:pengo/design_system/theme.dart';
 
 enum DownloadJobStatus { queued, active, completed, failed }
 
@@ -35,6 +35,7 @@ class DownloadJob {
   DistroInstallState stage;
   double progress;
   String message;
+  String? sizeHint;
 
   String get displayName => '$distroName · $deLabel';
 }
@@ -45,9 +46,48 @@ class LinuxController extends ChangeNotifier {
   final LinuxBridge _bridge;
   final _shells = <String, TerminalSession>{};
   TerminalSession get terminal => _shells.putIfAbsent(
-      activeContainerId,
-      () => TerminalSession(_bridge, activeContainerId,
-          lowMemory: snapshot.lowMemoryDevice));
+        activeContainerId,
+        () {
+          final session = TerminalSession(
+            _bridge,
+            activeContainerId,
+            lowMemory: snapshot.lowMemoryDevice,
+          );
+          session.addListener(notifyListeners);
+          return session;
+        },
+      );
+
+  List<String> get runningTerminalIds => _shells.entries
+      .where((e) => e.value.running)
+      .map((e) => e.key)
+      .toList(growable: false);
+
+  Future<void> quitTerminal(String containerId) async {
+    final session = _shells[containerId];
+    if (session == null) return;
+    await session.quit();
+    notifyListeners();
+  }
+
+  Future<void> switchToContainer(String containerId) async {
+    final targetDistro = DistroProfile.byId(containerId);
+    DesktopEnvironment? targetDe;
+    for (final de in targetDistro.supportedDesktops) {
+      if (targetDistro.containerIdFor(de) == containerId) {
+        targetDe = de;
+        break;
+      }
+    }
+    if (activeProfile.id != targetDistro.id) {
+      await selectDistro(targetDistro);
+    }
+    if (targetDe != null && displayConfig.desktopEnvironment != targetDe) {
+      await updateDisplayConfig(
+        displayConfig.copyWith(desktopEnvironment: targetDe),
+      );
+    }
+  }
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
   DistroProfile activeProfile = DistroProfile.debian;
@@ -426,47 +466,34 @@ class LinuxController extends ChangeNotifier {
 
   bool startingDesktop = false;
   bool stoppingDesktop = false;
-  bool _cancelling = false;
+  final _cancelling = <String>{};
+  bool isCancelling(String id) => _cancelling.contains(id);
 
-  Future<void> cancelInstall() async {
-    await cancelDownload(activeContainerId);
-  }
+  Future<bool> cancelInstall() => cancelDownload(activeContainerId);
 
-  Future<void> cancelDownload(String containerId) async {
-    final idx = downloadQueue.indexWhere((j) =>
-        j.containerId == containerId &&
-        (j.status == DownloadJobStatus.queued ||
-            j.status == DownloadJobStatus.active));
-    if (idx != -1 && downloadQueue[idx].status == DownloadJobStatus.queued) {
-      downloadQueue.removeAt(idx);
+  Future<bool> cancelDownload(String containerId) async {
+    if (!_cancelling.add(containerId)) return false;
+    final job = downloadJobFor(containerId);
+    errorMessage = null;
+    notifyListeners();
+    try {
+      if (job?.status != DownloadJobStatus.queued) {
+        await _bridge.cancelInstall(containerId);
+      }
+      if (job != null) downloadQueue.remove(job);
       if (containerId == activeContainerId) {
         progress = 0;
         installState = DistroInstallState.notInstalled;
         statusMessage = '';
+        if (job?.status != DownloadJobStatus.queued) await refreshStatus();
       }
-      notifyListeners();
-      return;
-    }
-    if (idx != -1) {
-      downloadQueue.removeAt(idx);
-    }
-    _cancelling = true;
-    if (containerId == activeContainerId) {
-      progress = 0;
-      installState = DistroInstallState.notInstalled;
-      statusMessage = '';
-    }
-    errorMessage = null;
-    notifyListeners();
-    try {
-      await _bridge.cancelInstall(containerId);
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      await refreshStatus();
+      return true;
     } on PlatformException catch (e) {
       errorMessage = e.message ?? 'Could not cancel setup';
-      notifyListeners();
+      return false;
     } finally {
-      _cancelling = false;
+      _cancelling.remove(containerId);
+      notifyListeners();
     }
   }
 
@@ -721,16 +748,16 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
-  Future<void> setLinuxAccount({
+  Future<String?> setLinuxAccount({
     required String username,
     String? password,
   }) async {
     try {
       await _bridge.setLinuxAccount(username: username, password: password);
       await refreshStatus();
+      return errorMessage;
     } on PlatformException catch (e) {
-      errorMessage = e.message ?? 'Could not save Linux account';
-      notifyListeners();
+      return e.message ?? 'Could not save Linux account';
     }
   }
 
@@ -752,9 +779,16 @@ class LinuxController extends ChangeNotifier {
         if (line != null && line.isNotEmpty) {
           _appendLog(line, containerId: targetId);
         }
+      case 'install_size':
+        final id = event['distroId'] as String?;
+        final job = id == null ? null : downloadJobFor(id);
+        if (job == null) return;
+        int mb(String key) => ((event[key] as num) / 1048576).ceil();
+        job.sizeHint = "${mb('download')} MB to download · ${mb('required')} MB needed · ${mb('free')} MB free";
+        notifyListeners();
       case 'progress':
-        if (_cancelling) return;
         final targetId = event['distroId'] as String?;
+        if (isCancelling(targetId ?? activeContainerId)) return;
         final stage = event['stage'] as String?;
         final value = (event['value'] as num?)?.toDouble();
         final message = event['message'] as String?;

@@ -3,25 +3,27 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/resources/widgets/device_card.dart';
-import 'package:linux_mobile/features/resources/widgets/installed_distros_card.dart';
-import 'package:linux_mobile/features/resources/widgets/overview_section.dart';
-import 'package:linux_mobile/features/resources/widgets/resource_card.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/models/system_stats.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/resources/widgets/device_card.dart';
+import 'package:pengo/features/resources/widgets/installed_distros_card.dart';
+import 'package:pengo/features/resources/widgets/overview_section.dart';
+import 'package:pengo/features/resources/widgets/resource_card.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 class ResourceScreen extends StatefulWidget {
   const ResourceScreen({
     super.key,
     required this.controller,
     this.active = false,
+    this.onOpenWorkspace,
   });
 
   final LinuxController controller;
   final bool active;
+  final VoidCallback? onOpenWorkspace;
 
   @override
   State<ResourceScreen> createState() => _ResourceScreenState();
@@ -30,6 +32,7 @@ class ResourceScreen extends StatefulWidget {
 class _ResourceScreenState extends State<ResourceScreen>
     with AutomaticKeepAliveClientMixin<ResourceScreen>, WidgetsBindingObserver {
   SystemStats? _stats;
+  final _history = <DeviceStats>[];
   String? _error;
   Timer? _timer;
   Timer? _warmup;
@@ -98,18 +101,28 @@ class _ResourceScreenState extends State<ResourceScreen>
       if (!mounted) return;
       setState(() {
         _stats = stats;
+        if (_history.isNotEmpty &&
+            _history.last.cpuSource != stats.device.cpuSource) {
+          _history.clear();
+        }
+        _history.add(stats.device);
+        if (_history.length > 30) _history.removeAt(0);
         _error = null;
         _updatedAt = DateTime.now();
       });
     } on PlatformException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message ?? 'Could not read system stats');
+      _showError(e.message ?? 'Could not read system stats');
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Could not read system stats');
+      _showError('Could not read system stats');
     } finally {
       _polling = false;
     }
+  }
+
+  void _showError(String message) {
+    if (_error != message) setState(() => _error = message);
   }
 
   Future<void> _confirmRemoveDistro(String id, bool sessionRunning) async {
@@ -253,22 +266,20 @@ class _ResourceScreenState extends State<ResourceScreen>
           children: [
             if (_error != null) ...[
               ResourceErrorCard(message: _error!),
+              Center(
+                  child: TextButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Try again'),
+              )),
               const SizedBox(height: 12),
             ],
-            if (stats == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 80),
-                child: Center(
-                  child: ExpressiveLoadingIndicator(
-                    size: 52,
-                    contained: true,
-                  ),
-                ),
-              )
-            else ...[
+            if (stats == null && _error == null)
+              const LoadingTiles()
+            else if (stats != null) ...[
               OverviewSection(stats: stats),
               AppLayout.cardGap,
-              DeviceCard(stats: stats),
+              DeviceCard(stats: stats, history: List.unmodifiable(_history)),
               AppLayout.cardGap,
               ContainerCard(stats: stats),
               AppLayout.cardGap,
@@ -279,6 +290,13 @@ class _ResourceScreenState extends State<ResourceScreen>
                   removingDistroId: widget.controller.removingDistroId,
                   removeDisabled:
                       widget.controller.isInstalling || widget.controller.busy,
+                  onSelect: widget.onOpenWorkspace == null
+                      ? null
+                      : (id) async {
+                          HapticFeedback.selectionClick();
+                          await widget.controller.switchToContainer(id);
+                          widget.onOpenWorkspace?.call();
+                        },
                   onRemove: (profile) => _confirmRemoveDistro(
                     profile,
                     stats.linux.running && stats.linux.containerId == profile,

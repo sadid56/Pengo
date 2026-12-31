@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
-import 'package:linux_mobile/features/resources/widgets/resource_card.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/system_stats.dart';
+import 'package:pengo/features/resources/widgets/resource_card.dart';
 
 class OverviewSection extends StatelessWidget {
   const OverviewSection({super.key, required this.stats});
@@ -48,21 +48,23 @@ class OverviewSection extends StatelessWidget {
         colors.warning,
       ),
     ];
-    return Column(children: [
-      for (var i = 0; i < cards.length; i += 2) ...[
-        if (i > 0) const SizedBox(height: AppLayout.gridGap),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: cards[i]),
-              const SizedBox(width: AppLayout.gridGap),
-              Expanded(child: cards[i + 1]),
-            ],
-          ),
-        ),
-      ],
-    ]);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns = width >= 720 * scale
+          ? 4
+          : width >= 280 * scale
+              ? 2
+              : 1;
+      final tileWidth = (width - (columns - 1) * AppLayout.gridGap) / columns;
+      return Wrap(
+        spacing: AppLayout.gridGap,
+        runSpacing: AppLayout.gridGap,
+        children: [
+          for (final card in cards) SizedBox(width: tileWidth, child: card),
+        ],
+      );
+    });
   }
 }
 

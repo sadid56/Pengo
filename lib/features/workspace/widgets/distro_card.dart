@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 class DistroCard extends StatelessWidget {
   const DistroCard({
@@ -39,13 +39,15 @@ class DistroCard extends StatelessWidget {
       bottom: isLast ? outer : inner,
     );
 
-    final bg =
-        isActive ? scheme.secondaryContainer : scheme.surfaceContainerLow;
-    final titleColor =
-        isActive ? scheme.onSecondaryContainer : scheme.onSurface;
-    final subtitleColor = isActive
-        ? scheme.onSecondaryContainer.withValues(alpha: 0.78)
-        : scheme.onSurfaceVariant;
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = isActive
+        ? Color.alphaBlend(
+            scheme.primary.withValues(alpha: isDark ? 0.11 : 0.08),
+            scheme.surfaceContainerLow,
+          )
+        : scheme.surfaceContainerLow;
+    final titleColor = isActive ? scheme.primary : scheme.onSurface;
+    final subtitleColor = scheme.onSurfaceVariant;
 
     return AnimatedContainer(
       duration: AppMotion.duration(context, const Duration(milliseconds: 180)),

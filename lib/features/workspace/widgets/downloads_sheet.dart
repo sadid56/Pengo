@@ -1,16 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 Future<void> showDownloadsSheet(
   BuildContext context,
   LinuxController controller,
 ) {
   return showModalBottomSheet<void>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -77,8 +78,7 @@ class _DownloadsSheet extends StatelessWidget {
                       vertical: 28,
                     ),
                     decoration: BoxDecoration(
-                      color:
-                          scheme.surfaceContainerHigh.withValues(alpha: 0.5),
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.5),
                       borderRadius: AppLayout.card,
                     ),
                     child: Column(
@@ -115,9 +115,65 @@ class _DownloadsSheet extends StatelessWidget {
                             if (i > 0) const SizedBox(height: 12),
                             _DownloadJobRow(
                               job: jobs[i],
-                              onCancel: () {
+                              onOpen: jobs[i].status ==
+                                      DownloadJobStatus.completed
+                                  ? () async {
+                                      HapticFeedback.selectionClick();
+                                      final id = jobs[i].containerId;
+                                      Navigator.pop(context);
+                                      await controller.switchToContainer(id);
+                                    }
+                                  : null,
+                              onCancel: () async {
+                                final job = jobs[i];
+                                if (controller.isCancelling(job.containerId)) {
+                                  return;
+                                }
+                                final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                          title: Text(
+                                              'Cancel ${job.displayName} setup?'),
+                                          content: const Text(
+                                              'Setup will stop and downloaded files may be removed.'),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, false),
+                                                child:
+                                                    const Text('Keep going')),
+                                            FilledButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx, true),
+                                                child:
+                                                    const Text('Cancel setup')),
+                                          ],
+                                        ));
+                                if (confirmed != true ||
+                                    !context.mounted ||
+                                    controller
+                                            .downloadJobFor(job.containerId) !=
+                                        job) {
+                                  return;
+                                }
                                 HapticFeedback.mediumImpact();
-                                controller.cancelDownload(jobs[i].containerId);
+                                final ok = await controller
+                                    .cancelDownload(job.containerId);
+                                final error = controller.errorMessage;
+                                if (!ok && context.mounted && error != null) {
+                                  await showDialog<void>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                              title: const Text(
+                                                  'Could not cancel setup'),
+                                              content: Text(error),
+                                              actions: [
+                                                TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.pop(ctx),
+                                                    child: const Text('OK'))
+                                              ]));
+                                }
                               },
                             ),
                           ],
@@ -138,10 +194,12 @@ class _DownloadJobRow extends StatelessWidget {
   const _DownloadJobRow({
     required this.job,
     required this.onCancel,
+    this.onOpen,
   });
 
   final DownloadJob job;
   final VoidCallback onCancel;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +225,11 @@ class _DownloadJobRow extends StatelessWidget {
       DownloadJobStatus.failed => job.message,
     };
 
-    return Row(
+    final stacked = MediaQuery.sizeOf(context).width < 410 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
+    final row = Flex(
+      direction: stacked ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (isActive)
           SizedBox.square(
@@ -195,19 +257,20 @@ class _DownloadJobRow extends StatelessWidget {
           )
         else
           DistroLogo(distroId: job.distroId, size: 46),
-        const SizedBox(width: 14),
-        Expanded(
+        SizedBox(width: 14, height: stacked ? 8 : 0),
+        Flexible(
+          fit: stacked ? FlexFit.loose : FlexFit.tight,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 job.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (isActive && job.sizeHint != null)
+                Text(job.sizeHint!, style: theme.textTheme.bodySmall),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -216,9 +279,7 @@ class _DownloadJobRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  statusText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  isActive && job.message.isNotEmpty ? job.message : statusText,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: isFailed
                         ? scheme.error
@@ -232,7 +293,7 @@ class _DownloadJobRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12, height: stacked ? 8 : 0),
         if (isActive || isQueued)
           OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -253,6 +314,19 @@ class _DownloadJobRow extends StatelessWidget {
         else
           Icon(Icons.error_rounded, color: scheme.error, size: 22),
       ],
+    );
+    if (onOpen == null) return row;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: AppLayout.control,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: row,
+        ),
+      ),
     );
   }
 }

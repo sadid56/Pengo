@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 
 /// Material 3 Expressive segmented linear progress bar with pill outer ends,
 /// a clean gap with a vertical handle divider, and a subtle trailing stop dot.

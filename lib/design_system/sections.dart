@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 
 class SectionHeading extends StatelessWidget {
   const SectionHeading(this.text, {super.key});

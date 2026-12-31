@@ -1,6 +1,8 @@
 package dev.linuxmobile.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +22,20 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var engine: LinuxEngine
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var askedNotifications = false
+
+    private fun ensureNotificationPermission() {
+        if (askedNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        askedNotifications = true
+        runCatching {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,6 +108,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "installDistro" -> {
+                    ensureNotificationPermission()
                     val distroId = call.argument<String>("distroId")!!
                     val rootfsUrl = call.argument<String>("rootfsUrl")!!
                     engine.installDistro(distroId, rootfsUrl) { outcome ->

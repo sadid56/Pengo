@@ -1,8 +1,8 @@
-import 'package:linux_mobile/design_system/sections.dart';
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 class DesktopHeader extends StatelessWidget {
   const DesktopHeader(
@@ -32,6 +32,9 @@ class DesktopHeader extends StatelessWidget {
         '${profile.shortName} · ${controller.displayConfig.desktopEnvironment.label}';
     final switchDuration = AppMotion.duration(context, AppLayout.transition);
 
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 17 ||
+        MediaQuery.sizeOf(context).width < 380;
+    final badge = StatusPill(label: status, color: color);
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Row(children: [
@@ -63,7 +66,7 @@ class DesktopHeader extends StatelessWidget {
             child: Text(
               title,
               key: ValueKey(title),
-              maxLines: 1,
+              maxLines: stacked ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.w700),
@@ -74,8 +77,9 @@ class DesktopHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant)),
+          if (stacked) ...[const SizedBox(height: 6), badge],
         ])),
-        StatusPill(label: status, color: color),
+        if (!stacked) ...[const SizedBox(width: 8), badge],
       ]),
     );
   }

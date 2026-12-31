@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/settings/widgets/performance_picker_sheet.dart';
-import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/settings/widgets/performance_picker_sheet.dart';
+import 'package:pengo/features/settings/widgets/settings_switch_row.dart';
+import 'package:pengo/design_system/sections.dart';
 
 class DisplayInputSection extends StatelessWidget {
   const DisplayInputSection({super.key, required this.controller});
@@ -69,22 +69,27 @@ class DisplayInputSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  IconBadge(
-                    icon: Icons.aspect_ratio_rounded,
-                    color: scheme.secondary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Display scale',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconBadge(
+                      icon: Icons.aspect_ratio_rounded,
+                      color: scheme.secondary,
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        'Display scale',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ]),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -153,13 +158,14 @@ class DisplayInputSection extends StatelessWidget {
                     color: scheme.tertiary,
                   ),
                   const SizedBox(width: 12),
-                  Text(
+                  Expanded(
+                      child: Text(
                     'Input mode',
                     style: Theme.of(context)
                         .textTheme
                         .titleSmall
                         ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
+                  )),
                 ],
               ),
               const SizedBox(height: 12),
@@ -167,6 +173,9 @@ class DisplayInputSection extends StatelessWidget {
                 width: double.infinity,
                 child: SegmentedButton<TouchInputMode>(
                   showSelectedIcon: false,
+                  direction: MediaQuery.textScalerOf(context).scale(14) > 18
+                      ? Axis.vertical
+                      : Axis.horizontal,
                   segments: TouchInputMode.values
                       .map(
                         (mode) => ButtonSegment(

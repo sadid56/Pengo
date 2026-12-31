@@ -1,4 +1,4 @@
-import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:pengo/core/models/display_config.dart';
 
 part 'desktops.g.dart';
 

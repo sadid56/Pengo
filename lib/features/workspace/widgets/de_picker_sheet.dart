@@ -1,11 +1,11 @@
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
-import 'package:linux_mobile/features/workspace/widgets/desktop_preview.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/features/workspace/widgets/desktop_preview.dart';
 
 Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
   BuildContext context, {
@@ -16,6 +16,7 @@ Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
   Future<void> Function()? onRemoveDistro,
 }) {
   return showModalBottomSheet<DesktopEnvironment>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     useSafeArea: true,
     showDragHandle: true,
@@ -48,6 +49,25 @@ class _DePickerSheet extends StatefulWidget {
 
 class _DePickerSheetState extends State<_DePickerSheet> {
   late DesktopEnvironment _selected = widget.initial;
+  final _destination = GlobalKey();
+  final _previews = {
+    for (final desktop in DesktopEnvironment.values) desktop: GlobalKey()
+  };
+  Offset _origin = Offset.zero;
+
+  void _select(DesktopEnvironment desktop) {
+    if (_selected == desktop) return;
+    HapticFeedback.selectionClick();
+    final source =
+        _previews[desktop]?.currentContext?.findRenderObject() as RenderBox?;
+    final target =
+        _destination.currentContext?.findRenderObject() as RenderBox?;
+    _origin = source == null || target == null || !AppMotion.of(context)
+        ? Offset.zero
+        : source.localToGlobal(source.size.center(Offset.zero)) -
+            target.localToGlobal(target.size.center(Offset.zero));
+    setState(() => _selected = desktop);
+  }
 
   Future<void> _confirmRemoval() async {
     final scheme = Theme.of(context).colorScheme;
@@ -80,6 +100,8 @@ class _DePickerSheetState extends State<_DePickerSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final distro = widget.distro;
+    final compact = MediaQuery.textScalerOf(context).scale(14) > 18 ||
+        MediaQuery.sizeOf(context).height < 450;
     const descriptions = {
       DesktopEnvironment.openbox: 'Touch launcher and dock',
       DesktopEnvironment.xfce4: 'Classic desktop with a taskbar',
@@ -100,18 +122,19 @@ class _DePickerSheetState extends State<_DePickerSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(children: [
-              DistroLogo(distroId: distro.id, size: 44),
+              if (!compact) DistroLogo(distroId: distro.id, size: 44),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Choose a desktop',
+                  Text(compact ? 'Desktop' : 'Choose a desktop',
                       style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700, letterSpacing: -.5)),
-                  Text('${distro.name} · ${distro.versionLabel}',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                  if (!compact)
+                    Text('${distro.name} · ${distro.versionLabel}',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               )),
               IconButton(
@@ -138,11 +161,8 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                             (snapshot.data?.contains(
                                     distro.containerIdFor(entry.key)) ??
                                 false),
-                        onTap: () {
-                          if (_selected == entry.key) return;
-                          HapticFeedback.selectionClick();
-                          setState(() => _selected = entry.key);
-                        },
+                        previewKey: _previews[entry.key]!,
+                        onTap: () => _select(entry.key),
                       ),
                     ],
                   ]),
@@ -151,6 +171,26 @@ class _DePickerSheetState extends State<_DePickerSheet> {
             ),
             const SizedBox(height: 16),
             Row(children: [
+              SizedBox(
+                key: _destination,
+                width: 44,
+                height: 34,
+                child: IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                  key: ValueKey(_selected),
+                  tween: Tween(
+                      begin: _origin == Offset.zero ? 1.0 : 0.0, end: 1.0),
+                  duration: AppMotion.duration(
+                      context, const Duration(milliseconds: 270)),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, child) => Transform.translate(
+                      offset: _origin * (1 - t),
+                      child: Transform.scale(
+                          scale: 1 + .6 * (1 - t), child: child)),
+                  child: DesktopPreview(desktop: _selected),
+                )),
+              ),
+              const SizedBox(width: 8),
               if (_selected == widget.initial &&
                   widget.onRemoveDistro != null) ...[
                 IconButton.outlined(
@@ -163,16 +203,17 @@ class _DePickerSheetState extends State<_DePickerSheet> {
                 const SizedBox(width: AppLayout.gridGap),
               ],
               Expanded(
-                  child: FilledButton.icon(
+                  child: FilledButton(
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     shape: const StadiumBorder()),
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   Navigator.pop(context, _selected);
                 },
-                icon: const Icon(Icons.check_rounded, size: 20),
-                label: Text('Use ${_selected.label}'),
+                child: Text('Use ${_selected.label}'),
               )),
             ]),
           ],
@@ -184,12 +225,14 @@ class _DePickerSheetState extends State<_DePickerSheet> {
 
 class _DesktopOption extends StatefulWidget {
   const _DesktopOption(
-      {required this.desktop,
+      {required this.previewKey,
+      required this.desktop,
       required this.description,
       required this.selected,
       required this.installed,
       required this.onTap});
 
+  final GlobalKey previewKey;
   final DesktopEnvironment desktop;
   final String description;
   final bool selected;
@@ -249,7 +292,8 @@ class _DesktopOptionState extends State<_DesktopOption> {
                     duration: AppMotion.duration(
                         context, const Duration(milliseconds: 220)),
                     curve: Curves.easeOutBack,
-                    child: DesktopPreview(desktop: widget.desktop),
+                    child: DesktopPreview(
+                        key: widget.previewKey, desktop: widget.desktop),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

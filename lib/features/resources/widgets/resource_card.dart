@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/distro_profile.dart';
 
 String formatMemoryMb(double mb) {
   if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)} GB';
@@ -104,12 +104,6 @@ class ResourceGauge extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final target = (percent ?? 0).clamp(0.0, 100.0).toDouble();
-    final pctLabel = percent == null
-        ? '—'
-        : target > 0 && target < 1
-            ? '<1%'
-            : '${target.round()}%';
-
     return Column(
       children: [
         ExpressiveWavyCircularProgress(
@@ -119,13 +113,24 @@ class ResourceGauge extends StatelessWidget {
           amplitude: 2.3,
           waves: 11,
           color: color,
-          child: Text(
-            pctLabel,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurface,
-            ),
-          ),
+          child: TweenAnimationBuilder<double>(
+              tween: Tween(end: target),
+              duration: AppMotion.duration(
+                  context, const Duration(milliseconds: 360)),
+              curve: Curves.easeOutCubic,
+              builder: (context, number, _) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    percent == null
+                        ? '—'
+                        : number > 0 && number < 1
+                            ? '<1%'
+                            : '${number.round()}%',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
+                  ))),
         ),
         const SizedBox(height: 8),
         Text(

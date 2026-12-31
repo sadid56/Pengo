@@ -1,4 +1,4 @@
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 

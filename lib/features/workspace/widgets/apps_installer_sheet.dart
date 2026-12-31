@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/models/linux_app_preset.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/features/workspace/widgets/app_brand_icon.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/core/models/linux_app_preset.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/features/workspace/widgets/app_brand_icon.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 /// In-memory cache per container + query so reopening the sheet is instant.
 final Map<String, List<LinuxPackageResult>> _repoCache = {};
@@ -18,6 +18,7 @@ Future<void> showAppsInstallerSheet(
   required VoidCallback onOpenConsole,
 }) {
   return showModalBottomSheet<void>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -47,6 +48,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   Timer? _debounce;
+  int _request = 0;
   String _activeFilter = 'Featured';
   bool _loading = true;
   String? _error;
@@ -73,8 +75,17 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
       '${widget.controller.activeContainerId}::${query.toLowerCase()}';
 
   Future<void> _loadPackages(String query, {bool force = false}) async {
+    _debounce?.cancel();
+    final ticket = ++_request;
     final trimmed = query.trim();
-    if (trimmed.length == 1) return;
+    if (trimmed.length == 1) {
+      setState(() {
+        _packages = const [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     final key = _cacheKey(trimmed);
     final cached = _repoCache[key];
     if (!force && cached != null) {
@@ -93,24 +104,25 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
       final results = (await widget.controller.searchPackages(trimmed))
           .where((pkg) => !pkg.installed)
           .toList();
+      if (!mounted || ticket != _request || key != _cacheKey(trimmed)) return;
+      if (_repoCache.length >= 32) _repoCache.remove(_repoCache.keys.first);
       _repoCache[key] = results;
-      if (!mounted) return;
       setState(() {
         _packages = results;
         _loading = false;
       });
     } on PlatformException catch (e) {
-      if (!mounted) return;
+      if (!mounted || ticket != _request) return;
       setState(() {
         _packages = const [];
         _error = e.message ?? 'Could not query packages';
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || ticket != _request) return;
       setState(() {
         _packages = const [];
-        _error = e.toString();
+        _error = 'Package search failed. Check your connection and retry.';
         _loading = false;
       });
     }
@@ -118,7 +130,11 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
+    _request++;
     setState(() {
+      _loading = true;
+      _error = null;
+      _packages = const [];
       if (value.trim().isNotEmpty) _activeFilter = '';
     });
     _debounce = Timer(const Duration(milliseconds: 340), () {
@@ -149,7 +165,11 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
       minChildSize: 0.52,
       maxChildSize: 0.96,
       builder: (context, scrollController) {
-        return Column(
+        return ListView(
+          controller: scrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom + 24),
           children: [
             // Clean minimal header
             Padding(
@@ -158,32 +178,14 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                 children: [
                   DistroLogo(distroId: profile.id, size: 26),
                   const SizedBox(width: 10),
-                  Text(
-                    'Apps',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      containerLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSecondaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text('Apps', style: theme.textTheme.titleLarge),
+                        Text(containerLabel,
+                            style: theme.textTheme.labelMedium),
+                      ])),
                   IconButton(
                     onPressed: _loading
                         ? null
@@ -193,13 +195,11 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                           },
                     icon: const Icon(Icons.refresh_rounded, size: 20),
                     tooltip: 'Refresh packages',
-                    visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded, size: 20),
                     tooltip: 'Close',
-                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),
@@ -212,7 +212,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                   context,
                   const Duration(milliseconds: 160),
                 ),
-                height: 50,
+                constraints: const BoxConstraints(minHeight: 52),
                 decoration: BoxDecoration(
                   color: focused
                       ? scheme.surfaceContainerHighest
@@ -230,9 +230,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                     Icon(
                       Icons.search_rounded,
                       size: 21,
-                      color: focused
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+                      color: focused ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -284,7 +282,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
             ),
             // Borderless M3 tonal filter pills
             SizedBox(
-              height: 34,
+              height: MediaQuery.textScalerOf(context).scale(16) + 32,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -307,120 +305,54 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            // Content list
-            Expanded(
-              child: _loading
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const ExpressiveLoadingIndicator(
-                            size: 52,
-                            contained: true,
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            query.isEmpty
-                                ? 'Loading ${profile.shortName} packages…'
-                                : 'Searching "$query"…',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView(
-                      controller: scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-                      children: [
-                        if (_error != null) ...[
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              _error!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.error,
-                              ),
-                            ),
-                          ),
-                        ],
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                          child: Row(
-                            children: [
-                              Text(
-                                query.isEmpty
-                                    ? 'Available in ${profile.shortName}'
-                                    : 'Results for "$query"',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '${_packages.length}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_packages.isEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 32,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHigh
-                                  .withValues(alpha: 0.55),
-                              borderRadius: AppLayout.card,
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(
-                                  Icons.search_off_rounded,
-                                  size: 32,
-                                  color: scheme.onSurfaceVariant
-                                      .withValues(alpha: 0.7),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'No packages found in ${profile.shortName}',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          for (var i = 0; i < _packages.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 3),
-                            _PackageRow(
-                              pkg: _packages[i],
-                              distroShortName: profile.shortName,
-                              isFirst: i == 0,
-                              isLast: i == _packages.length - 1,
-                              onInstall: () {
-                                HapticFeedback.selectionClick();
-                                final prefix =
-                                    '${widget.controller.activeContainerId}::';
-                                _repoCache.removeWhere(
-                                    (k, _) => k.startsWith(prefix));
-                                Navigator.pop(context);
-                                widget.controller
-                                    .installPackage(_packages[i].name);
-                                widget.onOpenConsole();
-                              },
-                            ),
-                          ],
-                      ],
-                    ),
-            ),
+            if (_loading)
+              const LoadingTiles(count: 3)
+            else if (query.length == 1)
+              const Padding(
+                  padding: AppLayout.page,
+                  child: Text('Type at least two characters to search.'))
+            else if (_error != null)
+              Padding(
+                  padding: AppLayout.page,
+                  child: Column(children: [
+                    Text(_error!, style: TextStyle(color: scheme.error)),
+                    TextButton.icon(
+                        onPressed: () => _loadPackages(query, force: true),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Try again')),
+                  ]))
+            else if (_packages.isEmpty)
+              const Padding(
+                  padding: AppLayout.page,
+                  child:
+                      Text('No matching packages available. Try another name.'))
+            else ...[
+              Padding(
+                  padding: AppLayout.page.copyWith(bottom: 10),
+                  child: Text(
+                      query.isEmpty
+                          ? 'Available in ${profile.shortName} (${_packages.length})'
+                          : 'Results for "$query" (${_packages.length})',
+                      style: theme.textTheme.labelLarge)),
+              for (final (i, pkg) in _packages.indexed)
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 3),
+                    child: _PackageRow(
+                      pkg: pkg,
+                      distroShortName: profile.shortName,
+                      isFirst: i == 0,
+                      isLast: i == _packages.length - 1,
+                      onInstall: () {
+                        HapticFeedback.selectionClick();
+                        final prefix =
+                            '${widget.controller.activeContainerId}::';
+                        _repoCache.removeWhere((k, _) => k.startsWith(prefix));
+                        Navigator.pop(context);
+                        widget.controller.installPackage(pkg.name);
+                        widget.onOpenConsole();
+                      },
+                    )),
+            ],
           ],
         );
       },
@@ -444,9 +376,7 @@ class _FilterPill extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     return Material(
-      color: selected
-          ? scheme.secondaryContainer
-          : scheme.surfaceContainerHigh,
+      color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -489,6 +419,8 @@ class _PackageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final stacked = MediaQuery.sizeOf(context).width < 380 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
     const outer = Radius.circular(22);
     const inner = Radius.circular(6);
     final radius = BorderRadius.vertical(
@@ -502,22 +434,23 @@ class _PackageRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        child: Row(
+        child: Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
           children: [
             AppBrandIcon(
               packageName: pkg.name,
               localIconPath: pkg.iconPath,
               size: 40,
             ),
-            const SizedBox(width: 12),
-            Expanded(
+            SizedBox(width: 12, height: stacked ? 8 : 0),
+            Flexible(
+              fit: stacked ? FlexFit.loose : FlexFit.tight,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     pkg.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -536,10 +469,10 @@ class _PackageRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10, height: stacked ? 8 : 0),
             FilledButton.tonal(
               style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 34),
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: const StadiumBorder(),
                 backgroundColor: scheme.primaryContainer,

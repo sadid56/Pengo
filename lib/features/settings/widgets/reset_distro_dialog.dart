@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 
-import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:pengo/core/state/linux_controller.dart';
 
 Future<void> confirmResetDistro(
   BuildContext context,

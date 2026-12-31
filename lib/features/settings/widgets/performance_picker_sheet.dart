@@ -1,15 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
 
 Future<PerformanceProfile?> showPerformanceProfilePicker(
   BuildContext context, {
   required PerformanceProfile current,
 }) {
   return showModalBottomSheet<PerformanceProfile>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     useSafeArea: true,
     showDragHandle: true,
@@ -43,45 +44,45 @@ class _PerformancePickerSheetState extends State<_PerformancePickerSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                IconBadge(
-                  icon: Icons.speed_rounded,
-                  color: scheme.secondary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Desktop performance',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.5,
-                        ),
-                      ),
-                      Text(
-                        'Restart desktop for full effect',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   children: [
+                    Row(
+                      children: [
+                        IconBadge(
+                          icon: Icons.speed_rounded,
+                          color: scheme.secondary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Desktop performance',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.5,
+                                ),
+                              ),
+                              Text(
+                                'Restart desktop for full effect',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
                     for (final profile in PerformanceProfile.values) ...[
                       if (profile != PerformanceProfile.values.first)
                         const SizedBox(height: 8),

@@ -32,6 +32,13 @@ object LogBus : EventChannel.StreamHandler {
         )
     }
 
+    fun installSize(distroId: String, download: Long, required: Long, free: Long) {
+        emit(mapOf(
+            "type" to "install_size", "distroId" to distroId,
+            "download" to download, "required" to required, "free" to free,
+        ))
+    }
+
     fun removeProgress(distroId: String, deletedBytes: Long, totalBytes: Long) {
         emit(
             mapOf(

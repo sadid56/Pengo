@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/design_system/sections.dart';
 
 class EnvironmentCard extends StatelessWidget {
   const EnvironmentCard({

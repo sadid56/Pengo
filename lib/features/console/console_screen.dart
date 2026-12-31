@@ -1,11 +1,12 @@
 import 'console_switch.dart';
+import 'running_terminals_sheet.dart';
 import 'terminal_panel.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/desktop_header.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/desktop_header.dart';
 
 class ConsoleScreen extends StatefulWidget {
   const ConsoleScreen({
@@ -32,6 +33,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
   bool _logsVisible = false;
+  bool _terminalHome = false;
   bool _following = true;
   bool _scheduled = false;
   bool _searching = false;
@@ -54,6 +56,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
     if (oldWidget.logRequest != widget.logRequest) _logsVisible = true;
     if (oldWidget.terminalRequest != widget.terminalRequest) {
       _logsVisible = false;
+      _terminalHome = false;
     }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.logVersion.removeListener(_onLog);
@@ -76,8 +79,16 @@ class _ConsoleScreenState extends State<ConsoleScreen>
     super.dispose();
   }
 
+  bool get _showTerminal {
+    final controller = widget.controller;
+    return !_logsVisible &&
+        controller.snapshot.distroInstalled &&
+        !controller.isInstalling &&
+        controller.removingDistroId != controller.activeContainerId;
+  }
+
   void _onLog() {
-    if (!mounted || !widget.active) return;
+    if (!mounted || !widget.active || _showTerminal) return;
     setState(() {});
     _follow();
   }
@@ -109,7 +120,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
     _follow();
   }
 
-  void _run([String? shortcut]) {
+  void _run([String? shortcut, bool asRoot = false]) {
     final command = shortcut ?? _input.text.trim();
     if (command.isEmpty || !widget.controller.snapshot.distroInstalled) return;
     HapticFeedback.lightImpact();
@@ -118,7 +129,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
       _input.clear();
       _focus.requestFocus();
     }
-    widget.controller.runCommand(command);
+    widget.controller.runCommand(command, asRoot: asRoot);
   }
 
   Future<void> _copy(List<String> lines) async {
@@ -141,11 +152,6 @@ class _ConsoleScreenState extends State<ConsoleScreen>
 
   Widget _buildBody(BuildContext context) {
     final controller = widget.controller;
-    final showTerminal = !_logsVisible &&
-        controller.snapshot.distroInstalled &&
-        !controller.isInstalling &&
-        controller.removingDistroId != controller.activeContainerId;
-
     return AnimatedSwitcher(
       duration: AppMotion.duration(
         context,
@@ -164,7 +170,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
           child: FadeTransition(opacity: animation, child: child),
         );
       },
-      child: showTerminal
+      child: _showTerminal
           ? TerminalPanel(
               key: ValueKey('terminal-${controller.activeContainerId}'),
               session: controller.terminal,
@@ -173,14 +179,31 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                   '${controller.activeProfile.shortName} · ${controller.displayConfig.desktopEnvironment.label}',
               active: widget.active,
               canStart: !controller.busy,
+              home: _terminalHome,
+              onHomeChanged: (v) => setState(() => _terminalHome = v),
+              runningTerminalsAction: RunningTerminalsActionButton(
+                controller: controller,
+                onSelectContainer: (id) async {
+                  await controller.switchToContainer(id);
+                  if (mounted) {
+                    setState(() {
+                      _logsVisible = false;
+                      _terminalHome = false;
+                    });
+                  }
+                },
+              ),
               showLogs: () {
                 setState(() => _logsVisible = true);
                 _follow();
               },
-              onRunQuickCommand: (cmd) {
-                setState(() => _logsVisible = true);
+              onRunQuickCommand: (cmd, asRoot) {
+                setState(() {
+                  _terminalHome = true;
+                  _logsVisible = true;
+                });
                 _follow();
-                _run(cmd);
+                _run(cmd, asRoot);
               },
             )
           : KeyedSubtree(
@@ -286,7 +309,9 @@ class _ConsoleScreenState extends State<ConsoleScreen>
             ],
           ),
           body: LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxHeight < 320;
+            final compact = constraints.maxHeight < 320 ||
+                (constraints.maxHeight < 440 &&
+                    MediaQuery.textScalerOf(context).scale(14) > 18);
             return Padding(
               padding: EdgeInsets.fromLTRB(
                   AppLayout.gutter,
@@ -370,7 +395,8 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                                             HapticFeedback.mediumImpact();
                                             controller.cancelShellCommand();
                                           },
-                                          child: Padding(
+                                          child: Container(
+                                            constraints: const BoxConstraints(minHeight: 48),
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 10,
                                               vertical: 5,

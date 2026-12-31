@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
+import 'package:pengo/features/workspace/widgets/distro_landscape.dart';
+import 'package:pengo/core/models/system_stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linux_mobile/app/app.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/services/linux_bridge.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:pengo/app/app.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/services/linux_bridge.dart';
+import 'package:pengo/core/state/linux_controller.dart';
 
 class _DesktopBridge extends LinuxBridge {
   final stopped = Completer<void>();

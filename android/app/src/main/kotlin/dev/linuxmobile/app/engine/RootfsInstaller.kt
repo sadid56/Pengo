@@ -111,6 +111,7 @@ class RootfsInstaller(
         val part = RootfsArchive.member(downloadsDir, "${archiveFile.name}.part")
         val remaining = if (cached) 0L else image.bytes - part.length().coerceAtMost(image.bytes)
         val required = estimated + reserve + remaining
+        LogBus.installSize(installId, remaining, required, targetDir.usableSpace)
         check(targetDir.usableSpace >= required) {
             "Not enough free space for $distroId. Allow ${required / 1048576} MB."
         }

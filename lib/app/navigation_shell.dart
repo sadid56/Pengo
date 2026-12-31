@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/console/console_screen.dart';
-import 'package:linux_mobile/features/workspace/workspace_screen.dart';
-import 'package:linux_mobile/features/resources/resource_screen.dart';
-import 'package:linux_mobile/features/settings/settings_screen.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/console/console_screen.dart';
+import 'package:pengo/features/workspace/workspace_screen.dart';
+import 'package:pengo/features/resources/resource_screen.dart';
+import 'package:pengo/features/settings/settings_screen.dart';
 
 class NavigationShell extends StatefulWidget {
   const NavigationShell({super.key, required this.controller});
@@ -19,7 +19,15 @@ class NavigationShell extends StatefulWidget {
   State<NavigationShell> createState() => _NavigationShellState();
 }
 
-class _NavigationShellState extends State<NavigationShell> {
+class _NavigationShellState extends State<NavigationShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _arrival = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 220),
+  );
+  double _direction = 1;
+
   int _logRequest = 0;
   int _terminalRequest = 0;
   int _selectedIndex = 0;
@@ -33,6 +41,7 @@ class _NavigationShellState extends State<NavigationShell> {
 
   @override
   void dispose() {
+    _arrival.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -55,11 +64,18 @@ class _NavigationShellState extends State<NavigationShell> {
           _logRequest++;
           _selectTab(2);
         },
+        onOpenTerminalForContainer: (containerId) async {
+          await widget.controller.switchToContainer(containerId);
+          if (!mounted) return;
+          setState(() => _terminalRequest++);
+          _selectTab(2);
+        },
         onOpenSettings: () => _selectTab(3),
       ),
       ResourceScreen(
         controller: widget.controller,
         active: _selectedIndex == 1,
+        onOpenWorkspace: () => _selectTab(0),
       ),
       ConsoleScreen(
         logRequest: _logRequest,
@@ -70,73 +86,119 @@ class _NavigationShellState extends State<NavigationShell> {
       SettingsScreen(controller: widget.controller),
     ];
 
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final motion = AppMotion.of(context);
+    final destinations = [
+      NavigationDestination(
+        icon: const Icon(Icons.space_dashboard_outlined),
+        selectedIcon: _AnimatedNavIcon(
+          active: _selectedIndex == 0,
+          kind: _NavIconKind.workspace,
+          icon: Icons.space_dashboard_rounded,
+        ),
+        label: 'Workspace',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.memory_outlined),
+        selectedIcon: _AnimatedNavIcon(
+          active: _selectedIndex == 1,
+          kind: _NavIconKind.resources,
+          icon: Icons.memory_rounded,
+        ),
+        label: 'Resources',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.terminal_outlined),
+        selectedIcon: _AnimatedNavIcon(
+          active: _selectedIndex == 2,
+          kind: _NavIconKind.console,
+          icon: Icons.terminal_rounded,
+        ),
+        label: 'Console',
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.settings_outlined),
+        selectedIcon: _AnimatedNavIcon(
+          active: _selectedIndex == 3,
+          kind: _NavIconKind.settings,
+          icon: Icons.settings_rounded,
+        ),
+        label: 'Settings',
+      ),
+    ];
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (index) {
-          if (index == _selectedIndex) return;
-          HapticFeedback.selectionClick();
-          setState(() => _selectedIndex = index);
-        },
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.space_dashboard_outlined),
-            selectedIcon: _AnimatedNavIcon(
-              active: _selectedIndex == 0,
-              kind: _NavIconKind.workspace,
-              icon: Icons.space_dashboard_rounded,
-            ),
-            label: 'Workspace',
+      body: Row(children: [
+        if (wide)
+          NavigationRail(
+            scrollable: true,
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: _selectTab,
+            labelType: NavigationRailLabelType.all,
+            destinations: [
+              for (final item in destinations)
+                NavigationRailDestination(
+                  icon: item.icon,
+                  selectedIcon: item.selectedIcon,
+                  label: Text(item.label),
+                ),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.memory_outlined),
-            selectedIcon: _AnimatedNavIcon(
-              active: _selectedIndex == 1,
-              kind: _NavIconKind.resources,
-              icon: Icons.memory_rounded,
+        Expanded(
+          key: const ValueKey('pages'),
+          child: SlideTransition(
+            position: Tween(
+                    begin: Offset(motion ? _direction * .04 : 0, 0),
+                    end: Offset.zero)
+                .chain(CurveTween(curve: Curves.easeOutCubic))
+                .animate(_arrival),
+            textDirection: Directionality.of(context),
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                if (index == _selectedIndex) return;
+                HapticFeedback.selectionClick();
+                setState(() => _selectedIndex = index);
+              },
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  TickerMode(enabled: i == _selectedIndex, child: pages[i]),
+              ],
             ),
-            label: 'Resources',
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.terminal_outlined),
-            selectedIcon: _AnimatedNavIcon(
-              active: _selectedIndex == 2,
-              kind: _NavIconKind.console,
-              icon: Icons.terminal_rounded,
+        ),
+      ]),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              animationDuration:
+                  motion ? const Duration(milliseconds: 250) : Duration.zero,
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _selectTab,
+              destinations: destinations,
             ),
-            label: 'Console',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: _AnimatedNavIcon(
-              active: _selectedIndex == 3,
-              kind: _NavIconKind.settings,
-              icon: Icons.settings_rounded,
-            ),
-            label: 'Settings',
-          ),
-        ],
-      ),
     );
   }
 
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     HapticFeedback.selectionClick();
+    final distance =
+        index - (_pageController.page ?? _selectedIndex.toDouble());
+    final motion = AppMotion.of(context);
+    _arrival.value = 1;
     setState(() => _selectedIndex = index);
-    if (AppMotion.of(context)) {
+    if (motion && distance.abs() <= 1) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutQuart,
       );
     } else {
       _pageController.jumpToPage(index);
+      if (motion) {
+        _direction = distance.sign;
+        _arrival.forward(from: 0);
+      }
     }
   }
 }

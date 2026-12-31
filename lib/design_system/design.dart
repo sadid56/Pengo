@@ -52,9 +52,57 @@ class AppMotion extends InheritedWidget {
     return (widget?.enabled ?? true) && !systemDisabled;
   }
 
+  static AnimationStyle sheet(BuildContext context) => of(context)
+      ? const AnimationStyle(
+          duration: Duration(milliseconds: 280),
+          reverseDuration: Duration(milliseconds: 210))
+      : AnimationStyle.noAnimation;
+
   static Duration duration(BuildContext context, Duration normal) =>
       of(context) ? normal : Duration.zero;
 
   @override
   bool updateShouldNotify(AppMotion oldWidget) => enabled != oldWidget.enabled;
+}
+
+class LoadingTiles extends StatelessWidget {
+  const LoadingTiles({super.key, this.count = 4});
+  final int count;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+        label: 'Loading',
+        liveRegion: true,
+        child: Column(children: [
+          for (var i = 0; i < count; i++)
+            Container(
+                height: 76,
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: AppLayout.tile),
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  CircleAvatar(backgroundColor: scheme.surfaceContainerHighest),
+                  const SizedBox(width: 16),
+                  Expanded(
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        for (final factor in [.5, .8])
+                          FractionallySizedBox(
+                              widthFactor: factor,
+                              child: Container(
+                                  height: 10,
+                                  margin:
+                                      const EdgeInsets.symmetric(vertical: 4),
+                                  decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerHighest,
+                                      borderRadius: AppLayout.control))),
+                      ])),
+                ])),
+        ]));
+  }
 }

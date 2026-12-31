@@ -6,11 +6,11 @@ import 'package:flutter_pty/flutter_pty.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/design_system/theme.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/services/linux_bridge.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/console/console_screen.dart';
+import 'package:pengo/design_system/theme.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/services/linux_bridge.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/console/console_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Pty extends Fake implements Pty {

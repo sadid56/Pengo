@@ -1,9 +1,9 @@
 import 'package:flutter_pty/flutter_pty.dart';
 import 'package:flutter/services.dart';
 
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/models/system_stats.dart';
 
 class LinuxBridge {
   static const _methodChannel = MethodChannel('dev.linuxmobile.app/engine');

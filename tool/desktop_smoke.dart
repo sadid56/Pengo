@@ -1,9 +1,9 @@
 // Only run on a disposable ARM64 emulator. Each new image is removed after the test.
 import 'dart:async';
 import 'package:flutter/widgets.dart';
-import 'package:linux_mobile/core/services/linux_bridge.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:pengo/core/services/linux_bridge.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/models/display_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

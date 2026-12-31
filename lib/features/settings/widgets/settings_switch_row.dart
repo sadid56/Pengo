@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/sections.dart';
 
 class SettingsSwitchRow extends StatelessWidget {
   const SettingsSwitchRow({
@@ -22,13 +22,14 @@ class SettingsSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppActionRow(
+    return MergeSemantics(
+        child: AppActionRow(
       icon: icon,
       iconColor: iconColor,
       title: title,
       subtitle: subtitle,
       trailing: Switch(value: value, onChanged: onChanged),
       onTap: () => onChanged(!value),
-    );
+    ));
   }
 }

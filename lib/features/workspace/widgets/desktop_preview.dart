@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
+import 'package:pengo/core/models/display_config.dart';
 
 /// Small illustrations of the launcher, panels and window layout.
 class DesktopPreview extends StatelessWidget {

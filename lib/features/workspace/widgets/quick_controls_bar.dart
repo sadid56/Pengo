@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/state/linux_controller.dart';
 
 class QuickControlsBar extends StatelessWidget {
   const QuickControlsBar({super.key, required this.controller});
@@ -115,6 +115,8 @@ class _ControlTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     const radius = AppLayout.tile;
 
+    final compact = MediaQuery.sizeOf(context).width < 400 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
     return Material(
       color: scheme.surfaceContainerLow,
       borderRadius: radius,
@@ -124,32 +126,56 @@ class _ControlTile extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(
+          child: Flex(
+            direction: compact ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
             children: [
               IconBadge(icon: icon, color: scheme.primary),
-              const SizedBox(width: 11),
-              Expanded(
+              SizedBox(width: 11, height: compact ? 6 : 0),
+              Flexible(
+                fit: compact ? FlexFit.loose : FlexFit.tight,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: compact
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                     ),
                     const SizedBox(height: 1),
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                          ),
-                    ),
+                    AnimatedSwitcher(
+                        duration:
+                            AppMotion.duration(context, AppLayout.transition),
+                        switchInCurve: Curves.easeOutCubic,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween(
+                                        begin: const Offset(0, .2),
+                                        end: Offset.zero)
+                                    .animate(animation),
+                                child: child,
+                              ),
+                            ),
+                        child: Text(
+                          value,
+                          key: ValueKey(value),
+                          textAlign:
+                              compact ? TextAlign.center : TextAlign.start,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSurface,
+                                  ),
+                        )),
                   ],
                 ),
               ),

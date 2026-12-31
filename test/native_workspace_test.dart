@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/services/linux_bridge.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/services/linux_bridge.dart';
+import 'package:pengo/core/state/linux_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Bridge extends LinuxBridge {

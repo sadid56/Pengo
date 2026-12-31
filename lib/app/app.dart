@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/app/navigation_shell.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/theme.dart';
+import 'package:pengo/app/navigation_shell.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/theme.dart';
 
 class LinuxMobileApp extends StatefulWidget {
   const LinuxMobileApp({super.key, required this.controller});

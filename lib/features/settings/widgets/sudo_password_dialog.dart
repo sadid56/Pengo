@@ -1,15 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
 
 Future<void> showSudoPasswordDialog(
   BuildContext context,
   LinuxController controller,
 ) async {
   final saved = await showModalBottomSheet<String>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     useSafeArea: true,
     showDragHandle: true,

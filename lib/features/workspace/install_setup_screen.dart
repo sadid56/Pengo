@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 
 final _validUser = RegExp(r'^[a-z_][a-z0-9_-]{0,31}$');
 
@@ -12,6 +12,7 @@ Future<bool> openInstallSetupPage(
   LinuxController controller,
 ) async {
   final result = await showModalBottomSheet<bool>(
+    sheetAnimationStyle: AppMotion.sheet(context),
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -36,6 +37,7 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
   bool _obscurePass = true;
   bool _saving = false;
   String? _userError;
+  String? _saveError;
 
   @override
   void initState() {
@@ -59,21 +61,32 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
 
   Future<void> _continue() async {
     if (_saving) return;
-    final name = _userCtrl.text.trim().toLowerCase();
+    final name = _normalizedUser;
     if (!_validUser.hasMatch(name) || name == 'root') {
       setState(() {
-        _userError = 'Use lowercase letters, digits, _ or - (not root)';
+        _userError =
+            'Start with a letter or _. Use up to 32 letters, digits, _ or -. The name root is reserved.';
       });
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
     HapticFeedback.mediumImpact();
     final pw = _passCtrl.text.trim();
-    await widget.controller.setLinuxAccount(
+    final error = await widget.controller.setLinuxAccount(
       username: name,
       password: pw.isEmpty ? null : pw,
     );
     if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _saving = false;
+        _saveError = error;
+      });
+      return;
+    }
     Navigator.of(context).pop(true);
   }
 
@@ -130,6 +143,7 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
             const SizedBox(height: 18),
             TextField(
               controller: _userCtrl,
+              enabled: !_saving,
               autocorrect: false,
               textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() => _userError = null),
@@ -137,6 +151,7 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
                 labelText: 'Username',
                 hintText: 'mobile',
                 errorText: _userError,
+                errorMaxLines: 6,
                 prefixIcon: const Icon(Icons.person_outline_rounded),
               ),
             ),
@@ -145,6 +160,7 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
             const SizedBox(height: 16),
             TextField(
               controller: _passCtrl,
+              enabled: !_saving,
               obscureText: _obscurePass,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _continue(),
@@ -167,9 +183,38 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
             const _FieldHint(
               text: 'Used for sudo commands inside desktop terminals',
             ),
+            if (_saveError != null)
+              Semantics(
+                  liveRegion: true,
+                  child:
+                      Text(_saveError!, style: TextStyle(color: scheme.error))),
             const SizedBox(height: 22),
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    disabledBackgroundColor:
+                        scheme.primary.withValues(alpha: 0.72),
+                    disabledForegroundColor: scheme.onPrimary,
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: _saving ? null : _continue,
+                  icon: _saving
+                      ? ExpressiveLoadingIndicator(
+                          size: 18,
+                          color: scheme.onPrimary,
+                        )
+                      : const Icon(Icons.download_rounded),
+                  label: Text(
+                    _saving ? 'Starting…' : 'Continue',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 50),
@@ -178,31 +223,6 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
                   onPressed:
                       _saving ? null : () => Navigator.of(context).pop(false),
                   child: const Text('Cancel'),
-                ),
-                const SizedBox(width: AppLayout.gridGap),
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                      backgroundColor: scheme.primary,
-                      foregroundColor: scheme.onPrimary,
-                      disabledBackgroundColor:
-                          scheme.primary.withValues(alpha: 0.72),
-                      disabledForegroundColor: scheme.onPrimary,
-                      shape: const StadiumBorder(),
-                    ),
-                    onPressed: _saving ? null : _continue,
-                    icon: _saving
-                        ? ExpressiveLoadingIndicator(
-                            size: 18,
-                            color: scheme.onPrimary,
-                          )
-                        : const Icon(Icons.download_rounded),
-                    label: Text(
-                      _saving ? 'Starting…' : 'Continue',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
                 ),
               ],
             ),

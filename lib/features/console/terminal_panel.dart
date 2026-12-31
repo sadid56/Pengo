@@ -1,13 +1,13 @@
 import 'console_switch.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/features/workspace/widgets/distro_landscape.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 import 'terminal_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/services/terminal_session.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/services/terminal_session.dart';
+import 'package:pengo/design_system/sections.dart';
 
 class TerminalPanel extends StatefulWidget {
   const TerminalPanel({
@@ -18,25 +18,44 @@ class TerminalPanel extends StatefulWidget {
     required this.active,
     required this.canStart,
     required this.showLogs,
+    this.home = false,
+    this.onHomeChanged,
     this.onRunQuickCommand,
+    this.runningTerminalsAction,
   });
   final TerminalSession session;
   final String name, distroId;
   final bool active;
   final bool canStart;
   final VoidCallback showLogs;
-  final ValueChanged<String>? onRunQuickCommand;
+  final bool home;
+  final ValueChanged<bool>? onHomeChanged;
+  final void Function(String command, bool asRoot)? onRunQuickCommand;
+  final Widget? runningTerminalsAction;
 
   @override
   State<TerminalPanel> createState() => _TerminalPanelState();
 }
 
 class _TerminalPanelState extends State<TerminalPanel> {
-  bool _home = false;
+  late bool _home = widget.home;
+
+  @override
+  void didUpdateWidget(TerminalPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.home != widget.home) _home = widget.home;
+    if (!widget.active) _focus.unfocus();
+  }
+
+  void _setHome(bool value) {
+    if (_home == value) return;
+    setState(() => _home = value);
+    widget.onHomeChanged?.call(value);
+  }
 
   void _goHome() {
     _focus.unfocus();
-    setState(() => _home = true);
+    _setHome(true);
   }
 
   Future<void> _quit() async {
@@ -69,12 +88,6 @@ class _TerminalPanelState extends State<TerminalPanel> {
 
   final _focus = FocusNode();
   final _selection = TerminalController();
-
-  @override
-  void didUpdateWidget(TerminalPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.active) _focus.unfocus();
-  }
 
   @override
   void dispose() {
@@ -132,6 +145,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
                     title: const FittedBox(
                         fit: BoxFit.scaleDown, child: Text('Console')),
                     actions: [
+                      if (!hasOutput && widget.runningTerminalsAction != null)
+                        widget.runningTerminalsAction!,
                       if (hasOutput)
                         IconButton(
                             tooltip: 'Copy selection or output',
@@ -217,6 +232,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
                                               vertical: compact ? 0 : 8),
                                           scrollDirection: Axis.horizontal,
                                           children: [
+                                            if (widget.runningTerminalsAction != null)
+                                              widget.runningTerminalsAction!,
                                             for (final key in const {
                                               'Esc': '\x1b',
                                               'Tab': '\t',
@@ -226,6 +243,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
                                               '↓': '\x1b[B',
                                               '←': '\x1b[D',
                                               '→': '\x1b[C',
+                                              'Home': '\x1b[H',
+                                              'End': '\x1b[F',
                                               'Ctrl+X': '\x18',
                                               'Ctrl+O': '\x0f',
                                               'Ctrl+Z': '\x1a',
@@ -255,8 +274,10 @@ class _TerminalPanelState extends State<TerminalPanel> {
                                                               const EdgeInsets.symmetric(
                                                                   horizontal:
                                                                       12)),
-                                                      onPressed: () =>
-                                                          session.send(key.value),
+                                                      onPressed: () {
+                                                        HapticFeedback.selectionClick();
+                                                        session.send(key.value);
+                                                      },
                                                       child: Text(key.key))),
                                           ]))
                                 else if (session.message != null)
@@ -278,7 +299,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
   }
 
   void _start() {
-    setState(() => _home = false);
+    _setHome(false);
     if (widget.session.running) return;
     _selection.clearSelection();
     widget.session.start(asRoot: true);
@@ -417,7 +438,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
               subtitle: _updateCommandForDistro(),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: enabled
-                  ? () => widget.onRunQuickCommand!(_updateCommandForDistro())
+                  ? () => widget.onRunQuickCommand!(
+                      _updateCommandForDistro(), true)
                   : null),
           const SectionDivider(),
           AppActionRow(
@@ -428,7 +450,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: enabled
                   ? () => widget.onRunQuickCommand!(
-                      'uname -a && free -h && df -h /')
+                      'uname -a && free -h && df -h /', false)
                   : null),
         ],
       ]),

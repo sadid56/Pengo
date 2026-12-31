@@ -1,19 +1,32 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/theme.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
-import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
-import 'package:linux_mobile/features/settings/widgets/sudo_password_dialog.dart';
-import 'package:linux_mobile/features/settings/widgets/theme_option_tile.dart';
-import 'package:linux_mobile/design_system/desktop_header.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/design_system/theme.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/settings/widgets/display_input_section.dart';
+import 'package:pengo/features/settings/widgets/settings_switch_row.dart';
+import 'package:pengo/features/settings/widgets/sudo_password_dialog.dart';
+import 'package:pengo/features/settings/widgets/theme_option_tile.dart';
+import 'package:pengo/design_system/desktop_header.dart';
+import 'package:pengo/design_system/sections.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
   final LinuxController controller;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  LinuxController get controller => widget.controller;
+  bool _searching = false;
+  String _query = '';
+  void _closeSearch() => setState(() {
+        _searching = false;
+        _query = '';
+      });
 
   static const _phantomFixCommand =
       'adb shell "device_config set_sync_disabled_for_tests persistent; '
@@ -28,302 +41,365 @@ class SettingsScreen extends StatelessWidget {
         final profile = controller.activeProfile;
         final scheme = Theme.of(context).colorScheme;
 
-        return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: AppLayout.page,
-        children: [
-          Card(
-            child: DesktopHeader(
-              controller: controller,
-              subtitle: profile.versionLabel,
-            ),
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Appearance'),
-          SectionCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    ThemeOptionTile(
-                      label: 'Auto',
-                      icon: Icons.brightness_auto_rounded,
-                      selected: controller.themeMode == ThemeMode.system,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.updateThemeMode(ThemeMode.system);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ThemeOptionTile(
-                      label: 'Light',
-                      icon: Icons.light_mode_rounded,
-                      selected: controller.themeMode == ThemeMode.light,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.updateThemeMode(ThemeMode.light);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ThemeOptionTile(
-                      label: 'Dark',
-                      icon: Icons.dark_mode_rounded,
-                      selected: controller.themeMode == ThemeMode.dark,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.updateThemeMode(ThemeMode.dark);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SectionDivider(),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < AppColorPalette.values.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      _PaletteTile(
-                        palette: AppColorPalette.values[i],
-                        selected: controller.colorPalette ==
-                            AppColorPalette.values[i],
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          controller.updateColorPalette(
-                            AppColorPalette.values[i],
-                          );
-                        },
+        final keywords = [
+          'appearance theme dark light auto colors palette animations motion ${AppColorPalette.values.map((item) => item.name).join(" ")}',
+          'display input mode touch trackpad reduce resolution desktop performance display scale gdk profile',
+          'trackpad gestures three-finger shortcuts mouse helper tap to move scale touchpad invert scrolling pointer capture',
+          'desktop storage desktop sudo password shared android folder auto gpu acceleration',
+          'audio pulseaudio bridge sound',
+          'android settings android 12+ process limit background downloads battery adb',
+        ];
+        bool matches(String label) =>
+            _query.split(RegExp(r'\s+')).every(label.toLowerCase().contains);
+        return PopScope(
+            canPop: !_searching,
+            onPopInvokedWithResult: (popped, _) {
+              if (!popped && _searching) _closeSearch();
+            },
+            child: Scaffold(
+              appBar: AppBar(
+                  title: _searching
+                      ? TextField(
+                          autofocus: true,
+                          decoration: const InputDecoration(
+                              hintText: 'Search settings',
+                              border: InputBorder.none),
+                          onChanged: (v) =>
+                              setState(() => _query = v.toLowerCase().trim()))
+                      : const Text('Settings'),
+                  actions: [
+                    IconButton(
+                        tooltip:
+                            _searching ? 'Close search' : 'Search settings',
+                        icon: Icon(_searching
+                            ? Icons.close_rounded
+                            : Icons.search_rounded),
+                        onPressed: _searching
+                            ? _closeSearch
+                            : () => setState(() => _searching = true))
+                  ]),
+              body: ListView(
+                key: ValueKey(_query),
+                padding: AppLayout.page,
+                children: [
+                  if (!keywords.any(matches))
+                    const Text('No matching settings. Try another search.'),
+                  if (_query.isEmpty)
+                    Card(
+                      child: DesktopHeader(
+                        controller: controller,
+                        subtitle: profile.versionLabel,
                       ),
-                    ],
+                    ),
+                  if (matches(keywords[0])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Appearance'),
+                    SectionCard(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              ThemeOptionTile(
+                                label: 'Auto',
+                                icon: Icons.brightness_auto_rounded,
+                                selected:
+                                    controller.themeMode == ThemeMode.system,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  controller.updateThemeMode(ThemeMode.system);
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ThemeOptionTile(
+                                label: 'Light',
+                                icon: Icons.light_mode_rounded,
+                                selected:
+                                    controller.themeMode == ThemeMode.light,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  controller.updateThemeMode(ThemeMode.light);
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ThemeOptionTile(
+                                label: 'Dark',
+                                icon: Icons.dark_mode_rounded,
+                                selected:
+                                    controller.themeMode == ThemeMode.dark,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  controller.updateThemeMode(ThemeMode.dark);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SectionDivider(),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              for (var i = 0;
+                                  i < AppColorPalette.values.length;
+                                  i++) ...[
+                                if (i > 0) const SizedBox(width: 8),
+                                _PaletteTile(
+                                  palette: AppColorPalette.values[i],
+                                  selected: controller.colorPalette ==
+                                      AppColorPalette.values[i],
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    controller.updateColorPalette(
+                                      AppColorPalette.values[i],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.animation_rounded,
+                          iconColor: scheme.primary,
+                          title: 'Animations',
+                          subtitle:
+                              'Subtle motion on tabs, cards, and status indicators',
+                          value: controller.animationsEnabled,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateAnimationsEnabled(value);
+                          },
+                        ),
+                      ],
+                    ),
                   ],
-                ),
+                  if (matches(keywords[1])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Display & input'),
+                    DisplayInputSection(controller: controller),
+                  ],
+                  if (matches(keywords[2])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Trackpad & gestures'),
+                    SectionCard(
+                      children: [
+                        SettingsSwitchRow(
+                          icon: Icons.swipe_rounded,
+                          iconColor: scheme.tertiary,
+                          title: 'Three-finger shortcuts',
+                          subtitle:
+                              'Tap for the keyboard hint. Swipe up for Super, down for Escape or sideways to switch apps.',
+                          value: config.shortcuts,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(shortcuts: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.ads_click_rounded,
+                          iconColor: scheme.success,
+                          title: 'Mouse helper',
+                          subtitle:
+                              'Show tap and right-click buttons in Trackpad mode',
+                          value: config.mouseHelper,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(mouseHelper: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.near_me_rounded,
+                          iconColor: scheme.primary,
+                          title: 'Tap to move',
+                          subtitle: 'Tap the touchpad to move the cursor',
+                          value: config.tapToMove,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(tapToMove: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.open_with_rounded,
+                          iconColor: scheme.warning,
+                          title: 'Scale touchpad',
+                          subtitle:
+                              'Match touchpad sensitivity to display scaling',
+                          value: config.scaleTouchpad,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(scaleTouchpad: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.swap_vert_rounded,
+                          iconColor: scheme.tertiary,
+                          title: 'Invert scrolling',
+                          subtitle: 'Reverse two-finger scroll direction',
+                          value: config.invertScrolling,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(invertScrolling: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.gamepad_rounded,
+                          iconColor: scheme.primary,
+                          title: 'Pointer capture',
+                          subtitle:
+                              'Capture pointer for games and apps that request it',
+                          value: config.pointerCapture,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(pointerCapture: value),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (matches(keywords[3])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Desktop & storage'),
+                    SectionCard(
+                      children: [
+                        AppActionRow(
+                          icon: Icons.admin_panel_settings_rounded,
+                          iconColor: controller.snapshot.distroInstalled
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.45),
+                          title: 'Desktop sudo password',
+                          subtitle: !controller.snapshot.distroInstalled
+                              ? 'Install a desktop first to set or update sudo password'
+                              : controller.snapshot.sudoPasswordSet
+                                  ? 'User: ${controller.snapshot.username} · Password protected'
+                                  : 'User: ${controller.snapshot.username} · Passwordless · Tap to set',
+                          trailing: Icon(
+                            controller.snapshot.distroInstalled
+                                ? Icons.chevron_right_rounded
+                                : Icons.lock_outline_rounded,
+                            size: 20,
+                            color: controller.snapshot.distroInstalled
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurfaceVariant
+                                    .withValues(alpha: 0.45),
+                          ),
+                          onTap: controller.snapshot.distroInstalled
+                              ? () =>
+                                  showSudoPasswordDialog(context, controller)
+                              : null,
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.folder_shared_rounded,
+                          iconColor: scheme.secondary,
+                          title: 'Shared Android folder',
+                          subtitle: controller
+                                  .snapshot.sharedStoragePath.isNotEmpty
+                              ? 'Mounts app Shared folder at ~/Android'
+                              : 'Share files between Android and Linux at ~/Android',
+                          value: config.shareStorage,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(shareStorage: value),
+                            );
+                          },
+                        ),
+                        const SectionDivider(),
+                        SettingsSwitchRow(
+                          icon: Icons.memory_rounded,
+                          iconColor: scheme.tertiary,
+                          title: 'Auto GPU acceleration',
+                          subtitle: controller.snapshot.adrenoGpu
+                              ? 'Adreno GPU detected · Turnip + Zink enabled'
+                              : 'CPU software rendering (safe fallback on Mali/generic)',
+                          value: config.gpuAcceleration,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(gpuAcceleration: value),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (matches(keywords[4])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Audio'),
+                    SectionCard(
+                      children: [
+                        SettingsSwitchRow(
+                          icon: Icons.volume_up_rounded,
+                          iconColor: scheme.success,
+                          title: 'PulseAudio bridge',
+                          subtitle: 'Route Linux audio to Android output',
+                          value: config.audioEnabled,
+                          onChanged: (value) {
+                            HapticFeedback.selectionClick();
+                            controller.updateDisplayConfig(
+                              config.copyWith(audioEnabled: value),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (matches(keywords[5])) ...[
+                    AppLayout.sectionGap,
+                    const SectionHeading('Android settings'),
+                    SectionCard(
+                      children: [
+                        AppActionRow(
+                          icon: Icons.terminal_rounded,
+                          iconColor: scheme.primary,
+                          title: 'Android 12+ process limit',
+                          subtitle:
+                              'Copy an ADB command to change the system-wide process limit',
+                          trailing: IconButton.filledTonal(
+                            onPressed: () => _copyAdbCommand(context),
+                            icon: const Icon(Icons.copy_rounded, size: 18),
+                            tooltip: 'Copy ADB command',
+                          ),
+                          onTap: () => _copyAdbCommand(context),
+                        ),
+                        const SectionDivider(),
+                        AppActionRow(
+                          icon: Icons.battery_saver_rounded,
+                          iconColor: scheme.warning,
+                          title: AppCopy.backgroundTitle,
+                          subtitle: AppCopy.backgroundHint,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          onTap: controller.openBatterySettings,
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.animation_rounded,
-                iconColor: scheme.primary,
-                title: 'Animations',
-                subtitle: 'Subtle motion on tabs, cards, and status indicators',
-                value: controller.animationsEnabled,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateAnimationsEnabled(value);
-                },
-              ),
-            ],
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Display & input'),
-          DisplayInputSection(controller: controller),
-          AppLayout.sectionGap,
-          const SectionHeading('Trackpad & gestures'),
-          SectionCard(
-            children: [
-              SettingsSwitchRow(
-                icon: Icons.swipe_rounded,
-                iconColor: scheme.tertiary,
-                title: 'Three-finger shortcuts',
-                subtitle:
-                    'Tap for the keyboard hint. Swipe up for Super, down for Escape or sideways to switch apps.',
-                value: config.shortcuts,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(shortcuts: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.ads_click_rounded,
-                iconColor: scheme.success,
-                title: 'Mouse helper',
-                subtitle: 'Show tap and right-click buttons in Trackpad mode',
-                value: config.mouseHelper,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(mouseHelper: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.near_me_rounded,
-                iconColor: scheme.primary,
-                title: 'Tap to move',
-                subtitle: 'Tap the touchpad to move the cursor',
-                value: config.tapToMove,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(tapToMove: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.open_with_rounded,
-                iconColor: scheme.warning,
-                title: 'Scale touchpad',
-                subtitle: 'Match touchpad sensitivity to display scaling',
-                value: config.scaleTouchpad,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(scaleTouchpad: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.swap_vert_rounded,
-                iconColor: scheme.tertiary,
-                title: 'Invert scrolling',
-                subtitle: 'Reverse two-finger scroll direction',
-                value: config.invertScrolling,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(invertScrolling: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.gamepad_rounded,
-                iconColor: scheme.primary,
-                title: 'Pointer capture',
-                subtitle: 'Capture pointer for games and apps that request it',
-                value: config.pointerCapture,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(pointerCapture: value),
-                  );
-                },
-              ),
-            ],
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Desktop & storage'),
-          SectionCard(
-            children: [
-              AppActionRow(
-                icon: Icons.admin_panel_settings_rounded,
-                iconColor: controller.snapshot.distroInstalled
-                    ? scheme.primary
-                    : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                title: 'Desktop sudo password',
-                subtitle: !controller.snapshot.distroInstalled
-                    ? 'Install a desktop first to set or update sudo password'
-                    : controller.snapshot.sudoPasswordSet
-                        ? 'User: ${controller.snapshot.username} · Password protected'
-                        : 'User: ${controller.snapshot.username} · Passwordless · Tap to set',
-                trailing: Icon(
-                  controller.snapshot.distroInstalled
-                      ? Icons.chevron_right_rounded
-                      : Icons.lock_outline_rounded,
-                  size: 20,
-                  color: controller.snapshot.distroInstalled
-                      ? scheme.onSurfaceVariant
-                      : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                ),
-                onTap: controller.snapshot.distroInstalled
-                    ? () => showSudoPasswordDialog(context, controller)
-                    : null,
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.folder_shared_rounded,
-                iconColor: scheme.secondary,
-                title: 'Shared Android folder',
-                subtitle: controller.snapshot.sharedStoragePath.isNotEmpty
-                    ? 'Mounts app Shared folder at ~/Android'
-                    : 'Share files between Android and Linux at ~/Android',
-                value: config.shareStorage,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(shareStorage: value),
-                  );
-                },
-              ),
-              const SectionDivider(),
-              SettingsSwitchRow(
-                icon: Icons.memory_rounded,
-                iconColor: scheme.tertiary,
-                title: 'Auto GPU acceleration',
-                subtitle: controller.snapshot.adrenoGpu
-                    ? 'Adreno GPU detected · Turnip + Zink enabled'
-                    : 'CPU software rendering (safe fallback on Mali/generic)',
-                value: config.gpuAcceleration,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(gpuAcceleration: value),
-                  );
-                },
-              ),
-            ],
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Audio'),
-          SectionCard(
-            children: [
-              SettingsSwitchRow(
-                icon: Icons.volume_up_rounded,
-                iconColor: scheme.success,
-                title: 'PulseAudio bridge',
-                subtitle: 'Route Linux audio to Android output',
-                value: config.audioEnabled,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  controller.updateDisplayConfig(
-                    config.copyWith(audioEnabled: value),
-                  );
-                },
-              ),
-            ],
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Android settings'),
-          SectionCard(
-            children: [
-              AppActionRow(
-                icon: Icons.terminal_rounded,
-                iconColor: scheme.primary,
-                title: 'Android 12+ process limit',
-                subtitle:
-                    'Copy an ADB command to change the system-wide process limit',
-                trailing: IconButton.filledTonal(
-                  onPressed: () => _copyAdbCommand(context),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  tooltip: 'Copy ADB command',
-                ),
-                onTap: () => _copyAdbCommand(context),
-              ),
-              const SectionDivider(),
-              AppActionRow(
-                icon: Icons.battery_saver_rounded,
-                iconColor: scheme.warning,
-                title: AppCopy.backgroundTitle,
-                subtitle: AppCopy.backgroundHint,
-                trailing: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
-                onTap: controller.openBatterySettings,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+            ));
       },
     );
   }
@@ -441,7 +517,10 @@ class _PaletteTileState extends State<_PaletteTile> {
                         palette.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(
                               fontWeight:
                                   selected ? FontWeight.w700 : FontWeight.w500,
                               color: selected

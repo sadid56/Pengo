@@ -1,16 +1,16 @@
-import 'package:linux_mobile/design_system/sections.dart';
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:linux_mobile/core/models/display_config.dart';
-import 'package:linux_mobile/core/models/runtime_state.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/settings/widgets/performance_picker_sheet.dart';
-import 'package:linux_mobile/features/workspace/install_setup_screen.dart';
-import 'package:linux_mobile/features/workspace/widgets/de_picker_sheet.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
+import 'package:pengo/core/models/display_config.dart';
+import 'package:pengo/core/models/runtime_state.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/settings/widgets/performance_picker_sheet.dart';
+import 'package:pengo/features/workspace/install_setup_screen.dart';
+import 'package:pengo/features/workspace/widgets/de_picker_sheet.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/features/workspace/widgets/distro_landscape.dart';
 
 class DistroHeroCard extends StatelessWidget {
   const DistroHeroCard({
@@ -100,17 +100,12 @@ class DistroHeroCard extends StatelessWidget {
                                   : snapshot.distroInstalled
                                       ? profile.tagline
                                       : 'Install ${controller.displayConfig.desktopEnvironment.label} · Wi-Fi recommended',
-                          maxLines: 1,
-                          softWrap: false,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: (!snapshot.x11Installed && !running)
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                         ),
                       ],
                     ),
@@ -120,7 +115,8 @@ class DistroHeroCard extends StatelessWidget {
               AppLayout.cardGap,
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _MetaPill(
                     icon: _deIcon(controller.displayConfig.desktopEnvironment),
@@ -213,10 +209,30 @@ class DistroHeroCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (installing) ...[
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                    value: controller.progress > 0
+                        ? controller.progress
+                        : AppMotion.of(context)
+                            ? null
+                            : 0),
+                if (activeJob?.sizeHint case final String hint)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(hint,
+                          style: Theme.of(context).textTheme.bodySmall)),
+                const SizedBox(height: 8),
+                Text(activeJob?.message ?? controller.statusMessage,
+                    style: Theme.of(context).textTheme.bodyMedium),
+              ],
               const SizedBox(height: 18),
-              Row(
+              Flex(
+                mainAxisSize: MainAxisSize.min,
+                direction: installing ? Axis.vertical : Axis.horizontal,
                 children: [
-                  Expanded(
+                  Flexible(
+                    fit: installing ? FlexFit.loose : FlexFit.tight,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(50),
@@ -269,10 +285,11 @@ class DistroHeroCard extends StatelessWidget {
                             ? 'Queued…'
                             : installing
                                 ? switch (controller.installState) {
-                                    DistroInstallState.downloading =>
-                                      controller.progress > 0
-                                          ? 'Downloading ${(controller.progress * 100).round()}%'
-                                          : 'Downloading…',
+                                    DistroInstallState.downloading => controller
+                                                .progress >
+                                            0
+                                        ? 'Setup ${(controller.progress * 100).round()}%'
+                                        : 'Downloading…',
                                     DistroInstallState.extracting =>
                                       'Extracting…',
                                     DistroInstallState.bootstrapping =>
@@ -289,54 +306,66 @@ class DistroHeroCard extends StatelessWidget {
                                                 ? 'Start'
                                                 : resumable
                                                     ? 'Resume'
-                                                    : 'Install',
+                                                    : controller.installState ==
+                                                            DistroInstallState
+                                                                .error
+                                                        ? 'Retry'
+                                                        : 'Install',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppLayout.gridGap),
+                  SizedBox(
+                      width: AppLayout.gridGap, height: installing ? 8 : 0),
                   if (installing) ...[
                     OutlinedButton(
-                      onPressed: () async {
-                        HapticFeedback.mediumImpact();
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) => AlertDialog(
-                            title: Text('Cancel ${profile.name} setup?'),
-                            content: Text(
-                              'This stops the current setup and clears downloaded and extracted files for ${profile.name}.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pop(dialogContext, false),
-                                child: const Text('Keep going'),
-                              ),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: scheme.error,
-                                  foregroundColor: Colors.white,
+                      onPressed: controller
+                              .isCancelling(controller.activeContainerId)
+                          ? null
+                          : () async {
+                              HapticFeedback.mediumImpact();
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: Text('Cancel ${profile.name} setup?'),
+                                  content: Text(
+                                    'This stops the current setup and clears downloaded and extracted files for ${profile.name}.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
+                                      child: const Text('Keep going'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: scheme.error,
+                                        foregroundColor: scheme.onError,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
+                                      child: const Text('Cancel setup'),
+                                    ),
+                                  ],
                                 ),
-                                onPressed: () =>
-                                    Navigator.pop(dialogContext, true),
-                                child: const Text('Cancel setup'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true) {
-                          await controller.cancelInstall();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '${profile.name} setup cancelled & cleared',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
+                              );
+                              if (confirmed == true) {
+                                final accepted =
+                                    await controller.cancelInstall();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        accepted
+                                            ? 'Cancellation requested for ${profile.name}'
+                                            : controller.errorMessage ??
+                                                'Could not cancel setup',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                       style: OutlinedButton.styleFrom(
                         side: BorderSide.none,
                         minimumSize: const Size(0, 50),
@@ -480,19 +509,20 @@ class _MetaPillState extends State<_MetaPill> {
                 : scheme.onSurfaceVariant,
           ),
           const SizedBox(width: 6),
-          Text(
+          Flexible(
+              child: Text(
             widget.label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
-          ),
+          )),
           if (widget.dropdown) ...[
             const SizedBox(width: 2),
             AnimatedRotation(
               turns: _open ? 0.5 : 0.0,
-              duration:
-                  AppMotion.duration(context, const Duration(milliseconds: 200)),
+              duration: AppMotion.duration(
+                  context, const Duration(milliseconds: 200)),
               curve: Curves.easeOutCubic,
               child: Icon(
                 Icons.keyboard_arrow_down_rounded,
@@ -518,7 +548,10 @@ class _MetaPillState extends State<_MetaPill> {
           if (_pressed != v) setState(() => _pressed = v);
         },
         onTap: _handleTap,
-        child: content,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(widthFactor: 1, heightFactor: 1, child: content),
+        ),
       ),
     );
   }

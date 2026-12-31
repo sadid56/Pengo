@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
+import 'package:pengo/design_system/design.dart';
 
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/core/models/system_stats.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
-import 'package:linux_mobile/features/resources/widgets/resource_card.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/models/system_stats.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/features/resources/widgets/resource_card.dart';
 
 class InstalledDistrosCard extends StatelessWidget {
   const InstalledDistrosCard({
@@ -14,12 +14,14 @@ class InstalledDistrosCard extends StatelessWidget {
     required this.onRemove,
     required this.removingDistroId,
     this.removeDisabled = false,
+    this.onSelect,
   });
 
   final SystemStats stats;
   final ValueChanged<String> onRemove;
   final String? removingDistroId;
   final bool removeDisabled;
+  final ValueChanged<String>? onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,7 @@ class InstalledDistrosCard extends StatelessWidget {
           for (final id in installed)
             ListTile(
               contentPadding: EdgeInsets.zero,
+              onTap: onSelect != null ? () => onSelect!(id) : null,
               leading:
                   DistroLogo(distroId: DistroProfile.byId(id).id, size: 36),
               title: Text(

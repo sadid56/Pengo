@@ -1,18 +1,20 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/core/models/distro_profile.dart';
-import 'package:linux_mobile/core/state/linux_controller.dart';
-import 'package:linux_mobile/features/workspace/widgets/apps_installer_sheet.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_card.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_hero_card.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
-import 'package:linux_mobile/features/workspace/widgets/downloads_sheet.dart';
-import 'package:linux_mobile/features/workspace/widgets/environment_card.dart';
-import 'package:linux_mobile/features/workspace/widgets/quick_controls_bar.dart';
-import 'package:linux_mobile/features/workspace/widgets/status_banner.dart';
-import 'package:linux_mobile/design_system/sections.dart';
+import 'package:pengo/design_system/design.dart';
+import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/state/linux_controller.dart';
+import 'package:pengo/features/console/running_terminals_sheet.dart';
+import 'package:pengo/features/resources/widgets/resource_card.dart';
+import 'package:pengo/features/workspace/widgets/apps_installer_sheet.dart';
+import 'package:pengo/features/workspace/widgets/distro_card.dart';
+import 'package:pengo/features/workspace/widgets/distro_hero_card.dart';
+import 'package:pengo/features/workspace/widgets/distro_logo.dart';
+import 'package:pengo/features/workspace/widgets/downloads_sheet.dart';
+import 'package:pengo/features/workspace/widgets/environment_card.dart';
+import 'package:pengo/features/workspace/widgets/quick_controls_bar.dart';
+import 'package:pengo/features/workspace/widgets/status_banner.dart';
+import 'package:pengo/design_system/sections.dart';
 
 class WorkspaceScreen extends StatelessWidget {
   const WorkspaceScreen({
@@ -20,12 +22,14 @@ class WorkspaceScreen extends StatelessWidget {
     required this.controller,
     required this.onOpenConsole,
     this.onOpenLogs,
+    this.onOpenTerminalForContainer,
     this.onOpenSettings,
   });
 
   final LinuxController controller;
   final VoidCallback onOpenConsole;
   final VoidCallback? onOpenLogs;
+  final Future<void> Function(String containerId)? onOpenTerminalForContainer;
   final VoidCallback? onOpenSettings;
 
   @override
@@ -40,7 +44,20 @@ class WorkspaceScreen extends StatelessWidget {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(notice)),
+                SnackBar(
+                    content: Row(children: [
+                  TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.6, end: 1),
+                      duration: AppMotion.duration(
+                          context, const Duration(milliseconds: 330)),
+                      curve: Curves.easeOutBack,
+                      builder: (_, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                      child: Icon(Icons.check_circle_rounded,
+                          color: scheme.onInverseSurface)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(notice)),
+                ])),
               );
             }
           });
@@ -59,10 +76,22 @@ class WorkspaceScreen extends StatelessWidget {
                             controller,
                             onOpenConsole: onOpenLogs ?? onOpenConsole,
                           ),
-                  icon: const Icon(Icons.apps_rounded),
+                  icon: const Icon(Icons.grid_view_rounded),
                   tooltip: 'Install Linux apps',
                 ),
-              if (controller.hasActiveDownloads)
+              if (controller.runningTerminalIds.isNotEmpty)
+                RunningTerminalsActionButton(
+                  controller: controller,
+                  onSelectContainer: (id) async {
+                    if (onOpenTerminalForContainer != null) {
+                      await onOpenTerminalForContainer!(id);
+                    } else {
+                      await controller.switchToContainer(id);
+                      onOpenConsole();
+                    }
+                  },
+                ),
+              if (controller.downloadQueue.isNotEmpty)
                 _DownloadsActionButton(
                   controller: controller,
                   onPressed: () {
@@ -77,86 +106,102 @@ class WorkspaceScreen extends StatelessWidget {
               ),
             ],
           ),
-      body: RefreshIndicator(
-        onRefresh: controller.refreshStatus,
-        child: ListView(
-          padding: AppLayout.page,
-          children: [
-            if (!snapshot.binariesReady) ...[
-              StatusBanner(
-                icon: Icons.build_circle_outlined,
-                color: scheme.tertiaryContainer,
-                foreground: scheme.onTertiaryContainer,
-                title: 'Native ARM64 binaries required',
-                body: snapshot.missingBinaries.isEmpty
-                    ? 'Run scripts/fetch_binaries.sh before building the APK.'
-                    : 'Missing: ${snapshot.missingBinaries.join(', ')}',
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (snapshot.runningContainerId != null &&
-                !snapshot.sessionRunning) ...[
-              StatusBanner(
-                  icon: Icons.desktop_windows_outlined,
-                  color: scheme.secondaryContainer,
-                  foreground: scheme.onSecondaryContainer,
-                  title: "Another desktop is running",
-                  body:
-                      "Stop ${snapshot.runningContainerId} before starting this desktop. You can still use Console."),
-              const SizedBox(height: 12),
-            ],
-            if (controller.errorMessage != null) ...[
-              StatusBanner(
-                icon: Icons.error_outline_rounded,
-                color: scheme.errorContainer,
-                foreground: scheme.onErrorContainer,
-                title: 'Action needed',
-                body: controller.errorMessage!,
-              ),
-              const SizedBox(height: 12),
-            ],
-            DistroHeroCard(
-              controller: controller,
-              onOpenConsole: onOpenConsole,
-            ),
-            const SizedBox(height: 16),
-            QuickControlsBar(controller: controller),
-            AppLayout.sectionGap,
-            const SectionHeading('Distributions'),
-            for (var i = 0; i < DistroProfile.catalog.length; i++) ...[
-              if (i > 0) const SizedBox(height: 3),
-              Builder(
-                builder: (context) {
-                  final distro = DistroProfile.catalog[i];
-                  final distroJob =
-                      controller.activeDownloadForDistro(distro.id);
-                  return DistroCard(
-                    distro: distro,
-                    isActive: distro.id == controller.activeProfile.id,
-                    brand: DistroLogo.brandColorFor(distro.id),
-                    version: distro.versionLabel,
-                    enabled: !controller.busy,
-                    isFirst: i == 0,
-                    isLast: i == DistroProfile.catalog.length - 1,
-                    downloadProgress: distroJob?.progress,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      controller.selectDistro(distro);
+          body: RefreshIndicator(
+            onRefresh: controller.refreshStatus,
+            child: ListView(
+              padding: AppLayout.page,
+              children: [
+                if (!snapshot.binariesReady) ...[
+                  StatusBanner(
+                    icon: Icons.build_circle_outlined,
+                    color: scheme.tertiaryContainer,
+                    foreground: scheme.onTertiaryContainer,
+                    title: 'Linux components missing',
+                    body:
+                        'Install the full ARM64 version of Pengo to set up a desktop.',
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (snapshot.runningContainerId != null &&
+                    !snapshot.sessionRunning) ...[
+                  StatusBanner(
+                      icon: Icons.desktop_windows_outlined,
+                      color: scheme.secondaryContainer,
+                      foreground: scheme.onSecondaryContainer,
+                      title: "Another desktop is running",
+                      body:
+                          "Stop ${desktopDisplayName(snapshot.runningContainerId!)} before starting this desktop. You can still use Console."),
+                  const SizedBox(height: 12),
+                ],
+                if (controller.errorMessage != null) ...[
+                  StatusBanner(
+                    icon: Icons.error_outline_rounded,
+                    color: scheme.errorContainer,
+                    foreground: scheme.onErrorContainer,
+                    title: 'Action needed',
+                    body: controller.errorMessage!,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                DistroHeroCard(
+                  controller: controller,
+                  onOpenConsole: onOpenConsole,
+                ),
+                const SizedBox(height: 16),
+                if (!snapshot.distroInstalled &&
+                    !controller.isInstalling &&
+                    !snapshot.installResumable &&
+                    snapshot.binariesReady) ...[
+                  const Card(
+                      child: ExpansionTile(
+                    leading: Icon(Icons.tips_and_updates_outlined),
+                    title: Text('First desktop?'),
+                    childrenPadding: EdgeInsets.fromLTRB(18, 0, 18, 18),
+                    children: [
+                      Text(
+                          '1. Pick a distribution below, or keep Debian.\n\n2. Tap the desktop name above to compare layouts. Openbox is the lightweight option.\n\n3. Tap Install, choose a username and continue. Keep Wi-Fi connected until setup finishes, then tap Start.'),
+                    ],
+                  )),
+                  AppLayout.cardGap,
+                ],
+                QuickControlsBar(controller: controller),
+                AppLayout.sectionGap,
+                const SectionHeading('Distributions'),
+                for (var i = 0; i < DistroProfile.catalog.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 3),
+                  Builder(
+                    builder: (context) {
+                      final distro = DistroProfile.catalog[i];
+                      final distroJob =
+                          controller.activeDownloadForDistro(distro.id);
+                      return DistroCard(
+                        distro: distro,
+                        isActive: distro.id == controller.activeProfile.id,
+                        brand: DistroLogo.brandColorFor(distro.id),
+                        version: distro.versionLabel,
+                        enabled: !controller.busy,
+                        isFirst: i == 0,
+                        isLast: i == DistroProfile.catalog.length - 1,
+                        downloadProgress: distroJob?.progress,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          controller.selectDistro(distro);
+                        },
+                      );
                     },
-                  );
-                },
-              ),
-            ],
-            AppLayout.sectionGap,
-            const SectionHeading('Environment'),
-            EnvironmentCard(
-              snapshot: snapshot,
-              onOpenSettings: onOpenSettings ?? controller.openBatterySettings,
+                  ),
+                ],
+                AppLayout.sectionGap,
+                const SectionHeading('Environment'),
+                EnvironmentCard(
+                  snapshot: snapshot,
+                  onOpenSettings:
+                      onOpenSettings ?? controller.openBatterySettings,
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
       },
     );
   }

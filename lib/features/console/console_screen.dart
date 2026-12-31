@@ -253,54 +253,105 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                         ),
                         Divider(height: 1, color: scheme.subtleBorder),
                       ],
-                      if (controller.shellCommandRunning) ...[
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-                          color: scheme.surfaceContainerHigh,
-                          child: Row(
-                            children: [
-                              SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  controller.installingPackageName != null
-                                      ? 'Installing ${controller.installingPackageName}...'
-                                      : 'Running command...',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              FilledButton.tonal(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: scheme.errorContainer,
-                                  foregroundColor: scheme.onErrorContainer,
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  HapticFeedback.mediumImpact();
-                                  controller.cancelShellCommand();
-                                },
-                                child: const Text('Cancel'),
-                              ),
-                            ],
+                      AnimatedSwitcher(
+                        duration: AppMotion.duration(
+                          context,
+                          const Duration(milliseconds: 200),
+                        ),
+                        transitionBuilder: (child, animation) => SizeTransition(
+                          sizeFactor: animation,
+                          alignment: Alignment.topCenter,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
                           ),
                         ),
-                        Divider(height: 1, color: scheme.subtleBorder),
-                      ],
+                        child: controller.shellCommandRunning
+                            ? Padding(
+                                key: const ValueKey('shell-running'),
+                                padding:
+                                    const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                                child: Container(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: scheme.subtleBorder,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      ExpressiveLoadingIndicator(
+                                        size: 16,
+                                        color: scheme.primary,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Text(
+                                          controller.installingPackageName !=
+                                                  null
+                                              ? 'Installing ${controller.installingPackageName}'
+                                              : 'Running command',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: scheme.onSurface,
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Material(
+                                        color:
+                                            scheme.error.withValues(alpha: 0.14),
+                                        shape: const StadiumBorder(),
+                                        child: InkWell(
+                                          customBorder: const StadiumBorder(),
+                                          onTap: () {
+                                            HapticFeedback.mediumImpact();
+                                            controller.cancelShellCommand();
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.close_rounded,
+                                                  size: 14,
+                                                  color: scheme.error,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  'Cancel',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: scheme.error,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                       Expanded(
                           child: Stack(children: [
                         Positioned.fill(

@@ -159,6 +159,7 @@ internal object DesktopThemeSync {
             listOf("Kali-Light", "Greybird", "Adwaita")
         }
         return candidates.firstOrNull { File(themesDir, it).isDirectory }
+            ?: if (isDark) "Adwaita-dark" else "Adwaita"
     }
 
     private fun applyPlasma(rootfsDir: File, home: File, isDark: Boolean) {

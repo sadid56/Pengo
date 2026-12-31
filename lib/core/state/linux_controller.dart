@@ -9,6 +9,7 @@ import 'package:linux_mobile/core/models/linux_app_preset.dart';
 import 'package:linux_mobile/core/models/runtime_state.dart';
 import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:linux_mobile/core/services/linux_bridge.dart';
+import 'package:linux_mobile/design_system/theme.dart';
 
 class LinuxController extends ChangeNotifier {
   LinuxController(this._bridge);
@@ -26,6 +27,7 @@ class LinuxController extends ChangeNotifier {
   DisplayConfig displayConfig = const DisplayConfig();
   DistroInstallState installState = DistroInstallState.notInstalled;
   ThemeMode themeMode = ThemeMode.system;
+  AppColorPalette colorPalette = AppColorPalette.play;
   bool animationsEnabled = true;
   final Map<String, DesktopEnvironment> _deByDistro = {};
 
@@ -112,6 +114,7 @@ class LinuxController extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    colorPalette = AppColorPalette.fromName(prefs.getString('colorPalette'));
     animationsEnabled = prefs.getBool('animationsEnabled') ?? true;
   }
 
@@ -197,6 +200,14 @@ class LinuxController extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('themeMode', mode.name);
+  }
+
+  Future<void> updateColorPalette(AppColorPalette palette) async {
+    if (colorPalette == palette) return;
+    colorPalette = palette;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('colorPalette', palette.name);
   }
 
   Future<void> updateAnimationsEnabled(bool enabled) async {

@@ -69,7 +69,7 @@ jobs:
               {
                 de: "xfce4", label: "XFCE4", marker: "",
                 apt: "xfce4 xfce4-terminal thunar xfce4-notifyd xfce4-pulseaudio-plugin gnome-themes-extra",
-                dnf: "xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-settings xfce4-appfinder xfce4-terminal thunar xfce4-notifyd xfce4-pulseaudio-plugin gnome-themes-extra",
+                dnf: "xfce4-session xfce4-panel xfdesktop xfwm4 xfce4-settings xfce4-appfinder xfce4-terminal thunar xfce4-notifyd xfce4-pulseaudio-plugin greybird-dark-theme greybird-light-theme",
                 pacman: "xfce4 xfce4-terminal thunar xfce4-notifyd xfce4-pulseaudio-plugin gnome-themes-extra"
               },
               {

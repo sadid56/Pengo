@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
 import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -108,7 +108,7 @@ void main() {
     await controller.refreshStatus();
     await tester.pumpWidget(LinuxMobileApp(controller: controller));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('▾').first);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
     await tester.pumpAndSettle();
     expect(find.text('Installed'), findsNWidgets(2));
     final button = tester.getCenter(find.text('Use Openbox'));
@@ -134,7 +134,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Native Termux'), findsNothing);
       expect(find.text('Start'), findsNothing);
-      await tester.tap(find.textContaining('▾').first);
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
       await tester.pumpAndSettle();
       expect(find.text('GNOME Wayland'), findsNothing);
       await tester.ensureVisible(find.text(de.label).last);

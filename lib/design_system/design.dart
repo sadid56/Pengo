@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+export 'expressive_indicators.dart';
+
 /// Layout shared by the four tabs and their bottom sheets.
 abstract final class AppLayout {
   static const gutter = 18.0;

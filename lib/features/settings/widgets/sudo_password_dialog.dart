@@ -252,9 +252,9 @@ class _SudoPasswordSheetState extends State<_SudoPasswordSheet> {
                       ),
                       onPressed: _submitting ? null : () => _submit(),
                       icon: _submitting
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                          ? ExpressiveLoadingIndicator(
+                              size: 18,
+                              color: scheme.onPrimary,
                             )
                           : const Icon(Icons.check_rounded, size: 20),
                       label: Text(

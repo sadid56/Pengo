@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:linux_mobile/design_system/design.dart';
+
 import 'package:linux_mobile/core/models/distro_profile.dart';
 import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
@@ -45,10 +47,7 @@ class InstalledDistrosCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               trailing: removingDistroId == id
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const ExpressiveLoadingIndicator(size: 20)
                   : IconButton(
                       tooltip: removeDisabled
                           ? 'Wait for installation to finish'

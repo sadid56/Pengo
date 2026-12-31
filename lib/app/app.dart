@@ -43,8 +43,8 @@ class _LinuxMobileAppState extends State<LinuxMobileApp> {
         return MaterialApp(
           title: 'Pengo',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(controller.colorPalette),
+          darkTheme: AppTheme.dark(controller.colorPalette),
           themeMode: controller.themeMode,
           builder: (context, child) {
             final scheme = Theme.of(context).colorScheme;

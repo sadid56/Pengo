@@ -99,35 +99,25 @@ class WorkspaceScreen extends StatelessWidget {
             QuickControlsBar(controller: controller),
             AppLayout.sectionGap,
             const SectionHeading('Distributions'),
-            for (var row = 0; row < DistroProfile.catalog.length; row += 2) ...[
-              if (row > 0) const SizedBox(height: AppLayout.gridGap),
-              Row(
-                children: [
-                  for (var col = 0;
-                      col < 2 && row + col < DistroProfile.catalog.length;
-                      col++) ...[
-                    if (col > 0) const SizedBox(width: AppLayout.gridGap),
-                    Expanded(
-                      child: Builder(
-                        builder: (context) {
-                          final distro = DistroProfile.catalog[row + col];
-                          return DistroCard(
-                            distro: distro,
-                            isActive: distro.id == controller.activeProfile.id,
-                            brand: DistroLogo.brandColorFor(distro.id),
-                            version: distro.versionLabel,
-                            enabled:
-                                !controller.isInstalling && !controller.busy,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              controller.selectDistro(distro);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ],
+            for (var i = 0; i < DistroProfile.catalog.length; i++) ...[
+              if (i > 0) const SizedBox(height: 3),
+              Builder(
+                builder: (context) {
+                  final distro = DistroProfile.catalog[i];
+                  return DistroCard(
+                    distro: distro,
+                    isActive: distro.id == controller.activeProfile.id,
+                    brand: DistroLogo.brandColorFor(distro.id),
+                    version: distro.versionLabel,
+                    enabled: !controller.isInstalling && !controller.busy,
+                    isFirst: i == 0,
+                    isLast: i == DistroProfile.catalog.length - 1,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      controller.selectDistro(distro);
+                    },
+                  );
+                },
               ),
             ],
             AppLayout.sectionGap,

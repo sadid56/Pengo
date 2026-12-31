@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:linux_mobile/design_system/design.dart';
+
 import 'package:linux_mobile/core/state/linux_controller.dart';
 
 Future<void> confirmResetDistro(
@@ -51,9 +53,8 @@ Future<void> confirmResetDistro(
                   ),
             ),
             const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: const LinearProgressIndicator(minHeight: 6),
+            ExpressiveWavyLinearProgressBar(
+              color: Theme.of(context).colorScheme.error,
             ),
           ],
         ),

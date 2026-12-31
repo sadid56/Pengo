@@ -184,14 +184,9 @@ class _ResourceScreenState extends State<ResourceScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: fraction,
-                        minHeight: 7,
-                        color: scheme.error,
-                        backgroundColor: scheme.surfaceContainerHighest,
-                      ),
+                    ExpressiveWavyLinearProgressBar(
+                      value: fraction,
+                      color: scheme.error,
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -263,7 +258,12 @@ class _ResourceScreenState extends State<ResourceScreen>
             if (stats == null)
               const Padding(
                 padding: EdgeInsets.only(top: 80),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: ExpressiveLoadingIndicator(
+                    size: 52,
+                    contained: true,
+                  ),
+                ),
               )
             else ...[
               OverviewSection(stats: stats),

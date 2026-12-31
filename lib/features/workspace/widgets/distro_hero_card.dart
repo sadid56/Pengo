@@ -125,10 +125,10 @@ class DistroHeroCard extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   _MetaPill(
-                    icon: Icons.desktop_windows_rounded,
-                    label:
-                        '${controller.displayConfig.desktopEnvironment.label} ▾',
+                    icon: _deIcon(controller.displayConfig.desktopEnvironment),
+                    label: controller.displayConfig.desktopEnvironment.label,
                     accent: scheme.brandInk(brand),
+                    dropdown: true,
                     onTap: running || installing || controller.busy
                         ? null
                         : () async {
@@ -164,9 +164,10 @@ class DistroHeroCard extends StatelessWidget {
                           },
                   ),
                   _MetaPill(
-                    icon: Icons.speed_rounded,
-                    label: '${controller.displayConfig.profile.label} ▾',
-                    accent: scheme.onSurfaceVariant,
+                    icon: _profileIcon(controller.displayConfig.profile),
+                    label: controller.displayConfig.profile.label,
+                    accent: scheme.primary,
+                    dropdown: true,
                     onTap: installing || controller.busy
                         ? null
                         : () async {
@@ -230,15 +231,11 @@ class DistroHeroCard extends StatelessWidget {
                           accent: scheme.brandInk(brand),
                         ),
                         const SizedBox(height: AppLayout.gridGap),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            minHeight: 6,
-                            color: brand,
-                            value: controller.progress > 0
-                                ? controller.progress
-                                : null,
-                          ),
+                        ExpressiveWavyLinearProgressBar(
+                          color: brand,
+                          value: controller.progress > 0
+                              ? controller.progress
+                              : null,
                         ),
                         const SizedBox(height: 8),
                         _StatusLine(text: controller.statusMessage),
@@ -283,13 +280,9 @@ class DistroHeroCard extends StatelessWidget {
                       icon: installing ||
                               controller.startingDesktop ||
                               controller.stoppingDesktop
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
+                          ? const ExpressiveLoadingIndicator(
+                              size: 20,
+                              color: Colors.white,
                             )
                           : Icon(running
                               ? Icons.stop_rounded
@@ -411,18 +404,35 @@ class DistroHeroCard extends StatelessWidget {
   }
 }
 
+IconData _deIcon(DesktopEnvironment de) => switch (de) {
+      DesktopEnvironment.openbox => Icons.bolt_rounded,
+      DesktopEnvironment.xfce4 => Icons.dashboard_customize_rounded,
+      DesktopEnvironment.lxqt => Icons.widgets_rounded,
+      DesktopEnvironment.plasmaMobile => Icons.auto_awesome_rounded,
+      DesktopEnvironment.phosh => Icons.smartphone_rounded,
+    };
+
+IconData _profileIcon(PerformanceProfile profile) => switch (profile) {
+      PerformanceProfile.auto => Icons.auto_mode_rounded,
+      PerformanceProfile.lite => Icons.eco_rounded,
+      PerformanceProfile.balanced => Icons.tune_rounded,
+      PerformanceProfile.performance => Icons.rocket_launch_rounded,
+    };
+
 class _MetaPill extends StatefulWidget {
   const _MetaPill({
     required this.icon,
     required this.label,
     required this.accent,
+    this.dropdown = false,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
   final Color accent;
-  final VoidCallback? onTap;
+  final bool dropdown;
+  final Future<void> Function()? onTap;
 
   @override
   State<_MetaPill> createState() => _MetaPillState();
@@ -430,47 +440,102 @@ class _MetaPill extends StatefulWidget {
 
 class _MetaPillState extends State<_MetaPill> {
   bool _pressed = false;
+  bool _open = false;
+
+  Future<void> _handleTap() async {
+    final cb = widget.onTap;
+    if (cb == null || _open) return;
+    setState(() => _open = true);
+    try {
+      await cb();
+    } finally {
+      if (mounted) setState(() => _open = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final motion = AppMotion.of(context);
-    final content = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    final interactive = widget.onTap != null;
+    final radius = BorderRadius.circular(999);
+    final bg = _open
+        ? Color.alphaBlend(
+            widget.accent.withValues(alpha: 0.20),
+            scheme.surface.withValues(alpha: 0.94),
+          )
+        : widget.dropdown && interactive
+            ? Color.alphaBlend(
+                widget.accent.withValues(alpha: 0.08),
+                scheme.surface.withValues(alpha: 0.88),
+              )
+            : scheme.surface.withValues(alpha: 0.84);
+    final border = _open
+        ? widget.accent.withValues(alpha: 0.65)
+        : scheme.outlineVariant.withValues(alpha: 0.40);
+
+    final content = AnimatedContainer(
+      duration: AppMotion.duration(context, const Duration(milliseconds: 180)),
+      padding: EdgeInsets.fromLTRB(
+        10,
+        6,
+        widget.dropdown ? 7 : 10,
+        6,
+      ),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.84),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.35),
-        ),
+        color: bg,
+        borderRadius: radius,
+        border: Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(widget.icon, size: 14, color: widget.accent),
-          const SizedBox(width: 5),
+          Icon(
+            widget.icon,
+            size: 15,
+            color: interactive || !widget.dropdown
+                ? widget.accent
+                : scheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
           Text(
             widget.label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
           ),
+          if (widget.dropdown) ...[
+            const SizedBox(width: 2),
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0.0,
+              duration:
+                  AppMotion.duration(context, const Duration(milliseconds: 200)),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: interactive
+                    ? scheme.onSurfaceVariant
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
         ],
       ),
     );
-    if (widget.onTap == null) return content;
+    if (!interactive) return content;
     return AnimatedScale(
       scale: motion && _pressed ? 0.94 : 1.0,
       duration:
           motion ? Duration(milliseconds: _pressed ? 90 : 180) : Duration.zero,
       curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: radius,
         onHighlightChanged: (v) {
           if (_pressed != v) setState(() => _pressed = v);
         },
-        onTap: widget.onTap,
+        onTap: _handleTap,
         child: content,
       ),
     );

@@ -36,6 +36,12 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(prefs.getString('themeMode'), 'dark');
+    await tester.tap(find.text('Emerald'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('colorPalette'), 'emerald');
+    await tester.scrollUntilVisible(find.text('Reduce resolution'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reduce resolution'));
     await tester.pumpAndSettle();
     expect(prefs.getBool('reduceResolution'), isTrue);

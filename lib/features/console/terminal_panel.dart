@@ -288,12 +288,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                             ? () => _start()
                             : null,
                         icon: closing
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
+                            ? const ExpressiveLoadingIndicator(size: 18)
                             : const Icon(Icons.terminal_rounded, size: 20),
                         label: Text(closing
                             ? 'Quitting…'
@@ -319,12 +314,9 @@ class _TerminalPanelState extends State<TerminalPanel> {
                       ? 'Close the admin shell'
                       : 'Close the current shell'),
               trailing: closing
-                  ? SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.error,
-                      ),
+                  ? ExpressiveLoadingIndicator(
+                      size: 18,
+                      color: colors.error,
                     )
                   : const Icon(Icons.chevron_right_rounded),
               onTap: closing ? null : _quit)

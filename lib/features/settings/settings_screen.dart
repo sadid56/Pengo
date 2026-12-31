@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/design_system/design.dart';
+import 'package:linux_mobile/design_system/theme.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/features/settings/widgets/display_input_section.dart';
 import 'package:linux_mobile/features/settings/widgets/settings_switch_row.dart';
@@ -71,6 +72,41 @@ class SettingsScreen extends StatelessWidget {
                         HapticFeedback.selectionClick();
                         controller.updateThemeMode(ThemeMode.dark);
                       },
+                    ),
+                  ],
+                ),
+              ),
+              const SectionDivider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Color scheme',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (var i = 0; i < AppColorPalette.values.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          _PaletteTile(
+                            palette: AppColorPalette.values[i],
+                            selected: controller.colorPalette ==
+                                AppColorPalette.values[i],
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              controller.updateColorPalette(
+                                AppColorPalette.values[i],
+                              );
+                            },
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -188,17 +224,27 @@ class SettingsScreen extends StatelessWidget {
             children: [
               AppActionRow(
                 icon: Icons.admin_panel_settings_rounded,
-                iconColor: scheme.primary,
+                iconColor: controller.snapshot.distroInstalled
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant.withValues(alpha: 0.45),
                 title: 'Desktop sudo password',
-                subtitle: controller.snapshot.sudoPasswordSet
-                    ? 'User: ${controller.snapshot.username} · Password protected'
-                    : 'User: ${controller.snapshot.username} · Passwordless · Tap to set',
+                subtitle: !controller.snapshot.distroInstalled
+                    ? 'Install a desktop first to set or update sudo password'
+                    : controller.snapshot.sudoPasswordSet
+                        ? 'User: ${controller.snapshot.username} · Password protected'
+                        : 'User: ${controller.snapshot.username} · Passwordless · Tap to set',
                 trailing: Icon(
-                  Icons.chevron_right_rounded,
+                  controller.snapshot.distroInstalled
+                      ? Icons.chevron_right_rounded
+                      : Icons.lock_outline_rounded,
                   size: 20,
-                  color: scheme.onSurfaceVariant,
+                  color: controller.snapshot.distroInstalled
+                      ? scheme.onSurfaceVariant
+                      : scheme.onSurfaceVariant.withValues(alpha: 0.45),
                 ),
-                onTap: () => showSudoPasswordDialog(context, controller),
+                onTap: controller.snapshot.distroInstalled
+                    ? () => showSudoPasswordDialog(context, controller)
+                    : null,
               ),
               const SectionDivider(),
               SettingsSwitchRow(
@@ -295,6 +341,89 @@ class SettingsScreen extends StatelessWidget {
     Clipboard.setData(const ClipboardData(text: _phantomFixCommand));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('ADB command copied')),
+    );
+  }
+}
+
+class _PaletteTile extends StatelessWidget {
+  const _PaletteTile({
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppColorPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final swatch = isDark ? palette.previewAccent : palette.seed;
+
+    return Expanded(
+      child: Material(
+        color: selected
+            ? scheme.primaryContainer.withValues(alpha: 0.7)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: AppLayout.control,
+        child: InkWell(
+          borderRadius: AppLayout.control,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              borderRadius: AppLayout.control,
+              border: Border.all(
+                color: selected ? scheme.primary : scheme.subtleBorder,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [swatch, palette.seed],
+                    ),
+                    border: Border.all(
+                      color: scheme.surface,
+                      width: 2,
+                    ),
+                  ),
+                  child: selected
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: isDark ? palette.darkSurface : Colors.white,
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  palette.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

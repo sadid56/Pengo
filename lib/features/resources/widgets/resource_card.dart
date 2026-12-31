@@ -108,63 +108,48 @@ class ResourceGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final target = (percent ?? 0).clamp(0.0, 100.0).toDouble();
-    final duration = AppMotion.duration(
-      context,
-      const Duration(milliseconds: 350),
-    );
+    final pctLabel = percent == null
+        ? '—'
+        : target > 0 && target < 1
+            ? '<1%'
+            : '${target.round()}%';
 
     return Column(
       children: [
-        SizedBox(
-          width: 72,
-          height: 72,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: target),
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) => Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.expand(
-                  child: CircularProgressIndicator(
-                    value: value / 100,
-                    strokeWidth: 7,
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    color: color,
-                  ),
-                ),
-                Text(
-                  percent == null
-                      ? '—'
-                      : target > 0 && target < 1
-                          ? '<1%'
-                          : '${value.round()}%',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-              ],
+        ExpressiveWavyCircularProgress(
+          value: percent == null ? 0.0 : target / 100.0,
+          size: 86,
+          strokeWidth: 5.5,
+          amplitude: 2.3,
+          waves: 11,
+          color: color,
+          child: Text(
+            pctLabel,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: scheme.onSurface,
             ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         if (caption != null)
           Text(
             caption!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
       ],
     );

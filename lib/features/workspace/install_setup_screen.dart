@@ -3,9 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
-import 'package:linux_mobile/features/workspace/widgets/desktop_preview.dart';
-import 'package:linux_mobile/features/workspace/widgets/distro_landscape.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
 
 final _validUser = RegExp(r'^[a-z_][a-z0-9_-]{0,31}$');
@@ -14,10 +11,12 @@ Future<bool> openInstallSetupPage(
   BuildContext context,
   LinuxController controller,
 ) async {
-  final result = await Navigator.of(context).push<bool>(
-    MaterialPageRoute<bool>(
-      builder: (_) => InstallSetupScreen(controller: controller),
-    ),
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => InstallSetupScreen(controller: controller),
   );
   return result == true;
 }
@@ -88,191 +87,177 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
     final theme = Theme.of(context);
     final brand = DistroLogo.brandColorFor(profile.id);
     final previewUser = _normalizedUser;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Set up ${profile.name}'),
-      ),
-      body: ListView(
-        padding: AppLayout.page,
-        children: [
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: DistroBanner(
-              distroId: profile.id,
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    DistroLogo(distroId: profile.id, size: 52),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            profile.name,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${de.label} · ${profile.versionLabel}',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: brand.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '${snapshot.archAbi} · Pre-built image',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: scheme.brandInk(brand),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppLayout.gutter,
+          4,
+          AppLayout.gutter,
+          20 + bottomInset,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                DistroLogo(distroId: profile.id, size: 44),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Set up ${profile.name}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    DesktopPreview(desktop: de),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        '${de.label} · ${profile.versionLabel} · ${snapshot.archAbi}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _userCtrl,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() => _userError = null),
+              decoration: InputDecoration(
+                labelText: 'Username',
+                hintText: 'mobile',
+                helperText: 'Home directory: /home/$previewUser',
+                errorText: _userError,
+                prefixIcon: const Icon(Icons.person_outline_rounded),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _passCtrl,
+              obscureText: _obscurePass,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _continue(),
+              decoration: InputDecoration(
+                labelText: 'Sudo password (optional)',
+                hintText: 'Leave empty for passwordless sudo',
+                helperText: 'Used for sudo commands inside desktop terminals',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _obscurePass = !_obscurePass),
+                  icon: Icon(
+                    _obscurePass
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  tooltip: _obscurePass ? 'Show password' : 'Hide password',
                 ),
               ),
             ),
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Linux account'),
-          SectionCard(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: TextField(
-                  controller: _userCtrl,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() => _userError = null),
-                  decoration: InputDecoration(
-                    labelText: 'Username',
-                    hintText: 'mobile',
-                    helperText: 'Home directory: /home/$previewUser',
-                    errorText: _userError,
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _SetupChip(
+                  icon: Icons.folder_shared_rounded,
+                  label: controller.displayConfig.shareStorage
+                      ? '~/Android shared'
+                      : 'Isolated storage',
+                ),
+                _SetupChip(
+                  icon: Icons.memory_rounded,
+                  label: snapshot.adrenoGpu &&
+                          controller.displayConfig.gpuAcceleration
+                      ? 'Adreno GPU'
+                      : 'Software rendering',
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 50),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed:
+                      _saving ? null : () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: AppLayout.gridGap),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      backgroundColor: brand,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: brand.withValues(alpha: 0.72),
+                      disabledForegroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: _saving ? null : _continue,
+                    icon: _saving
+                        ? const ExpressiveLoadingIndicator(
+                            size: 20,
+                            color: Colors.white,
+                          )
+                        : const Icon(Icons.download_rounded),
+                    label: Text(
+                      _saving ? 'Starting…' : 'Continue',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-              ),
-              const SectionDivider(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: TextField(
-                  controller: _passCtrl,
-                  obscureText: _obscurePass,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _continue(),
-                  decoration: InputDecoration(
-                    labelText: 'Sudo password (optional)',
-                    hintText: 'Leave empty for passwordless sudo',
-                    helperText:
-                        'Used when running sudo commands inside desktop terminals',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      onPressed: () =>
-                          setState(() => _obscurePass = !_obscurePass),
-                      icon: Icon(
-                        _obscurePass
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                      tooltip: _obscurePass ? 'Show password' : 'Hide password',
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SetupChip extends StatelessWidget {
+  const _SetupChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.subtleBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
-          ),
-          AppLayout.sectionGap,
-          const SectionHeading('Configuration'),
-          SectionCard(
-            children: [
-              AppActionRow(
-                icon: Icons.desktop_windows_rounded,
-                iconColor: brand,
-                title: 'Desktop environment',
-                subtitle: '${profile.name} · ${de.label}',
-                trailing: const SizedBox.shrink(),
-              ),
-              const SectionDivider(),
-              AppActionRow(
-                icon: Icons.folder_shared_rounded,
-                iconColor: scheme.secondary,
-                title: 'Storage & files',
-                subtitle: controller.displayConfig.shareStorage
-                    ? '/home/$previewUser with ~/Android shared folder'
-                    : '/home/$previewUser (isolated container storage)',
-                trailing: const SizedBox.shrink(),
-              ),
-              const SectionDivider(),
-              AppActionRow(
-                icon: Icons.memory_rounded,
-                iconColor: scheme.tertiary,
-                title: 'Display & graphics',
-                subtitle: snapshot.adrenoGpu &&
-                        controller.displayConfig.gpuAcceleration
-                    ? 'Embedded X11 · Adreno GPU (Turnip + Zink)'
-                    : 'Embedded X11 · CPU software rendering',
-                trailing: const SizedBox.shrink(),
-              ),
-            ],
           ),
         ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              backgroundColor: brand,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: brand.withValues(alpha: 0.72),
-              disabledForegroundColor: Colors.white,
-              shape: const StadiumBorder(),
-            ),
-            onPressed: _saving ? null : _continue,
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.download_rounded),
-            label: Text(
-              _saving ? 'Starting…' : 'Continue',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
       ),
     );
   }

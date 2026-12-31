@@ -13,6 +13,8 @@ class DistroCard extends StatefulWidget {
     required this.version,
     required this.enabled,
     required this.onTap,
+    this.isFirst = false,
+    this.isLast = false,
   });
 
   final DistroProfile distro;
@@ -21,6 +23,8 @@ class DistroCard extends StatefulWidget {
   final String version;
   final bool enabled;
   final VoidCallback onTap;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   State<DistroCard> createState() => _DistroCardState();
@@ -28,10 +32,9 @@ class DistroCard extends StatefulWidget {
 
 class _DistroCardState extends State<DistroCard>
     with SingleTickerProviderStateMixin {
-  bool _pressed = false;
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 420),
+    duration: const Duration(milliseconds: 360),
   );
 
   @override
@@ -52,125 +55,125 @@ class _DistroCardState extends State<DistroCard>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final motion = AppMotion.of(context);
     final id = widget.distro.id;
-    final accent = scheme.brandInk(widget.brand);
-    final radius = BorderRadius.circular(18);
+    const outer = Radius.circular(22);
+    const inner = Radius.circular(6);
+    final radius = BorderRadius.vertical(
+      top: widget.isFirst ? outer : inner,
+      bottom: widget.isLast ? outer : inner,
+    );
 
-    return AnimatedScale(
-      scale: motion && _pressed ? 0.96 : 1.0,
-      duration:
-          motion ? Duration(milliseconds: _pressed ? 90 : 180) : Duration.zero,
-      curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
-      child: AnimatedContainer(
-        duration:
-            AppMotion.duration(context, const Duration(milliseconds: 220)),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          gradient: widget.isActive
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    widget.brand.withValues(alpha: isDark ? 0.22 : 0.14),
-                    widget.brand.withValues(alpha: isDark ? 0.08 : 0.04),
-                  ],
-                )
+    final bg = widget.isActive
+        ? scheme.secondaryContainer
+        : scheme.surfaceContainerLow;
+    final titleColor =
+        widget.isActive ? scheme.onSecondaryContainer : scheme.onSurface;
+    final subtitleColor = widget.isActive
+        ? scheme.onSecondaryContainer.withValues(alpha: 0.78)
+        : scheme.onSurfaceVariant;
+
+    return AnimatedContainer(
+      duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: radius,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.enabled
+              ? () {
+                  if (motion) _anim.forward(from: 0);
+                  widget.onTap();
+                }
               : null,
-          color: widget.isActive ? null : scheme.surfaceContainerLow,
-          borderRadius: radius,
-          border: Border.all(
-            color: widget.isActive
-                ? widget.brand.withValues(alpha: isDark ? 0.65 : 0.50)
-                : scheme.outlineVariant.withValues(alpha: 0.38),
-            width: widget.isActive ? 1.5 : 1.0,
-          ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            borderRadius: radius,
-            splashColor: widget.brand.withValues(alpha: 0.14),
-            highlightColor: widget.brand.withValues(alpha: 0.06),
-            onHighlightChanged: (v) {
-              if (widget.enabled && _pressed != v) setState(() => _pressed = v);
-            },
-            onTap: widget.enabled
-                ? () {
-                    if (motion) _anim.forward(from: 0);
-                    widget.onTap();
-                  }
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: Row(
-                children: [
-                  AnimatedBuilder(
-                    animation: _anim,
-                    child: DistroLogo(
-                      distroId: id,
-                      size: 42,
-                      highlighted: widget.isActive,
-                    ),
-                    builder: (context, child) {
-                      final t = _anim.value;
-                      if (!motion || t == 0 || t == 1) return child!;
-                      final pop = Curves.easeOutBack.transform(
-                        t < 0.45 ? t / 0.45 : (1 - t) / 0.55,
-                      );
-                      return Transform.scale(
-                        scale: 1 + pop * 0.12,
-                        child: child,
-                      );
-                    },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                AnimatedBuilder(
+                  animation: _anim,
+                  child: DistroLogo(
+                    distroId: id,
+                    size: 40,
+                    highlighted: widget.isActive,
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.distro.shortName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.1,
-                            color: widget.isActive ? accent : scheme.onSurface,
-                          ),
+                  builder: (context, child) {
+                    final t = _anim.value;
+                    if (!motion || t == 0 || t == 1) return child!;
+                    final pop = Curves.easeOutBack.transform(
+                      t < 0.45 ? t / 0.45 : (1 - t) / 0.55,
+                    );
+                    return Transform.scale(
+                      scale: 1 + pop * 0.1,
+                      child: child,
+                    );
+                  },
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.distro.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          widget.version,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${widget.version} · ${widget.distro.tagline}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: subtitleColor,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                AnimatedContainer(
+                  duration: AppMotion.duration(
+                    context,
+                    const Duration(milliseconds: 200),
+                  ),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: widget.isActive ? scheme.primary : Colors.transparent,
+                    border: Border.all(
+                      color: widget.isActive
+                          ? scheme.primary
+                          : scheme.outlineVariant,
+                      width: 1.8,
                     ),
                   ),
-                  AnimatedScale(
+                  child: AnimatedScale(
                     scale: widget.isActive ? 1.0 : 0.0,
                     duration: AppMotion.duration(
                       context,
-                      const Duration(milliseconds: 220),
+                      const Duration(milliseconds: 200),
                     ),
                     curve: Curves.easeOutBack,
-                    child: widget.isActive
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            size: 18,
-                            color: accent,
-                          )
-                        : const SizedBox.shrink(),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: scheme.onPrimary,
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

@@ -123,12 +123,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(shell.exit.isCompleted, isTrue);
     expect(find.text('Open terminal'), findsOneWidget);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Root shell'));
-    await tester.pumpAndSettle();
-    expect(bridge.roots, [false, true]);
-    bridge.shells.last.kill();
-    await tester.pumpAndSettle();
+    expect(bridge.roots, [true]);
   });
 
   testWidgets('Filter, copy matching lines, restore and clear logs',

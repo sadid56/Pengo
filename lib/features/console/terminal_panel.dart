@@ -10,19 +10,22 @@ import 'package:linux_mobile/core/services/terminal_session.dart';
 import 'package:linux_mobile/design_system/sections.dart';
 
 class TerminalPanel extends StatefulWidget {
-  const TerminalPanel(
-      {super.key,
-      required this.session,
-      required this.name,
-      required this.distroId,
-      required this.active,
-      required this.canStart,
-      required this.showLogs});
+  const TerminalPanel({
+    super.key,
+    required this.session,
+    required this.name,
+    required this.distroId,
+    required this.active,
+    required this.canStart,
+    required this.showLogs,
+    this.onRunQuickCommand,
+  });
   final TerminalSession session;
   final String name, distroId;
   final bool active;
   final bool canStart;
   final VoidCallback showLogs;
+  final ValueChanged<String>? onRunQuickCommand;
 
   @override
   State<TerminalPanel> createState() => _TerminalPanelState();
@@ -147,17 +150,42 @@ class _TerminalPanelState extends State<TerminalPanel> {
                             label: 'Logs', onPressed: widget.showLogs),
                     ],
                   ),
-                  body: !hasOutput
-                      ? _launcher(session)
-                      : LayoutBuilder(builder: (context, constraints) {
-                          final compact = constraints.maxHeight < 260;
-                          return Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                  AppLayout.gutter,
-                                  compact ? 0 : AppLayout.pageTop,
-                                  AppLayout.gutter,
-                                  compact ? 4 : 12),
-                              child: Column(children: [
+                  body: AnimatedSwitcher(
+                    duration: AppMotion.duration(
+                      context,
+                      const Duration(milliseconds: 240),
+                    ),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      final isTerminal =
+                          child.key == const ValueKey('terminal-live');
+                      final offset = Tween<Offset>(
+                        begin: Offset(isTerminal ? 0.10 : -0.10, 0),
+                        end: Offset.zero,
+                      ).animate(animation);
+                      return SlideTransition(
+                        position: offset,
+                        child: FadeTransition(opacity: animation, child: child),
+                      );
+                    },
+                    child: !hasOutput
+                        ? KeyedSubtree(
+                            key: const ValueKey('terminal-home'),
+                            child: _launcher(session),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey('terminal-live'),
+                            child: LayoutBuilder(
+                                builder: (context, constraints) {
+                              final compact = constraints.maxHeight < 260;
+                              return Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                      AppLayout.gutter,
+                                      compact ? 0 : AppLayout.pageTop,
+                                      AppLayout.gutter,
+                                      compact ? 4 : 12),
+                                  child: Column(children: [
                                 Expanded(
                                     child: Card(
                                         clipBehavior: Clip.antiAlias,
@@ -244,16 +272,23 @@ class _TerminalPanelState extends State<TerminalPanel> {
                                             _startButtons(session),
                                           ])),
                               ]));
-                        })));
+                        })),
+                  )));
         });
   }
 
-  void _start({bool root = false}) {
+  void _start() {
     setState(() => _home = false);
     if (widget.session.running) return;
     _selection.clearSelection();
-    widget.session.start(asRoot: root);
+    widget.session.start(asRoot: true);
   }
+
+  String _updateCommandForDistro() => switch (widget.distroId) {
+        'arch' => 'pacman -Syu --noconfirm',
+        'fedora' => 'dnf upgrade -y',
+        _ => 'apt-get update && apt-get upgrade -y',
+      };
 
   Widget _launcher(TerminalSession session) {
     final theme = Theme.of(context);
@@ -278,63 +313,94 @@ class _TerminalPanelState extends State<TerminalPanel> {
                             Text('Terminal',
                                 style: theme.textTheme.titleLarge
                                     ?.copyWith(fontWeight: FontWeight.w800)),
-                            Text(widget.name,
-                                style: theme.textTheme.bodyMedium),
+                            Text('${widget.name} · Root shell',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant)),
                           ])),
                     ]),
-                    const SizedBox(height: 28),
-                    FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          shape: const StadiumBorder(),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(50),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              backgroundColor: colors.primary,
+                              foregroundColor: colors.onPrimary,
+                              disabledBackgroundColor:
+                                  colors.primary.withValues(alpha: 0.72),
+                              disabledForegroundColor: colors.onPrimary,
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: !closing && (enabled || session.running)
+                                ? () {
+                                    HapticFeedback.mediumImpact();
+                                    _start();
+                                  }
+                                : null,
+                            icon: closing
+                                ? ExpressiveLoadingIndicator(
+                                    size: 18,
+                                    color: colors.onPrimary,
+                                  )
+                                : Icon(
+                                    session.running
+                                        ? Icons.play_arrow_rounded
+                                        : Icons.terminal_rounded,
+                                    size: 20,
+                                  ),
+                            label: Text(
+                              closing
+                                  ? 'Quitting…'
+                                  : session.running
+                                      ? 'Resume terminal'
+                                      : session.starting
+                                          ? 'Opening…'
+                                          : 'Open terminal',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ),
-                        onPressed: !closing && (enabled || session.running)
-                            ? () => _start()
-                            : null,
-                        icon: closing
-                            ? ExpressiveLoadingIndicator(
-                                size: 18,
-                                color: colors.onPrimary,
-                              )
-                            : const Icon(Icons.terminal_rounded, size: 20),
-                        label: Text(closing
-                            ? 'Quitting…'
-                            : session.running
-                                ? 'Resume terminal'
-                                : session.starting
-                                    ? 'Opening…'
-                                    : 'Open terminal')),
+                        const SizedBox(width: AppLayout.gridGap),
+                        IconButton.filledTonal(
+                          onPressed: widget.showLogs,
+                          tooltip: 'Session logs',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: AppLayout.control,
+                            ),
+                          ),
+                          icon: const Icon(Icons.article_outlined),
+                        ),
+                      ],
+                    ),
                   ]))),
       AppLayout.sectionGap,
       const SectionHeading('Tools'),
       SectionCard(children: [
-        if (session.running || closing)
+        if (session.running || closing) ...[
           AppActionRow(
               icon: Icons.stop_circle_outlined,
               iconColor: colors.error,
-              title: closing
-                  ? (session.root ? 'Quitting root shell…' : 'Quitting…')
-                  : (session.root ? 'Quit root shell' : 'Quit terminal'),
+              title: closing ? 'Quitting terminal…' : 'Quit terminal',
               subtitle: closing
                   ? 'Closing running processes'
-                  : (session.root
-                      ? 'Close the admin shell'
-                      : 'Close the current shell'),
+                  : 'Close the current shell',
               trailing: closing
                   ? ExpressiveLoadingIndicator(
                       size: 18,
                       color: colors.error,
                     )
                   : const Icon(Icons.chevron_right_rounded),
-              onTap: closing ? null : _quit)
-        else
-          AppActionRow(
-              icon: Icons.admin_panel_settings_outlined,
-              iconColor: colors.warning,
-              title: 'Root shell',
-              subtitle: 'Run admin commands as root',
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: enabled ? () => _start(root: true) : null),
-        const SectionDivider(),
+              onTap: closing ? null : _quit),
+          const SectionDivider(),
+        ],
         AppActionRow(
             icon: Icons.article_outlined,
             iconColor: colors.primary,
@@ -342,6 +408,29 @@ class _TerminalPanelState extends State<TerminalPanel> {
             subtitle: 'Setup, errors, and desktop output',
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: widget.showLogs),
+        if (widget.onRunQuickCommand != null) ...[
+          const SectionDivider(),
+          AppActionRow(
+              icon: Icons.system_update_alt_rounded,
+              iconColor: colors.success,
+              title: 'Update packages',
+              subtitle: _updateCommandForDistro(),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: enabled
+                  ? () => widget.onRunQuickCommand!(_updateCommandForDistro())
+                  : null),
+          const SectionDivider(),
+          AppActionRow(
+              icon: Icons.monitor_heart_outlined,
+              iconColor: colors.tertiary,
+              title: 'System info',
+              subtitle: 'Kernel, memory, and disk usage',
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: enabled
+                  ? () => widget.onRunQuickCommand!(
+                      'uname -a && free -h && df -h /')
+                  : null),
+        ],
       ]),
       AppLayout.sectionGap,
       const SectionHeading('Keyboard shortcuts'),
@@ -371,10 +460,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
   Widget _startButtons(TerminalSession session) =>
       Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
         FilledButton(
-            onPressed: widget.canStart ? () => _start() : null,
+            style: FilledButton.styleFrom(shape: const StadiumBorder()),
+            onPressed: widget.canStart ? _start : null,
             child: const Text('Open terminal')),
-        TextButton(
-            onPressed: widget.canStart ? () => _start(root: true) : null,
-            child: const Text('Root shell')),
       ]);
 }

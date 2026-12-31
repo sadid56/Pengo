@@ -19,11 +19,13 @@ class WorkspaceScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onOpenConsole,
+    this.onOpenLogs,
     this.onOpenSettings,
   });
 
   final LinuxController controller;
   final VoidCallback onOpenConsole;
+  final VoidCallback? onOpenLogs;
   final VoidCallback? onOpenSettings;
 
   @override
@@ -55,7 +57,7 @@ class WorkspaceScreen extends StatelessWidget {
                       : () => showAppsInstallerSheet(
                             context,
                             controller,
-                            onOpenConsole: onOpenConsole,
+                            onOpenConsole: onOpenLogs ?? onOpenConsole,
                           ),
                   icon: const Icon(Icons.apps_rounded),
                   tooltip: 'Install Linux apps',

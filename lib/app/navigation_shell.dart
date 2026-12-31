@@ -21,6 +21,7 @@ class NavigationShell extends StatefulWidget {
 
 class _NavigationShellState extends State<NavigationShell> {
   int _logRequest = 0;
+  int _terminalRequest = 0;
   int _selectedIndex = 0;
   late final PageController _pageController;
 
@@ -42,6 +43,15 @@ class _NavigationShellState extends State<NavigationShell> {
       WorkspaceScreen(
         controller: widget.controller,
         onOpenConsole: () {
+          if (widget.controller.snapshot.distroInstalled &&
+              !widget.controller.isInstalling) {
+            _terminalRequest++;
+          } else {
+            _logRequest++;
+          }
+          _selectTab(2);
+        },
+        onOpenLogs: () {
           _logRequest++;
           _selectTab(2);
         },
@@ -53,6 +63,7 @@ class _NavigationShellState extends State<NavigationShell> {
       ),
       ConsoleScreen(
         logRequest: _logRequest,
+        terminalRequest: _terminalRequest,
         controller: widget.controller,
         active: _selectedIndex == 2,
       ),

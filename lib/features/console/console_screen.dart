@@ -8,15 +8,18 @@ import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/design_system/desktop_header.dart';
 
 class ConsoleScreen extends StatefulWidget {
-  const ConsoleScreen(
-      {super.key,
-      required this.controller,
-      this.active = false,
-      this.logRequest = 0});
+  const ConsoleScreen({
+    super.key,
+    required this.controller,
+    this.active = false,
+    this.logRequest = 0,
+    this.terminalRequest = 0,
+  });
 
   final LinuxController controller;
   final bool active;
   final int logRequest;
+  final int terminalRequest;
 
   @override
   State<ConsoleScreen> createState() => _ConsoleScreenState();
@@ -49,6 +52,9 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   void didUpdateWidget(covariant ConsoleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.logRequest != widget.logRequest) _logsVisible = true;
+    if (oldWidget.terminalRequest != widget.terminalRequest) {
+      _logsVisible = false;
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.logVersion.removeListener(_onLog);
       widget.controller.logVersion.addListener(_onLog);
@@ -134,25 +140,59 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   }
 
   Widget _buildBody(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final controller = widget.controller;
-    if (!_logsVisible &&
+    final showTerminal = !_logsVisible &&
         controller.snapshot.distroInstalled &&
         !controller.isInstalling &&
-        controller.removingDistroId != controller.activeContainerId) {
-      return TerminalPanel(
-          key: ValueKey(controller.activeContainerId),
-          session: controller.terminal,
-          distroId: controller.activeProfile.id,
-          name:
-              '${controller.activeProfile.shortName} · ${controller.displayConfig.desktopEnvironment.label}',
-          active: widget.active,
-          canStart: !controller.busy,
-          showLogs: () {
-            setState(() => _logsVisible = true);
-            _follow();
-          });
-    }
+        controller.removingDistroId != controller.activeContainerId;
+
+    return AnimatedSwitcher(
+      duration: AppMotion.duration(
+        context,
+        const Duration(milliseconds: 240),
+      ),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final isLogs = child.key == const ValueKey('console-logs');
+        final offset = Tween<Offset>(
+          begin: Offset(isLogs ? 0.10 : -0.10, 0),
+          end: Offset.zero,
+        ).animate(animation);
+        return SlideTransition(
+          position: offset,
+          child: FadeTransition(opacity: animation, child: child),
+        );
+      },
+      child: showTerminal
+          ? TerminalPanel(
+              key: ValueKey('terminal-${controller.activeContainerId}'),
+              session: controller.terminal,
+              distroId: controller.activeProfile.id,
+              name:
+                  '${controller.activeProfile.shortName} · ${controller.displayConfig.desktopEnvironment.label}',
+              active: widget.active,
+              canStart: !controller.busy,
+              showLogs: () {
+                setState(() => _logsVisible = true);
+                _follow();
+              },
+              onRunQuickCommand: (cmd) {
+                setState(() => _logsVisible = true);
+                _follow();
+                _run(cmd);
+              },
+            )
+          : KeyedSubtree(
+              key: const ValueKey('console-logs'),
+              child: _buildLogsView(context),
+            ),
+    );
+  }
+
+  Widget _buildLogsView(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final controller = widget.controller;
     final logs = controller.logs;
     final lines = _query.isEmpty
         ? logs

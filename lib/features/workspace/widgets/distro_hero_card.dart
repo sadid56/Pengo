@@ -367,7 +367,9 @@ class DistroHeroCard extends StatelessWidget {
                   if (!installing)
                     IconButton.filledTonal(
                       onPressed: onOpenConsole,
-                      tooltip: 'View logs',
+                      tooltip: snapshot.distroInstalled
+                          ? 'Open terminal'
+                          : 'View logs',
                       style: IconButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         shape: const RoundedRectangleBorder(

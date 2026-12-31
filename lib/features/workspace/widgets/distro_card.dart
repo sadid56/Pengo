@@ -15,6 +15,7 @@ class DistroCard extends StatelessWidget {
     required this.onTap,
     this.isFirst = false,
     this.isLast = false,
+    this.downloadProgress,
   });
 
   final DistroProfile distro;
@@ -25,6 +26,7 @@ class DistroCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool isFirst;
   final bool isLast;
+  final double? downloadProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -95,25 +97,46 @@ class DistroCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isActive ? scheme.primary : Colors.transparent,
-                    border: Border.all(
-                      color: isActive ? scheme.primary : scheme.outlineVariant,
-                      width: 1.8,
-                    ),
-                  ),
-                  child: isActive
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: scheme.onPrimary,
+                if (downloadProgress != null)
+                  downloadProgress! > 0
+                      ? ExpressiveWavyCircularProgress(
+                          value: downloadProgress!,
+                          size: 28,
+                          strokeWidth: 2.6,
+                          amplitude: 1.0,
+                          waves: 8,
+                          color: scheme.primary,
+                          child: Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 13,
+                            color: scheme.primary,
+                          ),
                         )
-                      : null,
-                ),
+                      : ExpressiveLoadingIndicator(
+                          size: 22,
+                          color: scheme.primary,
+                        )
+                else
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isActive ? scheme.primary : Colors.transparent,
+                      border: Border.all(
+                        color:
+                            isActive ? scheme.primary : scheme.outlineVariant,
+                        width: 1.8,
+                      ),
+                    ),
+                    child: isActive
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: scheme.onPrimary,
+                          )
+                        : null,
+                  ),
               ],
             ),
           ),

@@ -15,6 +15,7 @@ import dev.linuxmobile.app.display.PhoshControls
 import dev.linuxmobile.app.distros.DistroSpec
 import dev.linuxmobile.app.service.LinuxSessionService
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import dev.linuxmobile.app.DesktopApplication
@@ -30,16 +31,14 @@ class LinuxEngine private constructor(private val context: Context) {
 
     // Keep blocking child output drains separate from metrics and installation work.
     private val executor = Executors.newFixedThreadPool(if (lowMemoryDevice) 3 else 5)
+    private val installPool = Executors.newFixedThreadPool(if (lowMemoryDevice) 2 else 4)
     private val drains = Executors.newFixedThreadPool(if (lowMemoryDevice) 8 else 14)
     private val sessions = Executors.newSingleThreadExecutor()
     private val builder = ProotCommandBuilder(context)
     private val sudoBridge = SudoBridge(context, builder, drains)
     private val statsCollector = SystemStatsCollector(context, executor)
-    private val installer = RootfsInstaller(context, builder) { stage, value, message ->
-        installStage = stage
-        installProgress = value
-        installMessage = message
-    }
+    // Used for stateless helpers (isInstalled, distroDir, remove, hasPartialInstall).
+    private val installer = RootfsInstaller(context, builder)
 
     @Volatile
     private var wmProcess: Process? = null
@@ -65,19 +64,16 @@ class LinuxEngine private constructor(private val context: Context) {
     @Volatile
     private var activeAppName: String? = null
 
-    @Volatile
-    private var installingId: String? = null
-    private val installInProgress get() = installingId != null
-    private var clearCancelledInstall = false
+    private class ActiveInstall(
+        val installer: RootfsInstaller,
+        @Volatile var stage: String = "downloading",
+        @Volatile var progress: Double = 0.0,
+        @Volatile var message: String = "",
+        @Volatile var cancelled: Boolean = false,
+    )
 
-    @Volatile
-    private var installStage: String? = null
-
-    @Volatile
-    private var installProgress: Double = 0.0
-
-    @Volatile
-    private var installMessage: String? = null
+    private val activeInstalls = ConcurrentHashMap<String, ActiveInstall>()
+    private val installInProgress get() = activeInstalls.isNotEmpty()
 
     fun getSystemStatsAsync(onResult: (Map<String, Any?>) -> Unit) {
         executor.execute {
@@ -99,7 +95,8 @@ class LinuxEngine private constructor(private val context: Context) {
     fun snapshot(distroId: String): Map<String, Any?> {
         val missing = builder.missingBinaries()
         val owner = runningContainerId?.takeIf { isSessionRunning() }
-        val inProgress = installingId == distroId
+        val active = activeInstalls[distroId]
+        val inProgress = active != null
         return mapOf(
             "lowMemoryDevice" to lowMemoryDevice,
             "nativeReady" to (Build.VERSION.SDK_INT >= 29 && listOf(
@@ -112,9 +109,9 @@ class LinuxEngine private constructor(private val context: Context) {
             "installInProgress" to inProgress,
             "installResumable" to installer.hasPartialInstall(distroId),
             "rootfsExtracted" to installer.isExtracted(distroId),
-            "installStage" to if (inProgress) installStage else null,
-            "installProgress" to if (inProgress) installProgress else 0.0,
-            "installMessage" to if (inProgress) installMessage else null,
+            "installStage" to active?.stage,
+            "installProgress" to (active?.progress ?: 0.0),
+            "installMessage" to active?.message,
             "sessionRunning" to (owner == distroId),
             "runningContainerId" to owner,
             "activeAppName" to activeAppName?.takeIf { owner == distroId },
@@ -163,24 +160,32 @@ class LinuxEngine private constructor(private val context: Context) {
             onComplete(Result.success(Unit))
             return
         }
-        synchronized(this) {
-            if (installInProgress) {
-                onComplete(Result.failure(IllegalStateException("Installation already in progress")))
-                return
-            }
-            installer.begin(distroId)
-            installingId = distroId
-            clearCancelledInstall = false
+        lateinit var slot: ActiveInstall
+        val jobInstaller = RootfsInstaller(context, builder) { stage, value, message ->
+            slot.stage = stage
+            slot.progress = value
+            slot.message = message
         }
-        installStage = "downloading"
-        installProgress = 0.0
-        installMessage = "Preparing $label installation..."
-        startForegroundService("Installing $label...")
-        executor.execute {
+        jobInstaller.begin(distroId)
+        slot = ActiveInstall(
+            installer = jobInstaller,
+            stage = "downloading",
+            progress = 0.0,
+            message = "Preparing $label installation...",
+        )
+        if (activeInstalls.putIfAbsent(distroId, slot) != null) {
+            onComplete(Result.failure(IllegalStateException("$label is already installing")))
+            return
+        }
+        val activeCount = activeInstalls.size
+        startForegroundService(
+            if (activeCount > 1) "Installing $activeCount desktops..." else "Installing $label...",
+        )
+        installPool.execute {
             var outcome: Result<Unit> = Result.success(Unit)
             var succeeded = false
             try {
-                installer.install(distroId, rootfsUrl)
+                jobInstaller.install(distroId, rootfsUrl)
                 statsCollector.invalidateStorage()
                 succeeded = true
             } catch (t: Throwable) {
@@ -189,24 +194,16 @@ class LinuxEngine private constructor(private val context: Context) {
                 LogBus.progress(distroId, "error", 0.0, message)
                 outcome = Result.failure(t)
             } finally {
-                if (!isSessionRunning()) stopForegroundService()
-                // Finish writing before cleanup and keep the slot locked until it is safe to retry.
-                val clear = synchronized(this) {
-                    val requested = clearCancelledInstall
-                    clearCancelledInstall = false
-                    if (!requested) installingId = null
-                    requested
-                }
-                if (clear) {
+                val wasCancelled = slot.cancelled
+                if (wasCancelled) {
                     runCatching {
-                        installer.remove(distroId)
+                        jobInstaller.remove(distroId)
                         File(context.filesDir, "downloads").listFiles()?.filter {
                             it.name.startsWith("$distroId-rootfs.")
                         }?.forEach { it.delete() }
                         statsCollector.invalidateStorage()
                     }.onFailure { LogBus.log(distroId, "[cancel] ${it.message}") }
                     outcome = Result.failure(IllegalStateException("Installation cancelled"))
-                    installingId = null
                 } else if (succeeded) {
                     val deSuffix = distroId.substringAfter('-', "")
                     val deName = when (deSuffix) {
@@ -223,6 +220,10 @@ class LinuxEngine private constructor(private val context: Context) {
                         title = "$fullName ready",
                         body = "Installation complete. Open Pengo to start your desktop.",
                     )
+                }
+                activeInstalls.remove(distroId, slot)
+                if (activeInstalls.isEmpty() && !isSessionRunning()) {
+                    stopForegroundService()
                 }
                 LogBus.stateChanged()
             }
@@ -625,15 +626,18 @@ class LinuxEngine private constructor(private val context: Context) {
     fun shutdown() {
         stopSession()
         sessions.execute { guests.stop(); stopX11() }
-        installer.cancel()
+        for (slot in activeInstalls.values) {
+            slot.cancelled = true
+            slot.installer.cancel()
+        }
     }
 
-    @Synchronized
     fun cancelInstall(distroId: String) {
-        if (installingId != distroId || clearCancelledInstall) return
-        clearCancelledInstall = true
-        installMessage = "Cancelling setup…"
-        installer.cancel()
+        val slot = activeInstalls[distroId] ?: return
+        if (slot.cancelled) return
+        slot.cancelled = true
+        slot.message = "Cancelling setup…"
+        slot.installer.cancel()
         LogBus.log(distroId, "Cancelling setup for $distroId")
         LogBus.stateChanged()
     }

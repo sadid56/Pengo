@@ -251,6 +251,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                             fontSize: 15,
                             color: scheme.onSurfaceVariant,
                           ),
+                          filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,

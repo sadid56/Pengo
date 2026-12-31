@@ -60,13 +60,14 @@ class WorkspaceScreen extends StatelessWidget {
                   icon: const Icon(Icons.apps_rounded),
                   tooltip: 'Install Linux apps',
                 ),
-              _DownloadsActionButton(
-                controller: controller,
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  showDownloadsSheet(context, controller);
-                },
-              ),
+              if (controller.hasActiveDownloads)
+                _DownloadsActionButton(
+                  controller: controller,
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    showDownloadsSheet(context, controller);
+                  },
+                ),
               IconButton(
                 onPressed: controller.refreshStatus,
                 icon: const Icon(Icons.refresh_rounded),
@@ -125,6 +126,8 @@ class WorkspaceScreen extends StatelessWidget {
               Builder(
                 builder: (context) {
                   final distro = DistroProfile.catalog[i];
+                  final distroJob =
+                      controller.activeDownloadForDistro(distro.id);
                   return DistroCard(
                     distro: distro,
                     isActive: distro.id == controller.activeProfile.id,
@@ -133,6 +136,7 @@ class WorkspaceScreen extends StatelessWidget {
                     enabled: !controller.busy,
                     isFirst: i == 0,
                     isLast: i == DistroProfile.catalog.length - 1,
+                    downloadProgress: distroJob?.progress,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       controller.selectDistro(distro);
@@ -168,7 +172,7 @@ class _DownloadsActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final active = controller.activeDownload;
+    final avgProgress = controller.aggregateDownloadProgress;
     final count = controller.pendingDownloadsCount;
     final hasActive = count > 0;
 
@@ -180,9 +184,9 @@ class _DownloadsActionButton extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                if (active != null && active.progress > 0)
+                if (avgProgress > 0)
                   ExpressiveWavyCircularProgress(
-                    value: active.progress,
+                    value: avgProgress,
                     size: 28,
                     strokeWidth: 2.6,
                     amplitude: 1.0,

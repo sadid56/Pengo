@@ -199,6 +199,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                     focusNode: _searchFocus,
                     decoration: const InputDecoration(
                       hintText: 'Search logs',
+                      filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -483,6 +484,7 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                               .textTheme
                               .bodyMedium
                               ?.copyWith(color: scheme.onSurfaceVariant),
+                          filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,

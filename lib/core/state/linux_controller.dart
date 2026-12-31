@@ -70,13 +70,21 @@ class LinuxController extends ChangeNotifier {
   String? installingPackageName;
   final List<DownloadJob> downloadQueue = <DownloadJob>[];
   String? _lastCompletedNotice;
-  bool _drainingQueue = false;
 
   DownloadJob? get activeDownload {
     for (final job in downloadQueue) {
       if (job.status == DownloadJobStatus.active) return job;
     }
     return null;
+  }
+
+  double get aggregateDownloadProgress {
+    final active = downloadQueue
+        .where((j) => j.status == DownloadJobStatus.active)
+        .toList();
+    if (active.isEmpty) return 0;
+    final sum = active.fold<double>(0, (acc, j) => acc + j.progress);
+    return (sum / active.length).clamp(0.0, 1.0);
   }
 
   int get pendingDownloadsCount => downloadQueue
@@ -92,6 +100,15 @@ class LinuxController extends ChangeNotifier {
       if (job.containerId == containerId &&
           (job.status == DownloadJobStatus.active ||
               job.status == DownloadJobStatus.queued)) {
+        return job;
+      }
+    }
+    return null;
+  }
+
+  DownloadJob? activeDownloadForDistro(String distroId) {
+    for (final job in downloadQueue) {
+      if (job.distroId == distroId && job.status == DownloadJobStatus.active) {
         return job;
       }
     }
@@ -469,9 +486,10 @@ class LinuxController extends ChangeNotifier {
       distroName: profile.shortName,
       deLabel: de.label,
       rootfsUrl: profile.rootfsUrlFor(de),
-      status: DownloadJobStatus.queued,
+      status: DownloadJobStatus.active,
       stage: DistroInstallState.downloading,
-      message: 'Queued for download…',
+      progress: 0,
+      message: 'Preparing ${profile.shortName} · ${de.label}…',
     );
     downloadQueue.add(job);
     errorMessage = null;
@@ -481,66 +499,40 @@ class LinuxController extends ChangeNotifier {
       statusMessage = job.message;
     }
     notifyListeners();
-    await _drainDownloadQueue();
+    await _runDownloadJob(job);
   }
 
-  Future<void> _drainDownloadQueue() async {
-    if (_drainingQueue) return;
-    _drainingQueue = true;
+  Future<void> _runDownloadJob(DownloadJob job) async {
     try {
-      while (true) {
-        final nextIdx = downloadQueue
-            .indexWhere((j) => j.status == DownloadJobStatus.queued);
-        if (nextIdx == -1) break;
-        final job = downloadQueue[nextIdx];
-        job.status = DownloadJobStatus.active;
-        job.stage = DistroInstallState.downloading;
-        job.progress = 0;
-        job.message = 'Preparing ${job.displayName}…';
-        if (job.containerId == activeContainerId) {
-          progress = 0;
-          installState = DistroInstallState.downloading;
-          statusMessage = job.message;
-        }
-        notifyListeners();
-        try {
-          await _bridge.installDistro(
-            distroId: job.containerId,
-            rootfsUrl: job.rootfsUrl,
-          );
-          if (!downloadQueue.contains(job)) {
-            // Cancelled while in-flight.
-            continue;
-          }
-          if (job.containerId == activeContainerId) {
-            await refreshStatus();
-          }
-          job.status = DownloadJobStatus.completed;
-          job.stage = DistroInstallState.ready;
-          job.progress = 1.0;
-          job.message = 'Ready to use';
-          _lastCompletedNotice = '${job.displayName} is ready to use';
-          if (job.containerId == activeContainerId) {
-            progress = 1.0;
-            installState = DistroInstallState.ready;
-            statusMessage = '${job.displayName} ready';
-          }
-          notifyListeners();
-        } on PlatformException catch (e) {
-          if (!downloadQueue.contains(job)) continue;
-          job.status = DownloadJobStatus.failed;
-          job.stage = DistroInstallState.error;
-          job.message = e.message ?? 'Installation failed';
-          errorMessage = job.message;
-          if (job.containerId == activeContainerId) {
-            installState = DistroInstallState.error;
-          }
-          _appendLog('[error] ${job.message}', containerId: job.containerId);
-          notifyListeners();
-        }
+      await _bridge.installDistro(
+        distroId: job.containerId,
+        rootfsUrl: job.rootfsUrl,
+      );
+      if (!downloadQueue.contains(job)) return;
+      if (job.containerId == activeContainerId) {
+        await refreshStatus();
       }
-    } finally {
-      _drainingQueue = false;
+      job.status = DownloadJobStatus.completed;
+      job.stage = DistroInstallState.ready;
+      job.progress = 1.0;
+      job.message = 'Ready to use';
+      _lastCompletedNotice = '${job.displayName} is ready to use';
+      if (job.containerId == activeContainerId) {
+        progress = 1.0;
+        installState = DistroInstallState.ready;
+        statusMessage = '${job.displayName} ready';
+      }
+      notifyListeners();
+    } on PlatformException catch (e) {
+      if (!downloadQueue.contains(job)) return;
+      job.status = DownloadJobStatus.failed;
+      job.stage = DistroInstallState.error;
+      job.message = e.message ?? 'Installation failed';
+      errorMessage = job.message;
+      if (job.containerId == activeContainerId) {
+        installState = DistroInstallState.error;
+      }
+      _appendLog('[error] ${job.message}', containerId: job.containerId);
       notifyListeners();
     }
   }

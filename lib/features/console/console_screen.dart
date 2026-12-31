@@ -255,26 +255,107 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                     icon: const Icon(Icons.arrow_back_rounded),
                   )
                 : null,
-            titleSpacing: installed && !controller.isInstalling ? 0 : 10,
-            title: _searching
-                ? TextField(
-                    autofocus: true,
-                    focusNode: _searchFocus,
-                    decoration: const InputDecoration(
-                      hintText: 'Search logs',
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
+            titleSpacing: installed && !controller.isInstalling ? 0 : 12,
+            title: AnimatedSwitcher(
+              duration: AppMotion.duration(
+                context,
+                const Duration(milliseconds: 200),
+              ),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  ...previousChildren,
+                  if (currentChild != null) currentChild,
+                ],
+              ),
+              child: _searching
+                  ? Container(
+                      key: const ValueKey('log-search-bar'),
+                      height: 42,
+                      padding: const EdgeInsets.only(left: 12, right: 8),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              autofocus: true,
+                              focusNode: _searchFocus,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: scheme.onSurface),
+                              decoration: InputDecoration(
+                                hintText: 'Search logs',
+                                hintStyle: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                                isDense: true,
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                              onChanged: (text) {
+                                setState(
+                                    () => _query = text.trim().toLowerCase());
+                                if (_scroll.hasClients) _scroll.jumpTo(0);
+                              },
+                            ),
+                          ),
+                          if (_query.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: lines.isEmpty
+                                    ? scheme.errorContainer
+                                    : scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${lines.length}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: lines.isEmpty
+                                          ? scheme.onErrorContainer
+                                          : scheme.onPrimaryContainer,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
+                  : Text(
+                      installed && !controller.isInstalling
+                          ? 'Logs'
+                          : 'Console',
+                      key: const ValueKey('log-title'),
                     ),
-                    onChanged: (text) {
-                      setState(() => _query = text.trim().toLowerCase());
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                    },
-                  )
-                : Text(
-                    installed && !controller.isInstalling ? 'Logs' : 'Console'),
+            ),
             actions: [
               IconButton(
                 tooltip: _searching ? 'Close search' : 'Search logs',

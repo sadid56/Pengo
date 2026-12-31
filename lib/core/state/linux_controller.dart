@@ -156,6 +156,14 @@ class LinuxController extends ChangeNotifier {
     return null;
   }
 
+  List<DownloadJob> activeDownloadsForDistro(String distroId) => [
+        for (final job in downloadQueue)
+          if (job.distroId == distroId &&
+              (job.status == DownloadJobStatus.active ||
+                  job.status == DownloadJobStatus.queued))
+            job,
+      ];
+
   bool isContainerInstalling(String containerId) =>
       downloadJobFor(containerId) != null ||
       (containerId == activeContainerId && snapshot.installInProgress);

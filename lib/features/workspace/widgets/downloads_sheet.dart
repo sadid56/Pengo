@@ -225,10 +225,11 @@ class _DownloadJobRow extends StatelessWidget {
       DownloadJobStatus.failed => job.message,
     };
 
-    final stacked = MediaQuery.sizeOf(context).width < 410 ||
-        MediaQuery.textScalerOf(context).scale(14) > 17;
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 22;
     final row = Flex(
       direction: stacked ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment:
+          stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (isActive)
@@ -242,7 +243,11 @@ class _DownloadJobRow extends StatelessWidget {
                     amplitude: 1.2,
                     waves: 10,
                     color: scheme.primary,
-                    child: DistroLogo(distroId: job.distroId, size: 32),
+                    child: DistroLogo(
+                      distroId: job.distroId,
+                      size: 36,
+                      circular: true,
+                    ),
                   )
                 : Stack(
                     alignment: Alignment.center,
@@ -251,12 +256,16 @@ class _DownloadJobRow extends StatelessWidget {
                         size: 50,
                         color: scheme.primary.withValues(alpha: 0.25),
                       ),
-                      DistroLogo(distroId: job.distroId, size: 32),
+                      DistroLogo(
+                        distroId: job.distroId,
+                        size: 36,
+                        circular: true,
+                      ),
                     ],
                   ),
           )
         else
-          DistroLogo(distroId: job.distroId, size: 46),
+          DistroLogo(distroId: job.distroId, size: 44),
         SizedBox(width: 14, height: stacked ? 8 : 0),
         Flexible(
           fit: stacked ? FlexFit.loose : FlexFit.tight,
@@ -265,12 +274,12 @@ class _DownloadJobRow extends StatelessWidget {
             children: [
               Text(
                 job.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (isActive && job.sizeHint != null)
-                Text(job.sizeHint!, style: theme.textTheme.bodySmall),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -280,6 +289,8 @@ class _DownloadJobRow extends StatelessWidget {
                 ),
                 child: Text(
                   isActive && job.message.isNotEmpty ? job.message : statusText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: isFailed
                         ? scheme.error
@@ -297,8 +308,9 @@ class _DownloadJobRow extends StatelessWidget {
         if (isActive || isQueued)
           OutlinedButton(
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              minimumSize: const Size(0, 38),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               shape: const StadiumBorder(),
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.outline),

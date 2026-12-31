@@ -1,8 +1,150 @@
+import 'package:flutter/foundation.dart';
 import 'package:pengo/design_system/sections.dart';
 import 'package:pengo/design_system/design.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pengo/core/state/linux_controller.dart';
 import 'package:pengo/features/workspace/widgets/distro_logo.dart';
+
+/// Scroll-linked AppBar title: as the user scrolls down (`progress` 0.0 → 1.0),
+/// the page title smoothly glides away while the active distribution + DE
+/// rises continuously from the card below and settles into the AppBar.
+class ScrollDistroAppBarTitle extends StatelessWidget {
+  const ScrollDistroAppBarTitle({
+    super.key,
+    required this.title,
+    required this.controller,
+    required this.progress,
+  });
+
+  final String title;
+  final LinuxController controller;
+  final ValueListenable<double> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final profile = controller.activeProfile;
+    final deLabel = controller.displayConfig.desktopEnvironment.label;
+    final distroTitle = '${profile.shortName} · $deLabel';
+    final motion = AppMotion.of(context);
+
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      builder: (context, rawTarget, _) {
+        final target = rawTarget.clamp(0.0, 1.0);
+        if (!motion) {
+          return target >= 0.5
+              ? _DistroBarLabel(
+                  distroId: profile.id,
+                  label: distroTitle,
+                  style: theme.textTheme.titleMedium,
+                )
+              : Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                );
+        }
+
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: target),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, _) {
+            // Page title exits during the first half of the transition.
+            final outT =
+                Curves.easeInCubic.transform((t / 0.55).clamp(0.0, 1.0));
+            final titleOpacity = (1.0 - outT).clamp(0.0, 1.0);
+            final titleDx = -14.0 * outT;
+            final titleDy = -8.0 * outT;
+
+            // Distro + DE rises up from the card during 0.20 -> 1.0 and settles.
+            final inRaw = ((t - 0.20) / 0.80).clamp(0.0, 1.0);
+            final inT = Curves.easeOutCubic.transform(inRaw);
+            final distroOpacity = inT;
+            final distroDy = 26.0 * (1.0 - inT);
+            final distroScale = 0.88 + (0.12 * inT);
+
+            return ClipRect(
+              child: SizedBox(
+                height: 40,
+                child: Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    if (titleOpacity > 0.005)
+                      IgnorePointer(
+                        child: Opacity(
+                          opacity: titleOpacity,
+                          child: Transform.translate(
+                            offset: Offset(titleDx, titleDy),
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (distroOpacity > 0.005)
+                      Opacity(
+                        opacity: distroOpacity,
+                        child: Transform.translate(
+                          offset: Offset(0, distroDy),
+                          child: Transform.scale(
+                            scale: distroScale,
+                            alignment: Alignment.centerLeft,
+                            child: _DistroBarLabel(
+                              distroId: profile.id,
+                              label: distroTitle,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _DistroBarLabel extends StatelessWidget {
+  const _DistroBarLabel({
+    required this.distroId,
+    required this.label,
+    required this.style,
+  });
+
+  final String distroId;
+  final String label;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DistroLogo(distroId: distroId, size: 26),
+        const SizedBox(width: 9),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class DesktopHeader extends StatelessWidget {
   const DesktopHeader(

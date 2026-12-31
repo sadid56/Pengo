@@ -21,12 +21,36 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   LinuxController get controller => widget.controller;
+  final ValueNotifier<double> _titleProgress = ValueNotifier<double>(0.0);
   bool _searching = false;
   String _query = '';
-  void _closeSearch() => setState(() {
-        _searching = false;
-        _query = '';
-      });
+
+  @override
+  void dispose() {
+    _titleProgress.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    final next = _query.isNotEmpty
+        ? 0.0
+        : ((notification.metrics.pixels - 12.0) / 68.0).clamp(0.0, 1.0);
+    if ((next - _titleProgress.value).abs() > 0.004 ||
+        (next == 0.0 && _titleProgress.value != 0.0) ||
+        (next == 1.0 && _titleProgress.value != 1.0)) {
+      _titleProgress.value = next;
+    }
+    return false;
+  }
+
+  void _closeSearch() {
+    _titleProgress.value = 0.0;
+    setState(() {
+      _searching = false;
+      _query = '';
+    });
+  }
 
   static const _phantomFixCommand =
       'adb shell "device_config set_sync_disabled_for_tests persistent; '
@@ -58,15 +82,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
             child: Scaffold(
               appBar: AppBar(
-                  title: _searching
-                      ? TextField(
-                          autofocus: true,
-                          decoration: const InputDecoration(
-                              hintText: 'Search settings',
-                              border: InputBorder.none),
-                          onChanged: (v) =>
-                              setState(() => _query = v.toLowerCase().trim()))
-                      : const Text('Settings'),
+                  title: AnimatedSwitcher(
+                    duration: AppMotion.duration(
+                      context,
+                      const Duration(milliseconds: 200),
+                    ),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
+                    ),
+                    child: _searching
+                        ? Container(
+                            key: const ValueKey('settings-search-bar'),
+                            height: 42,
+                            padding: const EdgeInsets.only(left: 12, right: 12),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.search_rounded,
+                                  size: 18,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    autofocus: true,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(color: scheme.onSurface),
+                                    decoration: InputDecoration(
+                                      hintText: 'Search settings',
+                                      hintStyle: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                              color: scheme.onSurfaceVariant),
+                                      isDense: true,
+                                      filled: false,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              vertical: 8),
+                                    ),
+                                    onChanged: (v) {
+                                      _titleProgress.value = 0.0;
+                                      setState(() =>
+                                          _query = v.toLowerCase().trim());
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ScrollDistroAppBarTitle(
+                            key: const ValueKey('settings-title'),
+                            title: 'Settings',
+                            controller: controller,
+                            progress: _titleProgress,
+                          ),
+                  ),
                   actions: [
                     IconButton(
                         tooltip:
@@ -76,9 +165,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             : Icons.search_rounded),
                         onPressed: _searching
                             ? _closeSearch
-                            : () => setState(() => _searching = true))
+                            : () {
+                                _titleProgress.value = 0.0;
+                                setState(() => _searching = true);
+                              })
                   ]),
-              body: ListView(
+              body: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: ListView(
                 key: ValueKey(_query),
                 padding: AppLayout.page,
                 children: [
@@ -398,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ],
+              ),
               ),
             ));
       },

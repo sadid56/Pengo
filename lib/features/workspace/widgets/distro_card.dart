@@ -16,6 +16,7 @@ class DistroCard extends StatelessWidget {
     this.isFirst = false,
     this.isLast = false,
     this.downloadProgress,
+    this.activeDownloadCount = 0,
   });
 
   final DistroProfile distro;
@@ -27,6 +28,7 @@ class DistroCard extends StatelessWidget {
   final bool isFirst;
   final bool isLast;
   final double? downloadProgress;
+  final int activeDownloadCount;
 
   @override
   Widget build(BuildContext context) {
@@ -100,24 +102,55 @@ class DistroCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 if (downloadProgress != null)
-                  downloadProgress! > 0
-                      ? ExpressiveWavyCircularProgress(
-                          value: downloadProgress!,
-                          size: 28,
-                          strokeWidth: 2.6,
-                          amplitude: 1.0,
-                          waves: 8,
-                          color: scheme.primary,
-                          child: Icon(
-                            Icons.arrow_downward_rounded,
-                            size: 13,
-                            color: scheme.primary,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.center,
+                    children: [
+                      downloadProgress! > 0
+                          ? ExpressiveWavyCircularProgress(
+                              value: downloadProgress!,
+                              size: 28,
+                              strokeWidth: 2.6,
+                              amplitude: 1.0,
+                              waves: 8,
+                              color: scheme.primary,
+                              child: Icon(
+                                Icons.arrow_downward_rounded,
+                                size: 13,
+                                color: scheme.primary,
+                              ),
+                            )
+                          : ExpressiveLoadingIndicator(
+                              size: 22,
+                              color: scheme.primary,
+                            ),
+                      if (activeDownloadCount > 1)
+                        Positioned(
+                          right: -5,
+                          top: -5,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4.5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: bg, width: 1.5),
+                            ),
+                            child: Text(
+                              '$activeDownloadCount',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                                color: scheme.onPrimary,
+                              ),
+                            ),
                           ),
-                        )
-                      : ExpressiveLoadingIndicator(
-                          size: 22,
-                          color: scheme.primary,
-                        )
+                        ),
+                    ],
+                  )
                 else
                   Container(
                     width: 22,

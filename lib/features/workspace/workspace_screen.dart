@@ -14,9 +14,10 @@ import 'package:pengo/features/workspace/widgets/downloads_sheet.dart';
 import 'package:pengo/features/workspace/widgets/environment_card.dart';
 import 'package:pengo/features/workspace/widgets/quick_controls_bar.dart';
 import 'package:pengo/features/workspace/widgets/status_banner.dart';
+import 'package:pengo/design_system/desktop_header.dart';
 import 'package:pengo/design_system/sections.dart';
 
-class WorkspaceScreen extends StatelessWidget {
+class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({
     super.key,
     required this.controller,
@@ -31,6 +32,32 @@ class WorkspaceScreen extends StatelessWidget {
   final VoidCallback? onOpenLogs;
   final Future<void> Function(String containerId)? onOpenTerminalForContainer;
   final VoidCallback? onOpenSettings;
+
+  @override
+  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
+}
+
+class _WorkspaceScreenState extends State<WorkspaceScreen> {
+  final ValueNotifier<double> _titleProgress = ValueNotifier<double>(0.0);
+
+  LinuxController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _titleProgress.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    final next = ((notification.metrics.pixels - 24.0) / 84.0).clamp(0.0, 1.0);
+    if ((next - _titleProgress.value).abs() > 0.004 ||
+        (next == 0.0 && _titleProgress.value != 0.0) ||
+        (next == 1.0 && _titleProgress.value != 1.0)) {
+      _titleProgress.value = next;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +92,11 @@ class WorkspaceScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Workspace'),
+            title: ScrollDistroAppBarTitle(
+              title: 'Workspace',
+              controller: controller,
+              progress: _titleProgress,
+            ),
             actions: [
               if (snapshot.distroInstalled)
                 IconButton(
@@ -74,7 +105,8 @@ class WorkspaceScreen extends StatelessWidget {
                       : () => showAppsInstallerSheet(
                             context,
                             controller,
-                            onOpenConsole: onOpenLogs ?? onOpenConsole,
+                            onOpenConsole:
+                                widget.onOpenLogs ?? widget.onOpenConsole,
                           ),
                   icon: const Icon(Icons.grid_view_rounded),
                   tooltip: 'Install Linux apps',
@@ -83,11 +115,11 @@ class WorkspaceScreen extends StatelessWidget {
                 RunningTerminalsActionButton(
                   controller: controller,
                   onSelectContainer: (id) async {
-                    if (onOpenTerminalForContainer != null) {
-                      await onOpenTerminalForContainer!(id);
+                    if (widget.onOpenTerminalForContainer != null) {
+                      await widget.onOpenTerminalForContainer!(id);
                     } else {
                       await controller.switchToContainer(id);
-                      onOpenConsole();
+                      widget.onOpenConsole();
                     }
                   },
                 ),
@@ -106,9 +138,11 @@ class WorkspaceScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: RefreshIndicator(
-            onRefresh: controller.refreshStatus,
-            child: ListView(
+          body: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: RefreshIndicator(
+              onRefresh: controller.refreshStatus,
+              child: ListView(
               padding: AppLayout.page,
               children: [
                 if (!snapshot.binariesReady) ...[
@@ -145,7 +179,7 @@ class WorkspaceScreen extends StatelessWidget {
                 ],
                 DistroHeroCard(
                   controller: controller,
-                  onOpenConsole: onOpenConsole,
+                  onOpenConsole: widget.onOpenConsole,
                 ),
                 const SizedBox(height: 16),
                 QuickControlsBar(controller: controller),
@@ -156,8 +190,13 @@ class WorkspaceScreen extends StatelessWidget {
                   Builder(
                     builder: (context) {
                       final distro = DistroProfile.catalog[i];
-                      final distroJob =
-                          controller.activeDownloadForDistro(distro.id);
+                      final distroJobs =
+                          controller.activeDownloadsForDistro(distro.id);
+                      final avgProgress = distroJobs.isEmpty
+                          ? null
+                          : distroJobs.fold<double>(
+                                  0.0, (sum, job) => sum + job.progress) /
+                              distroJobs.length;
                       return DistroCard(
                         distro: distro,
                         isActive: distro.id == controller.activeProfile.id,
@@ -166,7 +205,8 @@ class WorkspaceScreen extends StatelessWidget {
                         enabled: !controller.busy,
                         isFirst: i == 0,
                         isLast: i == DistroProfile.catalog.length - 1,
-                        downloadProgress: distroJob?.progress,
+                        downloadProgress: avgProgress,
+                        activeDownloadCount: distroJobs.length,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           controller.selectDistro(distro);
@@ -180,11 +220,12 @@ class WorkspaceScreen extends StatelessWidget {
                 EnvironmentCard(
                   snapshot: snapshot,
                   onOpenSettings:
-                      onOpenSettings ?? controller.openBatterySettings,
+                      widget.onOpenSettings ?? controller.openBatterySettings,
                 ),
               ],
             ),
           ),
+        ),
         );
       },
     );

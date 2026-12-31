@@ -133,6 +133,7 @@ class DistroHeroCard extends StatelessWidget {
                               context,
                               distro: profile,
                               current: current,
+                              controller: controller,
                               installed: controller.fetchSystemStats().then(
                                     (stats) => stats.storage.installed,
                                     onError: (_) => <String>[],

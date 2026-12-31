@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:pengo/core/models/display_config.dart';
 import 'package:pengo/core/models/distro_profile.dart';
+import 'package:pengo/core/state/linux_controller.dart';
 import 'package:pengo/features/workspace/widgets/distro_logo.dart';
 import 'package:pengo/features/workspace/widgets/desktop_preview.dart';
 
@@ -12,6 +13,7 @@ Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
   required DistroProfile distro,
   required DesktopEnvironment current,
   required Future<List<String>> installed,
+  LinuxController? controller,
   bool distroInstalled = false,
   Future<void> Function()? onRemoveDistro,
 }) {
@@ -25,6 +27,7 @@ Future<DesktopEnvironment?> showDesktopEnvironmentPicker(
       distro: distro,
       initial: current,
       installed: installed,
+      controller: controller,
       onRemoveDistro: distroInstalled ? onRemoveDistro : null,
     ),
   );
@@ -35,12 +38,14 @@ class _DePickerSheet extends StatefulWidget {
     required this.distro,
     required this.initial,
     required this.installed,
+    this.controller,
     this.onRemoveDistro,
   });
 
   final DistroProfile distro;
   final DesktopEnvironment initial;
   final Future<List<String>> installed;
+  final LinuxController? controller;
   final Future<void> Function()? onRemoveDistro;
 
   @override
@@ -147,26 +152,40 @@ class _DePickerSheetState extends State<_DePickerSheet> {
             Flexible(
               child: FutureBuilder<List<String>>(
                 future: widget.installed,
-                builder: (context, snapshot) => SingleChildScrollView(
-                  child: Column(children: [
-                    for (final entry in options.entries) ...[
-                      if (entry.key != options.keys.first)
-                        const SizedBox(height: 8),
-                      _DesktopOption(
-                        desktop: entry.key,
-                        description: entry.value,
-                        selected: _selected == entry.key,
-                        installed: (entry.key == widget.initial &&
-                                widget.onRemoveDistro != null) ||
-                            (snapshot.data?.contains(
-                                    distro.containerIdFor(entry.key)) ??
-                                false),
-                        previewKey: _previews[entry.key]!,
-                        onTap: () => _select(entry.key),
-                      ),
-                    ],
-                  ]),
-                ),
+                builder: (context, snapshot) {
+                  Widget buildList() => SingleChildScrollView(
+                        child: Column(children: [
+                          for (final entry in options.entries) ...[
+                            if (entry.key != options.keys.first)
+                              const SizedBox(height: 8),
+                            Builder(builder: (context) {
+                              final containerId =
+                                  distro.containerIdFor(entry.key);
+                              final job = widget.controller
+                                  ?.downloadJobFor(containerId);
+                              return _DesktopOption(
+                                desktop: entry.key,
+                                description: entry.value,
+                                selected: _selected == entry.key,
+                                installed: (entry.key == widget.initial &&
+                                        widget.onRemoveDistro != null) ||
+                                    (snapshot.data?.contains(containerId) ??
+                                        false),
+                                downloadProgress: job?.progress,
+                                previewKey: _previews[entry.key]!,
+                                onTap: () => _select(entry.key),
+                              );
+                            }),
+                          ],
+                        ]),
+                      );
+                  final ctrl = widget.controller;
+                  if (ctrl == null) return buildList();
+                  return ListenableBuilder(
+                    listenable: ctrl.downloadChanges,
+                    builder: (_, __) => buildList(),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 16),
@@ -230,6 +249,7 @@ class _DesktopOption extends StatefulWidget {
       required this.description,
       required this.selected,
       required this.installed,
+      this.downloadProgress,
       required this.onTap});
 
   final GlobalKey previewKey;
@@ -237,6 +257,7 @@ class _DesktopOption extends StatefulWidget {
   final String description;
   final bool selected;
   final bool installed;
+  final double? downloadProgress;
   final VoidCallback onTap;
 
   @override
@@ -308,7 +329,16 @@ class _DesktopOptionState extends State<_DesktopOption> {
                             Text(widget.desktop.label,
                                 style: theme.textTheme.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w700)),
-                            if (widget.installed)
+                            if (widget.downloadProgress != null)
+                              Text(
+                                widget.downloadProgress! > 0
+                                    ? 'Installing ${(widget.downloadProgress! * 100).round()}%'
+                                    : 'Installing…',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w600),
+                              )
+                            else if (widget.installed)
                               Text('Installed',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                       color: scheme.primary,
@@ -321,25 +351,46 @@ class _DesktopOptionState extends State<_DesktopOption> {
                     ],
                   )),
                   const SizedBox(width: 8),
-                  AnimatedSwitcher(
-                    duration: AppMotion.duration(
-                        context, const Duration(milliseconds: 200)),
-                    transitionBuilder: (child, anim) => ScaleTransition(
-                      scale: CurvedAnimation(
-                        parent: anim,
-                        curve: Curves.easeOutBack,
+                  if (widget.downloadProgress != null)
+                    widget.downloadProgress! > 0
+                        ? ExpressiveWavyCircularProgress(
+                            value: widget.downloadProgress!,
+                            size: 28,
+                            strokeWidth: 2.6,
+                            amplitude: 1.0,
+                            waves: 8,
+                            color: scheme.primary,
+                            child: Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 13,
+                              color: scheme.primary,
+                            ),
+                          )
+                        : ExpressiveLoadingIndicator(
+                            size: 22,
+                            color: scheme.primary,
+                          )
+                  else
+                    AnimatedSwitcher(
+                      duration: AppMotion.duration(
+                          context, const Duration(milliseconds: 200)),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: CurvedAnimation(
+                          parent: anim,
+                          curve: Curves.easeOutBack,
+                        ),
+                        child: child,
                       ),
-                      child: child,
+                      child: Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        key: ValueKey(selected),
+                        size: 22,
+                        color:
+                            selected ? scheme.primary : scheme.outlineVariant,
+                      ),
                     ),
-                    child: Icon(
-                      selected
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      key: ValueKey(selected),
-                      size: 22,
-                      color: selected ? scheme.primary : scheme.outlineVariant,
-                    ),
-                  ),
                 ]),
               ),
             ),

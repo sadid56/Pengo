@@ -19,18 +19,11 @@ class NavigationShell extends StatefulWidget {
   State<NavigationShell> createState() => _NavigationShellState();
 }
 
-class _NavigationShellState extends State<NavigationShell>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _arrival = AnimationController(
-    vsync: this,
-    value: 1,
-    duration: const Duration(milliseconds: 220),
-  );
-  double _direction = 1;
-
+class _NavigationShellState extends State<NavigationShell> {
   int _logRequest = 0;
   int _terminalRequest = 0;
   int _selectedIndex = 0;
+  int? _animatingTarget;
   late final PageController _pageController;
 
   @override
@@ -41,7 +34,6 @@ class _NavigationShellState extends State<NavigationShell>
 
   @override
   void dispose() {
-    _arrival.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -145,25 +137,21 @@ class _NavigationShellState extends State<NavigationShell>
           ),
         Expanded(
           key: const ValueKey('pages'),
-          child: SlideTransition(
-            position: Tween(
-                    begin: Offset(motion ? _direction * .04 : 0, 0),
-                    end: Offset.zero)
-                .chain(CurveTween(curve: Curves.easeOutCubic))
-                .animate(_arrival),
-            textDirection: Directionality.of(context),
-            child: PageView(
-              controller: _pageController,
-              onPageChanged: (index) {
-                if (index == _selectedIndex) return;
-                HapticFeedback.selectionClick();
-                setState(() => _selectedIndex = index);
-              },
-              children: [
-                for (var i = 0; i < pages.length; i++)
-                  TickerMode(enabled: i == _selectedIndex, child: pages[i]),
-              ],
-            ),
+          child: PageView(
+            controller: _pageController,
+            onPageChanged: (index) {
+              if (_animatingTarget != null) {
+                if (index == _animatingTarget) _animatingTarget = null;
+                return;
+              }
+              if (index == _selectedIndex) return;
+              HapticFeedback.selectionClick();
+              setState(() => _selectedIndex = index);
+            },
+            children: [
+              for (var i = 0; i < pages.length; i++)
+                TickerMode(enabled: i == _selectedIndex, child: pages[i]),
+            ],
           ),
         ),
       ]),
@@ -183,22 +171,24 @@ class _NavigationShellState extends State<NavigationShell>
     if (index == _selectedIndex) return;
     HapticFeedback.selectionClick();
     final distance =
-        index - (_pageController.page ?? _selectedIndex.toDouble());
+        (index - (_pageController.page ?? _selectedIndex.toDouble())).abs();
     final motion = AppMotion.of(context);
-    _arrival.value = 1;
     setState(() => _selectedIndex = index);
-    if (motion && distance.abs() <= 1) {
-      _pageController.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutQuart,
-      );
+    if (motion) {
+      _animatingTarget = index;
+      final ms = distance <= 1 ? 240 : 300;
+      _pageController
+          .animateToPage(
+            index,
+            duration: Duration(milliseconds: ms),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+        if (_animatingTarget == index) _animatingTarget = null;
+      });
     } else {
+      _animatingTarget = null;
       _pageController.jumpToPage(index);
-      if (motion) {
-        _direction = distance.sign;
-        _arrival.forward(from: 0);
-      }
     }
   }
 }

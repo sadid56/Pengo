@@ -9,11 +9,13 @@ class DistroLogo extends StatelessWidget {
     required this.distroId,
     this.size = 44,
     this.highlighted = false,
+    this.circular = false,
   });
 
   final String distroId;
   final double size;
   final bool highlighted;
+  final bool circular;
 
   static Color brandColorFor(String distroId) =>
       Color(DistroProfile.byId(distroId).brandColorValue);
@@ -44,7 +46,8 @@ class DistroLogo extends StatelessWidget {
       padding: EdgeInsets.all(size * 0.16),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(size * 0.30),
+        shape: circular ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: circular ? null : BorderRadius.circular(size * 0.30),
       ),
       child: Image.asset(
         assetFor(distroId),

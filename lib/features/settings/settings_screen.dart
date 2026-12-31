@@ -21,11 +21,14 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final config = controller.displayConfig;
-    final profile = controller.activeProfile;
-    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final config = controller.displayConfig;
+        final profile = controller.activeProfile;
+        final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+        return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: AppLayout.page,
@@ -78,36 +81,23 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SectionDivider(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.all(12),
+                child: Row(
                   children: [
-                    Text(
-                      'Color scheme',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        for (var i = 0; i < AppColorPalette.values.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 8),
-                          _PaletteTile(
-                            palette: AppColorPalette.values[i],
-                            selected: controller.colorPalette ==
-                                AppColorPalette.values[i],
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              controller.updateColorPalette(
-                                AppColorPalette.values[i],
-                              );
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
+                    for (var i = 0; i < AppColorPalette.values.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      _PaletteTile(
+                        palette: AppColorPalette.values[i],
+                        selected: controller.colorPalette ==
+                            AppColorPalette.values[i],
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          controller.updateColorPalette(
+                            AppColorPalette.values[i],
+                          );
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -334,6 +324,8 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+      },
+    );
   }
 
   void _copyAdbCommand(BuildContext context) {
@@ -345,7 +337,7 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _PaletteTile extends StatelessWidget {
+class _PaletteTile extends StatefulWidget {
   const _PaletteTile({
     required this.palette,
     required this.selected,
@@ -357,69 +349,110 @@ class _PaletteTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_PaletteTile> createState() => _PaletteTileState();
+}
+
+class _PaletteTileState extends State<_PaletteTile> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final motion = AppMotion.of(context);
     final isDark = scheme.brightness == Brightness.dark;
-    final swatch = isDark ? palette.previewAccent : palette.seed;
+    final selected = widget.selected;
+    final palette = widget.palette;
+    final swatchTop = isDark ? palette.previewAccent : palette.seed;
+    final swatchBottom = isDark ? palette.seed : palette.previewAccent;
 
     return Expanded(
-      child: Material(
-        color: selected
-            ? scheme.primaryContainer.withValues(alpha: 0.7)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: AppLayout.control,
-        child: InkWell(
-          borderRadius: AppLayout.control,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        button: true,
+        child: AnimatedScale(
+          scale: motion && _pressed ? 0.94 : 1.0,
+          duration: motion
+              ? Duration(milliseconds: _pressed ? 90 : 180)
+              : Duration.zero,
+          curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: AppMotion.duration(context, AppLayout.transition),
+            curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              borderRadius: AppLayout.control,
+              color: selected
+                  ? scheme.primary.withValues(alpha: .09)
+                  : scheme.surface,
               border: Border.all(
-                color: selected ? scheme.primary : scheme.subtleBorder,
-                width: selected ? 1.5 : 1,
+                color: selected ? scheme.primary : Colors.transparent,
+                width: 1.5,
               ),
+              borderRadius: AppLayout.control,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [swatch, palette.seed],
-                    ),
-                    border: Border.all(
-                      color: scheme.surface,
-                      width: 2,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: isDark ? palette.darkSurface : Colors.white,
-                        )
-                      : null,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  palette.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected
-                            ? scheme.onPrimaryContainer
-                            : scheme.onSurface,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: AppLayout.control,
+                onHighlightChanged: (v) {
+                  if (_pressed != v) setState(() => _pressed = v);
+                },
+                onTap: widget.onTap,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 26,
+                        height: 26,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            ClipOval(
+                              child: Column(
+                                children: [
+                                  Expanded(child: Container(color: swatchTop)),
+                                  Expanded(
+                                    child: Container(color: swatchBottom),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (selected)
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: scheme.surface,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: 11,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(height: 6),
+                      Text(
+                        palette.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w500,
+                              color: selected
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

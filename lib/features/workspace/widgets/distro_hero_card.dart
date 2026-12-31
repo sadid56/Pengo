@@ -28,19 +28,22 @@ class DistroHeroCard extends StatelessWidget {
     final profile = controller.activeProfile;
     final snapshot = controller.snapshot;
     final running = snapshot.sessionRunning;
+    final activeJob = controller.downloadJobFor(controller.activeContainerId);
+    final queued = activeJob?.status == DownloadJobStatus.queued;
     final installing = controller.isInstalling;
     final resumable = snapshot.installResumable && !snapshot.distroInstalled;
-    final brand = DistroLogo.brandColorFor(profile.id);
 
     final (statusLabel, statusColor) = running
         ? ('Running', scheme.success)
-        : installing
-            ? ('Installing', scheme.brandInk(brand))
-            : snapshot.distroInstalled
-                ? ('Ready', scheme.primary)
-                : resumable
-                    ? ('Paused', scheme.tertiary)
-                    : ('Not installed', scheme.onSurfaceVariant);
+        : queued
+            ? ('Queued', scheme.tertiary)
+            : installing
+                ? ('Installing', scheme.primary)
+                : snapshot.distroInstalled
+                    ? ('Ready', scheme.primary)
+                    : resumable
+                        ? ('Paused', scheme.tertiary)
+                        : ('Not installed', scheme.onSurfaceVariant);
 
     return DistroBanner(
       distroId: profile.id,
@@ -82,38 +85,33 @@ class DistroHeroCard extends StatelessWidget {
                                     color: scheme.onSurface,
                                   ),
                             ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerLow,
-                                  borderRadius: AppLayout.card),
-                              child: StatusPill(
-                                  label: statusLabel, color: statusColor),
+                            StatusPill(
+                              label: statusLabel,
+                              color: statusColor,
                             ),
                           ],
                         ),
                         const SizedBox(height: 4),
-                        FractionallySizedBox(
-                            widthFactor: .68,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              running
-                                  ? 'Desktop running'
-                                  : resumable
-                                      ? 'Resume setup to open your desktop.'
-                                      : snapshot.distroInstalled
-                                          ? profile.tagline
-                                          : 'Install and open ${controller.displayConfig.desktopEnvironment.label}. Wi-Fi recommended.',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: (!snapshot.x11Installed && !running)
-                                        ? scheme.error
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                            )),
+                        Text(
+                          running
+                              ? 'Desktop running'
+                              : resumable
+                                  ? 'Resume setup to finish'
+                                  : snapshot.distroInstalled
+                                      ? profile.tagline
+                                      : 'Install ${controller.displayConfig.desktopEnvironment.label} · Wi-Fi recommended',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: (!snapshot.x11Installed && !running)
+                                    ? scheme.error
+                                    : scheme.onSurfaceVariant,
+                              ),
+                        ),
                       ],
                     ),
                   ),
@@ -127,9 +125,9 @@ class DistroHeroCard extends StatelessWidget {
                   _MetaPill(
                     icon: _deIcon(controller.displayConfig.desktopEnvironment),
                     label: controller.displayConfig.desktopEnvironment.label,
-                    accent: scheme.brandInk(brand),
+                    accent: scheme.primary,
                     dropdown: true,
-                    onTap: running || installing || controller.busy
+                    onTap: running || controller.busy
                         ? null
                         : () async {
                             HapticFeedback.selectionClick();
@@ -215,33 +213,6 @@ class DistroHeroCard extends StatelessWidget {
                     ),
                 ],
               ),
-              if (installing) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: .86),
-                    borderRadius: AppLayout.control,
-                  ),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _InstallStepper(
-                          stage: controller.installState,
-                          accent: scheme.brandInk(brand),
-                        ),
-                        const SizedBox(height: AppLayout.gridGap),
-                        ExpressiveWavyLinearProgressBar(
-                          color: brand,
-                          value: controller.progress > 0
-                              ? controller.progress
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        _StatusLine(text: controller.statusMessage),
-                      ]),
-                ),
-              ],
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -249,13 +220,16 @@ class DistroHeroCard extends StatelessWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(50),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        backgroundColor: running ? scheme.error : brand,
-                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        backgroundColor:
+                            running ? scheme.error : scheme.primary,
+                        foregroundColor:
+                            running ? scheme.onError : scheme.onPrimary,
                         disabledBackgroundColor:
-                            (running ? scheme.error : brand)
+                            (running ? scheme.error : scheme.primary)
                                 .withValues(alpha: .72),
-                        disabledForegroundColor: Colors.white,
+                        disabledForegroundColor:
+                            running ? scheme.onError : scheme.onPrimary,
                         shape: const StadiumBorder(),
                       ),
                       onPressed: (snapshot.runningContainerId != null &&
@@ -280,9 +254,10 @@ class DistroHeroCard extends StatelessWidget {
                       icon: installing ||
                               controller.startingDesktop ||
                               controller.stoppingDesktop
-                          ? const ExpressiveLoadingIndicator(
-                              size: 20,
-                              color: Colors.white,
+                          ? ExpressiveLoadingIndicator(
+                              size: 18,
+                              color:
+                                  running ? scheme.onError : scheme.onPrimary,
                             )
                           : Icon(running
                               ? Icons.stop_rounded
@@ -290,26 +265,31 @@ class DistroHeroCard extends StatelessWidget {
                                   ? Icons.play_arrow_rounded
                                   : Icons.download_rounded),
                       label: Text(
-                        installing
-                            ? switch (controller.installState) {
-                                DistroInstallState.downloading => 'Download…',
-                                DistroInstallState.extracting =>
-                                  'Extracting...',
-                                DistroInstallState.bootstrapping =>
-                                  'Setting up...',
-                                _ => 'Installing…',
-                              }
-                            : controller.stoppingDesktop
-                                ? 'Stopping…'
-                                : controller.startingDesktop
-                                    ? 'Starting…'
-                                    : running
-                                        ? 'Stop'
-                                        : snapshot.distroInstalled
-                                            ? 'Start'
-                                            : resumable
-                                                ? 'Resume'
-                                                : 'Install',
+                        queued
+                            ? 'Queued…'
+                            : installing
+                                ? switch (controller.installState) {
+                                    DistroInstallState.downloading =>
+                                      controller.progress > 0
+                                          ? 'Downloading ${(controller.progress * 100).round()}%'
+                                          : 'Downloading…',
+                                    DistroInstallState.extracting =>
+                                      'Extracting…',
+                                    DistroInstallState.bootstrapping =>
+                                      'Setting up…',
+                                    _ => 'Installing…',
+                                  }
+                                : controller.stoppingDesktop
+                                    ? 'Stopping…'
+                                    : controller.startingDesktop
+                                        ? 'Starting…'
+                                        : running
+                                            ? 'Stop'
+                                            : snapshot.distroInstalled
+                                                ? 'Start'
+                                                : resumable
+                                                    ? 'Resume'
+                                                    : 'Install',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -538,83 +518,6 @@ class _MetaPillState extends State<_MetaPill> {
         onTap: _handleTap,
         child: content,
       ),
-    );
-  }
-}
-
-class _InstallStepper extends StatelessWidget {
-  const _InstallStepper({required this.stage, required this.accent});
-
-  final DistroInstallState stage;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final activeIndex = switch (stage) {
-      DistroInstallState.downloading => 0,
-      DistroInstallState.extracting => 1,
-      DistroInstallState.bootstrapping => 2,
-      DistroInstallState.ready => 3,
-      _ => 0,
-    };
-    const steps = ['Download', 'Extract', 'Setup'];
-
-    return Row(
-      children: [
-        for (var i = 0; i < steps.length; i++) ...[
-          Expanded(
-            child: Row(
-              children: [
-                Icon(
-                  i < activeIndex
-                      ? Icons.check_circle_rounded
-                      : i == activeIndex
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                  size: 15,
-                  color: i <= activeIndex ? accent : scheme.outlineVariant,
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    steps[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: i == activeIndex
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: i <= activeIndex
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
     );
   }
 }

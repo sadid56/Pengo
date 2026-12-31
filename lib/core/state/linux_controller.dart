@@ -11,6 +11,34 @@ import 'package:linux_mobile/core/models/system_stats.dart';
 import 'package:linux_mobile/core/services/linux_bridge.dart';
 import 'package:linux_mobile/design_system/theme.dart';
 
+enum DownloadJobStatus { queued, active, completed, failed }
+
+class DownloadJob {
+  DownloadJob({
+    required this.containerId,
+    required this.distroId,
+    required this.distroName,
+    required this.deLabel,
+    required this.rootfsUrl,
+    this.status = DownloadJobStatus.queued,
+    this.stage = DistroInstallState.notInstalled,
+    this.progress = 0,
+    this.message = 'Queued',
+  });
+
+  final String containerId;
+  final String distroId;
+  final String distroName;
+  final String deLabel;
+  final String rootfsUrl;
+  DownloadJobStatus status;
+  DistroInstallState stage;
+  double progress;
+  String message;
+
+  String get displayName => '$distroName · $deLabel';
+}
+
 class LinuxController extends ChangeNotifier {
   LinuxController(this._bridge);
 
@@ -40,18 +68,65 @@ class LinuxController extends ChangeNotifier {
   int removeTotalBytes = 0;
   bool shellCommandRunning = false;
   String? installingPackageName;
+  final List<DownloadJob> downloadQueue = <DownloadJob>[];
+  String? _lastCompletedNotice;
+  bool _drainingQueue = false;
+
+  DownloadJob? get activeDownload {
+    for (final job in downloadQueue) {
+      if (job.status == DownloadJobStatus.active) return job;
+    }
+    return null;
+  }
+
+  int get pendingDownloadsCount => downloadQueue
+      .where((j) =>
+          j.status == DownloadJobStatus.active ||
+          j.status == DownloadJobStatus.queued)
+      .length;
+
+  bool get hasActiveDownloads => pendingDownloadsCount > 0;
+
+  DownloadJob? downloadJobFor(String containerId) {
+    for (final job in downloadQueue) {
+      if (job.containerId == containerId &&
+          (job.status == DownloadJobStatus.active ||
+              job.status == DownloadJobStatus.queued)) {
+        return job;
+      }
+    }
+    return null;
+  }
+
+  bool isContainerInstalling(String containerId) =>
+      downloadJobFor(containerId) != null ||
+      (containerId == activeContainerId && snapshot.installInProgress);
+
+  String? consumeCompletedNotice() {
+    final msg = _lastCompletedNotice;
+    _lastCompletedNotice = null;
+    return msg;
+  }
+
+  void clearFinishedDownloads() {
+    downloadQueue.removeWhere((j) =>
+        j.status == DownloadJobStatus.completed ||
+        j.status == DownloadJobStatus.failed);
+    notifyListeners();
+  }
 
   final Map<String, List<String>> _logsByContainer = <String, List<String>>{};
   List<String> get logs =>
       List.unmodifiable(_logsByContainer[activeContainerId] ?? const []);
   final logVersion = ValueNotifier<int>(0);
+  final themeVersion = ValueNotifier<int>(0);
   bool _useDeviceResolutionDefault = false;
 
   bool get isReady =>
       snapshot.distroInstalled && installState == DistroInstallState.ready;
 
   bool get isInstalling =>
-      snapshot.installInProgress ||
+      isContainerInstalling(activeContainerId) ||
       installState == DistroInstallState.downloading ||
       installState == DistroInstallState.extracting ||
       installState == DistroInstallState.bootstrapping;
@@ -116,10 +191,11 @@ class LinuxController extends ChangeNotifier {
     };
     colorPalette = AppColorPalette.fromName(prefs.getString('colorPalette'));
     animationsEnabled = prefs.getBool('animationsEnabled') ?? true;
+    themeVersion.value++;
   }
 
   Future<void> selectDistro(DistroProfile profile) async {
-    if (isInstalling || busy) return;
+    if (startingDesktop || stoppingDesktop || busy) return;
     if (activeProfile.id == profile.id) return;
     _deByDistro[activeProfile.id] = displayConfig.desktopEnvironment;
     activeProfile = profile;
@@ -129,10 +205,11 @@ class LinuxController extends ChangeNotifier {
     displayConfig = displayConfig.copyWith(
       desktopEnvironment: nextDe,
     );
-    progress = 0;
+    final activeJob = downloadJobFor(activeContainerId);
+    progress = activeJob?.progress ?? 0;
     errorMessage = null;
-    installState = DistroInstallState.notInstalled;
-    statusMessage = 'Ready to set up ${profile.name}';
+    installState = activeJob?.stage ?? DistroInstallState.notInstalled;
+    statusMessage = activeJob?.message ?? 'Ready to set up ${profile.name}';
     logVersion.value++;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
@@ -197,6 +274,7 @@ class LinuxController extends ChangeNotifier {
 
   Future<void> updateThemeMode(ThemeMode mode) async {
     themeMode = mode;
+    themeVersion.value++;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('themeMode', mode.name);
@@ -205,6 +283,7 @@ class LinuxController extends ChangeNotifier {
   Future<void> updateColorPalette(AppColorPalette palette) async {
     if (colorPalette == palette) return;
     colorPalette = palette;
+    themeVersion.value++;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('colorPalette', palette.name);
@@ -212,6 +291,7 @@ class LinuxController extends ChangeNotifier {
 
   Future<void> updateAnimationsEnabled(bool enabled) async {
     animationsEnabled = enabled;
+    themeVersion.value++;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('animationsEnabled', enabled);
@@ -332,16 +412,37 @@ class LinuxController extends ChangeNotifier {
   bool _cancelling = false;
 
   Future<void> cancelInstall() async {
-    final distroId = activeContainerId;
+    await cancelDownload(activeContainerId);
+  }
+
+  Future<void> cancelDownload(String containerId) async {
+    final idx = downloadQueue.indexWhere((j) =>
+        j.containerId == containerId &&
+        (j.status == DownloadJobStatus.queued ||
+            j.status == DownloadJobStatus.active));
+    if (idx != -1 && downloadQueue[idx].status == DownloadJobStatus.queued) {
+      downloadQueue.removeAt(idx);
+      if (containerId == activeContainerId) {
+        progress = 0;
+        installState = DistroInstallState.notInstalled;
+        statusMessage = '';
+      }
+      notifyListeners();
+      return;
+    }
+    if (idx != -1) {
+      downloadQueue.removeAt(idx);
+    }
     _cancelling = true;
-    progress = 0;
-    installState = DistroInstallState.notInstalled;
-    statusMessage = '';
+    if (containerId == activeContainerId) {
+      progress = 0;
+      installState = DistroInstallState.notInstalled;
+      statusMessage = '';
+    }
     errorMessage = null;
-    busy = false;
     notifyListeners();
     try {
-      await _bridge.cancelInstall(distroId);
+      await _bridge.cancelInstall(containerId);
       await Future<void>.delayed(const Duration(milliseconds: 500));
       await refreshStatus();
     } on PlatformException catch (e) {
@@ -352,8 +453,105 @@ class LinuxController extends ChangeNotifier {
     }
   }
 
+  Future<void> enqueueInstall(
+    DistroProfile profile,
+    DesktopEnvironment de,
+  ) async {
+    final containerId = profile.containerIdFor(de);
+    if (downloadJobFor(containerId) != null) return;
+    downloadQueue.removeWhere((j) =>
+        j.containerId == containerId &&
+        (j.status == DownloadJobStatus.completed ||
+            j.status == DownloadJobStatus.failed));
+    final job = DownloadJob(
+      containerId: containerId,
+      distroId: profile.id,
+      distroName: profile.shortName,
+      deLabel: de.label,
+      rootfsUrl: profile.rootfsUrlFor(de),
+      status: DownloadJobStatus.queued,
+      stage: DistroInstallState.downloading,
+      message: 'Queued for download…',
+    );
+    downloadQueue.add(job);
+    errorMessage = null;
+    if (containerId == activeContainerId) {
+      progress = 0;
+      installState = DistroInstallState.downloading;
+      statusMessage = job.message;
+    }
+    notifyListeners();
+    await _drainDownloadQueue();
+  }
+
+  Future<void> _drainDownloadQueue() async {
+    if (_drainingQueue) return;
+    _drainingQueue = true;
+    try {
+      while (true) {
+        final nextIdx = downloadQueue
+            .indexWhere((j) => j.status == DownloadJobStatus.queued);
+        if (nextIdx == -1) break;
+        final job = downloadQueue[nextIdx];
+        job.status = DownloadJobStatus.active;
+        job.stage = DistroInstallState.downloading;
+        job.progress = 0;
+        job.message = 'Preparing ${job.displayName}…';
+        if (job.containerId == activeContainerId) {
+          progress = 0;
+          installState = DistroInstallState.downloading;
+          statusMessage = job.message;
+        }
+        notifyListeners();
+        try {
+          await _bridge.installDistro(
+            distroId: job.containerId,
+            rootfsUrl: job.rootfsUrl,
+          );
+          if (!downloadQueue.contains(job)) {
+            // Cancelled while in-flight.
+            continue;
+          }
+          if (job.containerId == activeContainerId) {
+            await refreshStatus();
+          }
+          job.status = DownloadJobStatus.completed;
+          job.stage = DistroInstallState.ready;
+          job.progress = 1.0;
+          job.message = 'Ready to use';
+          _lastCompletedNotice = '${job.displayName} is ready to use';
+          if (job.containerId == activeContainerId) {
+            progress = 1.0;
+            installState = DistroInstallState.ready;
+            statusMessage = '${job.displayName} ready';
+          }
+          notifyListeners();
+        } on PlatformException catch (e) {
+          if (!downloadQueue.contains(job)) continue;
+          job.status = DownloadJobStatus.failed;
+          job.stage = DistroInstallState.error;
+          job.message = e.message ?? 'Installation failed';
+          errorMessage = job.message;
+          if (job.containerId == activeContainerId) {
+            installState = DistroInstallState.error;
+          }
+          _appendLog('[error] ${job.message}', containerId: job.containerId);
+          notifyListeners();
+        }
+      }
+    } finally {
+      _drainingQueue = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> toggleSession() async {
-    if (busy || isInstalling) return;
+    if (busy) return;
+    if (!snapshot.sessionRunning && !snapshot.distroInstalled) {
+      if (isContainerInstalling(activeContainerId)) return;
+      await enqueueInstall(activeProfile, displayConfig.desktopEnvironment);
+      return;
+    }
     final owner = snapshot.runningContainerId;
     if (owner != null && owner != activeContainerId) {
       errorMessage = 'Stop $owner before starting another desktop.';
@@ -371,23 +569,6 @@ class LinuxController extends ChangeNotifier {
         notifyListeners();
         await _bridge.stopSession(activeContainerId);
       } else {
-        if (!snapshot.distroInstalled) {
-          progress = 0;
-          installState = DistroInstallState.downloading;
-          statusMessage = 'Preparing ${profile.name}…';
-          notifyListeners();
-          await _bridge.installDistro(
-            distroId: profile.containerIdFor(config.desktopEnvironment),
-            rootfsUrl: profile.rootfsUrlFor(config.desktopEnvironment),
-          );
-          await refreshStatus();
-          if (!snapshot.distroInstalled) {
-            throw PlatformException(
-                code: 'SETUP',
-                message: errorMessage ??
-                    'Setup did not finish. Tap Resume to resume.');
-          }
-        }
         startingDesktop = true;
         notifyListeners();
         await _bridge.startSession(
@@ -401,8 +582,6 @@ class LinuxController extends ChangeNotifier {
     } on PlatformException catch (e) {
       if (stoppingDesktop) {
         await refreshStatus();
-      } else if (!snapshot.distroInstalled) {
-        installState = DistroInstallState.error;
       }
       errorMessage = e.message ?? 'Could not complete the session action';
       _appendLog('[error] ${errorMessage!}');
@@ -582,25 +761,33 @@ class LinuxController extends ChangeNotifier {
           _appendLog(line, containerId: targetId);
         }
       case 'progress':
-        if (event['distroId'] != null &&
-            event['distroId'] != activeContainerId) {
-          return;
-        }
         if (_cancelling) return;
+        final targetId = event['distroId'] as String?;
         final stage = event['stage'] as String?;
-        final value = (event['value'] as num?)?.toDouble() ?? progress;
+        final value = (event['value'] as num?)?.toDouble();
         final message = event['message'] as String?;
         if (stage == 'termux') return;
-        progress = value.clamp(0.0, 1.0);
-        statusMessage = message ?? statusMessage;
-        installState = switch (stage) {
+        final nextState = switch (stage) {
           'downloading' => DistroInstallState.downloading,
           'extracting' => DistroInstallState.extracting,
           'bootstrapping' => DistroInstallState.bootstrapping,
           'ready' => DistroInstallState.ready,
           'error' => DistroInstallState.error,
-          _ => installState,
+          _ => null,
         };
+        final job = targetId != null
+            ? downloadJobFor(targetId)
+            : activeDownload;
+        if (job != null) {
+          if (value != null) job.progress = value.clamp(0.0, 1.0);
+          if (message != null) job.message = message;
+          if (nextState != null) job.stage = nextState;
+        }
+        if (targetId == null || targetId == activeContainerId) {
+          if (value != null) progress = value.clamp(0.0, 1.0);
+          if (message != null) statusMessage = message;
+          if (nextState != null) installState = nextState;
+        }
         notifyListeners();
       case 'remove_progress':
         final targetId = event['distroId'] as String?;

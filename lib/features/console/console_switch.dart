@@ -14,8 +14,10 @@ class ConsoleSwitch extends StatelessWidget {
             child: FilledButton.tonal(
               onPressed: onPressed,
               style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 8)),
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: const StadiumBorder(),
+              ),
               child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
             )),
       );

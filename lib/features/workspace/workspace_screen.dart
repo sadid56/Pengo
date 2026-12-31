@@ -8,6 +8,7 @@ import 'package:linux_mobile/features/workspace/widgets/apps_installer_sheet.dar
 import 'package:linux_mobile/features/workspace/widgets/distro_card.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_hero_card.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
+import 'package:linux_mobile/features/workspace/widgets/downloads_sheet.dart';
 import 'package:linux_mobile/features/workspace/widgets/environment_card.dart';
 import 'package:linux_mobile/features/workspace/widgets/quick_controls_bar.dart';
 import 'package:linux_mobile/features/workspace/widgets/status_banner.dart';
@@ -27,32 +28,52 @@ class WorkspaceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final snapshot = controller.snapshot;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final snapshot = controller.snapshot;
+        final notice = controller.consumeCompletedNotice();
+        if (notice != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(notice)),
+              );
+            }
+          });
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Workspace'),
-        actions: [
-          if (snapshot.distroInstalled)
-            IconButton(
-              onPressed: controller.busy || controller.isInstalling
-                  ? null
-                  : () => showAppsInstallerSheet(
-                        context,
-                        controller,
-                        onOpenConsole: onOpenConsole,
-                      ),
-              icon: const Icon(Icons.apps_rounded),
-              tooltip: 'Install Linux apps',
-            ),
-          IconButton(
-            onPressed: controller.refreshStatus,
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh status',
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Workspace'),
+            actions: [
+              if (snapshot.distroInstalled)
+                IconButton(
+                  onPressed: controller.busy
+                      ? null
+                      : () => showAppsInstallerSheet(
+                            context,
+                            controller,
+                            onOpenConsole: onOpenConsole,
+                          ),
+                  icon: const Icon(Icons.apps_rounded),
+                  tooltip: 'Install Linux apps',
+                ),
+              _DownloadsActionButton(
+                controller: controller,
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  showDownloadsSheet(context, controller);
+                },
+              ),
+              IconButton(
+                onPressed: controller.refreshStatus,
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Refresh status',
+              ),
+            ],
           ),
-        ],
-      ),
       body: RefreshIndicator(
         onRefresh: controller.refreshStatus,
         child: ListView(
@@ -109,7 +130,7 @@ class WorkspaceScreen extends StatelessWidget {
                     isActive: distro.id == controller.activeProfile.id,
                     brand: DistroLogo.brandColorFor(distro.id),
                     version: distro.versionLabel,
-                    enabled: !controller.isInstalling && !controller.busy,
+                    enabled: !controller.busy,
                     isFirst: i == 0,
                     isLast: i == DistroProfile.catalog.length - 1,
                     onTap: () {
@@ -129,6 +150,81 @@ class WorkspaceScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+      },
+    );
+  }
+}
+
+class _DownloadsActionButton extends StatelessWidget {
+  const _DownloadsActionButton({
+    required this.controller,
+    required this.onPressed,
+  });
+
+  final LinuxController controller;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = controller.activeDownload;
+    final count = controller.pendingDownloadsCount;
+    final hasActive = count > 0;
+
+    return IconButton(
+      tooltip: hasActive ? 'Downloads ($count active)' : 'Downloads',
+      onPressed: onPressed,
+      icon: hasActive
+          ? Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                if (active != null && active.progress > 0)
+                  ExpressiveWavyCircularProgress(
+                    value: active.progress,
+                    size: 28,
+                    strokeWidth: 2.6,
+                    amplitude: 1.0,
+                    waves: 8,
+                    color: scheme.primary,
+                    child: Icon(
+                      Icons.arrow_downward_rounded,
+                      size: 13,
+                      color: scheme.primary,
+                    ),
+                  )
+                else
+                  ExpressiveLoadingIndicator(
+                    size: 24,
+                    color: scheme.primary,
+                  ),
+                if (count > 1)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          : const Icon(Icons.download_rounded),
     );
   }
 }

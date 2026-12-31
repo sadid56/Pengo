@@ -150,6 +150,10 @@ void main() {
       await tester.pumpAndSettle();
       final key = de == DesktopEnvironment.plasmaMobile ? 'plasma' : de.code;
       expect(bridge.archive, endsWith('/debian-$key-arm64.tar.gz'));
+      expect(bridge.calls, ['install debian-$key']);
+      expect(find.text('Start'), findsOneWidget);
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
       expect(
           bridge.calls, ['install debian-$key', 'start ${de.code}', 'display']);
       expect(find.text('Stop'), findsOneWidget);
@@ -270,6 +274,8 @@ void main() {
     expect(controller.errorMessage, 'Offline');
     bridge.failSetup = false;
     await Future.wait([controller.toggleSession(), controller.toggleSession()]);
+    expect(bridge.calls, ['install debian-openbox', 'install debian-openbox']);
+    await controller.toggleSession();
     expect(bridge.calls, [
       'install debian-openbox',
       'install debian-openbox',

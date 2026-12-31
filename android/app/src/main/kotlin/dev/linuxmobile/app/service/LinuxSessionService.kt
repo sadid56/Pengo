@@ -106,6 +106,7 @@ class LinuxSessionService : Service() {
         const val ACTION_STOP = "dev.linuxmobile.app.STOP"
         const val EXTRA_STATUS = "status"
         private const val CHANNEL_ID = "linux_mobile_session"
+        private const val ALERTS_CHANNEL_ID = "pengo_desktop_alerts"
         private const val NOTIFICATION_ID = 4096
         @Volatile
         private var lastNotifyMs: Long = 0L
@@ -118,6 +119,40 @@ class LinuxSessionService : Service() {
             val manager = context.getSystemService(NotificationManager::class.java)
             ensureChannel(context)
             manager.notify(NOTIFICATION_ID, buildNotification(context, status, progress))
+        }
+
+        fun notifyDesktopReady(context: Context, title: String, body: String) {
+            runCatching {
+                val manager = context.getSystemService(NotificationManager::class.java)
+                if (manager.getNotificationChannel(ALERTS_CHANNEL_ID) == null) {
+                    val channel = NotificationChannel(
+                        ALERTS_CHANNEL_ID,
+                        "Desktop Ready Alerts",
+                        NotificationManager.IMPORTANCE_DEFAULT,
+                    ).apply {
+                        description = "Notifies when a Linux desktop finishes installing"
+                    }
+                    manager.createNotificationChannel(channel)
+                }
+                val openIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val pendingIntent = PendingIntent.getActivity(
+                    context,
+                    title.hashCode(),
+                    openIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val notification = Notification.Builder(context, ALERTS_CHANNEL_ID)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setContentIntent(pendingIntent)
+                    .setAutoCancel(true)
+                    .build()
+                val id = 4100 + (title.hashCode() and 0xFF)
+                manager.notify(id, notification)
+            }
         }
 
         private fun ensureChannel(context: Context) {

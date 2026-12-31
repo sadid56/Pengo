@@ -37,9 +37,9 @@ class _LinuxMobileAppState extends State<LinuxMobileApp> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
+    return ValueListenableBuilder<int>(
+      valueListenable: controller.themeVersion,
+      builder: (context, _, __) {
         return MaterialApp(
           title: 'Pengo',
           debugShowCheckedModeBanner: false,

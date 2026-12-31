@@ -75,6 +75,10 @@ void main() {
           return;
         }
         await update;
+        // First toggle installs the desktop without auto-starting it.
+        await controller.toggleSession();
+        expect(bridge.installed, hasLength(1));
+        expect(bridge.owner, isNull);
         for (var i = 0; i < 2; i++) {
           await controller.toggleSession();
           expect(bridge.owner, profile.containerIdFor(de));
@@ -86,7 +90,8 @@ void main() {
     }
   }
   test('Selection does not transfer a desktop or its output', () async {
-    await controller.toggleSession();
+    await controller.toggleSession(); // install debian
+    await controller.toggleSession(); // start debian manually
     final id = controller.activeContainerId;
     await controller.selectDistro(DistroProfile.kali);
     expect(controller.snapshot.sessionRunning, isFalse);
@@ -94,9 +99,9 @@ void main() {
     bridge.bus
         .add({'type': 'log', 'distroId': id, 'message': 'original session'});
     expect(controller.logs, isNot(contains('original session')));
-    await controller.toggleSession();
+    await controller.toggleSession(); // install kali without stopping debian
     expect(bridge.owner, id);
-    expect(bridge.installed, hasLength(1));
+    expect(bridge.installed, hasLength(2));
     await controller.selectDistro(DistroProfile.debian);
     expect(controller.logs, contains('original session'));
     expect(controller.snapshot.sessionRunning, isTrue);

@@ -48,11 +48,12 @@ class InstalledDistrosCard extends StatelessWidget {
               ),
               trailing: removingDistroId == id
                   ? const ExpressiveLoadingIndicator(size: 20)
-                  : IconButton(
+                  : IconButton.filledTonal(
                       tooltip: removeDisabled
                           ? 'Wait for installation to finish'
                           : 'Remove ${desktopDisplayName(id)}',
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                      visualDensity: VisualDensity.compact,
                       onPressed: canRemove ? () => onRemove(id) : null,
                     ),
             ),

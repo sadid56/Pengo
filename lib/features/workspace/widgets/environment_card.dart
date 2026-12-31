@@ -16,7 +16,7 @@ class EnvironmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
+    return Column(
       children: [
         _EnvRow(
           icon: Icons.memory_rounded,
@@ -25,8 +25,9 @@ class EnvironmentCard extends StatelessWidget {
               ? 'PRoot & BusyBox ready (${snapshot.archAbi})'
               : 'Missing native binaries',
           ok: snapshot.binariesReady,
+          isFirst: true,
         ),
-        const SectionDivider(),
+        const SizedBox(height: 3),
         _EnvRow(
           icon: Icons.monitor_rounded,
           title: snapshot.externalDisplayConnected
@@ -39,7 +40,7 @@ class EnvironmentCard extends StatelessWidget {
                   : 'Missing ARM64 X11 library'),
           ok: snapshot.x11Installed,
         ),
-        const SectionDivider(),
+        const SizedBox(height: 3),
         _EnvRow(
           icon: snapshot.adrenoGpu ? Icons.bolt_rounded : Icons.memory_outlined,
           title: 'Graphics',
@@ -50,6 +51,7 @@ class EnvironmentCard extends StatelessWidget {
                   : 'Software renderer · CPU (llvmpipe)'),
           ok: snapshot.binariesReady && snapshot.x11Installed,
           onTap: onOpenSettings,
+          isLast: true,
         ),
       ],
     );
@@ -63,6 +65,8 @@ class _EnvRow extends StatelessWidget {
     required this.subtitle,
     required this.ok,
     this.onTap,
+    this.isFirst = false,
+    this.isLast = false,
   });
 
   final IconData icon;
@@ -70,6 +74,8 @@ class _EnvRow extends StatelessWidget {
   final String subtitle;
   final bool? ok;
   final VoidCallback? onTap;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
@@ -79,21 +85,32 @@ class _EnvRow extends StatelessWidget {
         : ok == false
             ? scheme.error
             : scheme.onSurfaceVariant;
+    const outer = Radius.circular(22);
+    const inner = Radius.circular(6);
+    final radius = BorderRadius.vertical(
+      top: isFirst ? outer : inner,
+      bottom: isLast ? outer : inner,
+    );
 
-    return AppActionRow(
-      title: title,
-      subtitle: subtitle,
-      icon: icon,
-      iconColor: scheme.primary,
-      onTap: onTap,
-      trailing: Icon(
-        ok == true
-            ? Icons.check_circle_rounded
-            : ok == false
-                ? Icons.error_rounded
-                : Icons.chevron_right_rounded,
-        size: 18,
-        color: color,
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: AppActionRow(
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        iconColor: scheme.primary,
+        onTap: onTap,
+        trailing: Icon(
+          ok == true
+              ? Icons.check_circle_rounded
+              : ok == false
+                  ? Icons.error_rounded
+                  : Icons.chevron_right_rounded,
+          size: 18,
+          color: color,
+        ),
       ),
     );
   }

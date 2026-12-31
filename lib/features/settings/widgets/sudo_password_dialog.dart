@@ -14,10 +14,6 @@ Future<void> showSudoPasswordDialog(
     useSafeArea: true,
     showDragHandle: true,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
     builder: (_) => _SudoPasswordSheet(controller: controller),
   );
   if (saved == null || !context.mounted) return;
@@ -169,11 +165,6 @@ class _SudoPasswordSheetState extends State<_SudoPasswordSheet> {
                         size: 20,
                       ),
                     ),
-                    filled: true,
-                    fillColor: scheme.surfaceContainerLow,
-                    border: const OutlineInputBorder(
-                      borderRadius: AppLayout.control,
-                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -198,11 +189,6 @@ class _SudoPasswordSheetState extends State<_SudoPasswordSheet> {
                           : Icons.visibility_off_outlined,
                       size: 20,
                     ),
-                  ),
-                  filled: true,
-                  fillColor: scheme.surfaceContainerLow,
-                  border: const OutlineInputBorder(
-                    borderRadius: AppLayout.control,
                   ),
                 ),
               ),

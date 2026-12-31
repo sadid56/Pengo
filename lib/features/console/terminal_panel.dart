@@ -284,11 +284,17 @@ class _TerminalPanelState extends State<TerminalPanel> {
                     ]),
                     const SizedBox(height: 28),
                     FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          shape: const StadiumBorder(),
+                        ),
                         onPressed: !closing && (enabled || session.running)
                             ? () => _start()
                             : null,
                         icon: closing
-                            ? const ExpressiveLoadingIndicator(size: 18)
+                            ? ExpressiveLoadingIndicator(
+                                size: 18,
+                                color: colors.onPrimary,
+                              )
                             : const Icon(Icons.terminal_rounded, size: 20),
                         label: Text(closing
                             ? 'Quitting…'

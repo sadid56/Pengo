@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:linux_mobile/core/models/linux_app_preset.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
 import 'package:linux_mobile/design_system/design.dart';
-import 'package:linux_mobile/design_system/sections.dart';
 import 'package:linux_mobile/features/workspace/widgets/app_brand_icon.dart';
 import 'package:linux_mobile/features/workspace/widgets/distro_logo.dart';
 
@@ -18,16 +17,12 @@ Future<void> showAppsInstallerSheet(
   LinuxController controller, {
   required VoidCallback onOpenConsole,
 }) {
-  final scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: scheme.surface,
+    showDragHandle: true,
     clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
     builder: (_) => _AppsInstallerSheet(
       controller: controller,
       onOpenConsole: onOpenConsole,
@@ -144,9 +139,7 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
     final theme = Theme.of(context);
     final profile = widget.controller.activeProfile;
     final de = widget.controller.displayConfig.desktopEnvironment;
-    final containerLabel = '${profile.shortName} • ${de.label}';
-    final brand = DistroLogo.brandColorFor(profile.id);
-    final accent = scheme.brandInk(brand);
+    final containerLabel = '${profile.shortName} · ${de.label}';
     final query = _searchController.text.trim();
     final focused = _searchFocus.hasFocus;
 
@@ -158,21 +151,9 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
       builder: (context, scrollController) {
         return Column(
           children: [
-            // Crisp custom M3 drag pill
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 8),
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.outlineVariant.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
             // Clean minimal header
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 2, 12, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
               child: Row(
                 children: [
                   DistroLogo(distroId: profile.id, size: 26),
@@ -191,14 +172,14 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: brand.withValues(alpha: 0.14),
+                      color: scheme.secondaryContainer,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       containerLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w600,
+                        color: scheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -223,68 +204,80 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                 ],
               ),
             ),
-            // Modern M3 SearchBar (Play Store / Android 15 style)
+            // Modern M3 SearchBar (Play Store style)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Material(
-                color: focused
-                    ? scheme.surfaceContainerHighest
-                    : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(28),
-                clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  height: 50,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      Icon(
-                        Icons.search_rounded,
-                        size: 21,
-                        color: focused ? accent : scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          focusNode: _searchFocus,
-                          textInputAction: TextInputAction.search,
-                          onChanged: _onSearchChanged,
-                          onSubmitted: (v) => _loadPackages(v, force: true),
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: 15,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Search ${profile.shortName} packages',
-                            hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 15,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            border: InputBorder.none,
-                            contentPadding:
-                                const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                      ),
-                      AnimatedSwitcher(
-                        duration: AppMotion.duration(
-                          context,
-                          const Duration(milliseconds: 140),
-                        ),
-                        child: query.isEmpty
-                            ? const SizedBox(width: 14)
-                            : IconButton(
-                                key: const ValueKey('clear'),
-                                onPressed: _clearSearch,
-                                icon: Icon(
-                                  Icons.cancel_rounded,
-                                  size: 19,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                tooltip: 'Clear search',
-                              ),
-                      ),
-                    ],
+              child: AnimatedContainer(
+                duration: AppMotion.duration(
+                  context,
+                  const Duration(milliseconds: 160),
+                ),
+                height: 50,
+                decoration: BoxDecoration(
+                  color: focused
+                      ? scheme.surfaceContainerHighest
+                      : scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: focused
+                        ? scheme.primary.withValues(alpha: 0.65)
+                        : scheme.subtleBorder,
                   ),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.search_rounded,
+                      size: 21,
+                      color: focused
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocus,
+                        textInputAction: TextInputAction.search,
+                        onChanged: _onSearchChanged,
+                        onSubmitted: (v) => _loadPackages(v, force: true),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 15,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Search ${profile.shortName} packages',
+                          hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: AppMotion.duration(
+                        context,
+                        const Duration(milliseconds: 140),
+                      ),
+                      child: query.isEmpty
+                          ? const SizedBox(width: 14)
+                          : IconButton(
+                              key: const ValueKey('clear'),
+                              onPressed: _clearSearch,
+                              icon: Icon(
+                                Icons.cancel_rounded,
+                                size: 19,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              tooltip: 'Clear search',
+                            ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -302,7 +295,6 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                   return _FilterPill(
                     label: filter.label,
                     selected: selected,
-                    brand: brand,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       _searchController.text = filter.query;
@@ -316,54 +308,75 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
             const SizedBox(height: 12),
             // Content list
             Expanded(
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
-                children: [
-                  if (_loading) ...[
-                    const _PackageListSkeleton(),
-                  ] else ...[
-                    if (_error != null) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _error!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.error,
-                          ),
-                        ),
-                      ),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                      child: Row(
+              child: _loading
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
+                          const ExpressiveLoadingIndicator(
+                            size: 52,
+                            contained: true,
+                          ),
+                          const SizedBox(height: 14),
                           Text(
                             query.isEmpty
-                                ? 'Available in ${profile.shortName}'
-                                : 'Results for "$query"',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${_packages.length}',
-                            style: theme.textTheme.labelSmall?.copyWith(
+                                ? 'Loading ${profile.shortName} packages…'
+                                : 'Searching "$query"…',
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    if (_packages.isEmpty)
-                      SectionCard(
-                        children: [
+                    )
+                  : ListView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+                      children: [
+                        if (_error != null) ...[
                           Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              _error!,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                          child: Row(
+                            children: [
+                              Text(
+                                query.isEmpty
+                                    ? 'Available in ${profile.shortName}'
+                                    : 'Results for "$query"',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${_packages.length}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_packages.isEmpty)
+                          Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
-                              vertical: 28,
+                              vertical: 32,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHigh
+                                  .withValues(alpha: 0.55),
+                              borderRadius: AppLayout.card,
                             ),
                             child: Column(
                               children: [
@@ -382,18 +395,15 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      )
-                    else
-                      SectionCard(
-                        children: [
+                          )
+                        else
                           for (var i = 0; i < _packages.length; i++) ...[
-                            if (i > 0) const SectionDivider(),
+                            if (i > 0) const SizedBox(height: 3),
                             _PackageRow(
                               pkg: _packages[i],
-                              brand: brand,
                               distroShortName: profile.shortName,
+                              isFirst: i == 0,
+                              isLast: i == _packages.length - 1,
                               onInstall: () {
                                 HapticFeedback.selectionClick();
                                 final prefix =
@@ -407,11 +417,8 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                               },
                             ),
                           ],
-                        ],
-                      ),
-                  ],
-                ],
-              ),
+                      ],
+                    ),
             ),
           ],
         );
@@ -424,13 +431,11 @@ class _FilterPill extends StatelessWidget {
   const _FilterPill({
     required this.label,
     required this.selected,
-    required this.brand,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final Color brand;
   final VoidCallback onTap;
 
   @override
@@ -439,7 +444,7 @@ class _FilterPill extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: selected
-          ? brand.withValues(alpha: 0.16)
+          ? scheme.secondaryContainer
           : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
@@ -451,8 +456,9 @@ class _FilterPill extends StatelessWidget {
             child: Text(
               label,
               style: theme.textTheme.labelMedium?.copyWith(
-                color:
-                    selected ? scheme.brandInk(brand) : scheme.onSurfaceVariant,
+                color: selected
+                    ? scheme.onSecondaryContainer
+                    : scheme.onSurfaceVariant,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -463,185 +469,89 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
-class _PackageListSkeleton extends StatefulWidget {
-  const _PackageListSkeleton();
-
-  @override
-  State<_PackageListSkeleton> createState() => _PackageListSkeletonState();
-}
-
-class _PackageListSkeletonState extends State<_PackageListSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (AppMotion.of(context)) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else {
-      _pulse.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final alpha = 0.42 + (_pulse.value * 0.34);
-        final fill = scheme.surfaceContainerHighest.withValues(alpha: alpha);
-        return SectionCard(
-          children: [
-            for (var i = 0; i < 7; i++) ...[
-              if (i > 0) const SectionDivider(),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FractionallySizedBox(
-                            widthFactor: i.isEven ? 0.44 : 0.36,
-                            child: Container(
-                              height: 13,
-                              decoration: BoxDecoration(
-                                color: fill,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          FractionallySizedBox(
-                            widthFactor: i.isEven ? 0.80 : 0.68,
-                            child: Container(
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: fill,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Container(
-                      width: 62,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _PackageRow extends StatelessWidget {
   const _PackageRow({
     required this.pkg,
-    required this.brand,
     required this.distroShortName,
     required this.onInstall,
+    this.isFirst = false,
+    this.isLast = false,
   });
 
   final LinuxPackageResult pkg;
-  final Color brand;
   final String distroShortName;
   final VoidCallback onInstall;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = scheme.brandInk(brand);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
-        children: [
-          AppBrandIcon(
-            packageName: pkg.name,
-            localIconPath: pkg.iconPath,
-            size: 40,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  pkg.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  pkg.description.isEmpty
-                      ? '$distroShortName package'
-                      : pkg.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+    const outer = Radius.circular(22);
+    const inner = Radius.circular(6);
+    final radius = BorderRadius.vertical(
+      top: isFirst ? outer : inner,
+      bottom: isLast ? outer : inner,
+    );
+
+    return Material(
+      color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            AppBrandIcon(
+              packageName: pkg.name,
+              localIconPath: pkg.iconPath,
+              size: 40,
             ),
-          ),
-          const SizedBox(width: 10),
-          Material(
-            color: brand.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(999),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onInstall,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                child: Text(
-                  'Install',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pkg.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    pkg.description.isEmpty
+                        ? '$distroShortName package'
+                        : pkg.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                shape: const StadiumBorder(),
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.onPrimaryContainer,
+                textStyle: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: onInstall,
+              child: const Text('Install'),
+            ),
+          ],
+        ),
       ),
     );
   }

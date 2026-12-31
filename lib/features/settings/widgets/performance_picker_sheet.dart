@@ -14,10 +14,6 @@ Future<PerformanceProfile?> showPerformanceProfilePicker(
     useSafeArea: true,
     showDragHandle: true,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-    ),
     builder: (context) => _PerformancePickerSheet(initial: current),
   );
 }
@@ -184,10 +180,10 @@ class _PerformanceOptionState extends State<_PerformanceOption> {
           decoration: BoxDecoration(
             color: selected
                 ? Color.alphaBlend(
-                    scheme.primary.withValues(alpha: .09),
-                    scheme.surfaceContainerLow,
+                    scheme.primary.withValues(alpha: .12),
+                    scheme.surfaceContainerHigh,
                   )
-                : scheme.surfaceContainerLow,
+                : scheme.surfaceContainerHigh.withValues(alpha: 0.55),
             borderRadius: radius,
             border: Border.all(
               width: 1.5,

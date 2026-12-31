@@ -56,25 +56,32 @@ enum AppColorPalette {
 }
 
 class AppTheme {
+  static final Map<AppColorPalette, ThemeData> _lightCache = {};
+  static final Map<AppColorPalette, ThemeData> _darkCache = {};
+
   static ThemeData light([AppColorPalette palette = AppColorPalette.play]) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: palette.seed,
-      brightness: Brightness.light,
-      surface: palette.lightSurface,
-      surfaceContainerLow: Colors.white,
-    );
-    return _base(scheme);
+    return _lightCache.putIfAbsent(palette, () {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: palette.seed,
+        brightness: Brightness.light,
+        surface: palette.lightSurface,
+        surfaceContainerLow: Colors.white,
+      );
+      return _base(scheme);
+    });
   }
 
   static ThemeData dark([AppColorPalette palette = AppColorPalette.play]) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: palette.seed,
-      brightness: Brightness.dark,
-      surface: palette.darkSurface,
-      surfaceContainerLow: palette.darkContainer,
-      surfaceContainerHigh: palette.darkContainerHigh,
-    );
-    return _base(scheme);
+    return _darkCache.putIfAbsent(palette, () {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: palette.seed,
+        brightness: Brightness.dark,
+        surface: palette.darkSurface,
+        surfaceContainerLow: palette.darkContainer,
+        surfaceContainerHigh: palette.darkContainerHigh,
+      );
+      return _base(scheme);
+    });
   }
 
   static ThemeData _base(ColorScheme scheme) {
@@ -238,29 +245,30 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: false,
+        filled: true,
+        fillColor: scheme.surfaceContainerHigh,
         border: OutlineInputBorder(
-          borderRadius: AppLayout.control,
+          borderRadius: BorderRadius.circular(28),
           borderSide: BorderSide(color: scheme.subtleBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: AppLayout.control,
+          borderRadius: BorderRadius.circular(28),
           borderSide: BorderSide(color: scheme.subtleBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: AppLayout.control,
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: AppLayout.control,
+          borderRadius: BorderRadius.circular(28),
           borderSide: BorderSide(color: scheme.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: AppLayout.control,
-          borderSide: BorderSide(color: scheme.error, width: 1.6),
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
+          horizontal: 18,
           vertical: 14,
         ),
       ),

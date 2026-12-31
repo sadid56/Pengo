@@ -178,9 +178,11 @@ class LinuxEngine private constructor(private val context: Context) {
         startForegroundService("Installing $label...")
         executor.execute {
             var outcome: Result<Unit> = Result.success(Unit)
+            var succeeded = false
             try {
                 installer.install(distroId, rootfsUrl)
                 statsCollector.invalidateStorage()
+                succeeded = true
             } catch (t: Throwable) {
                 val message = t.message ?: "Install error"
                 LogBus.log(distroId, "[error] $message")
@@ -205,6 +207,22 @@ class LinuxEngine private constructor(private val context: Context) {
                     }.onFailure { LogBus.log(distroId, "[cancel] ${it.message}") }
                     outcome = Result.failure(IllegalStateException("Installation cancelled"))
                     installingId = null
+                } else if (succeeded) {
+                    val deSuffix = distroId.substringAfter('-', "")
+                    val deName = when (deSuffix) {
+                        "openbox" -> "Openbox"
+                        "xfce4" -> "XFCE4"
+                        "lxqt" -> "LXQt"
+                        "plasma" -> "KDE Plasma"
+                        "phosh" -> "Phosh"
+                        else -> ""
+                    }
+                    val fullName = if (deName.isNotEmpty()) "$label · $deName" else label
+                    LinuxSessionService.notifyDesktopReady(
+                        context = context,
+                        title = "$fullName ready",
+                        body = "Installation complete. Open Pengo to start your desktop.",
+                    )
                 }
                 LogBus.stateChanged()
             }

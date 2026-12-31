@@ -32,29 +32,26 @@ class DistroLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final brand = brandColorFor(distroId);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = highlighted
-        ? brand.withValues(alpha: isDark ? 0.24 : 0.16)
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.72 : 0.8);
+    final tint = Color.lerp(
+      scheme.primary,
+      scheme.onSurface,
+      scheme.brightness == Brightness.dark ? .36 : .19,
+    )!;
 
-    return AnimatedContainer(
-      duration: AppMotion.duration(context, const Duration(milliseconds: 200)),
+    return Container(
       width: size,
       height: size,
       padding: EdgeInsets.all(size * 0.16),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: tint.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(size * 0.30),
-        border: Border.all(
-          color: highlighted
-              ? brand.withValues(alpha: 0.55)
-              : scheme.outlineVariant.withValues(alpha: 0.35),
-          width: highlighted ? 1.5 : 1.0,
-        ),
       ),
       child: Image.asset(
         assetFor(distroId),
         fit: BoxFit.contain,
+        gaplessPlayback: true,
+        cacheWidth:
+            (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 256),
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => Center(
           child: Text(

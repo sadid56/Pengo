@@ -1,6 +1,7 @@
 import 'console_switch.dart';
 import 'terminal_panel.dart';
 import 'package:linux_mobile/design_system/design.dart';
+import 'package:linux_mobile/design_system/sections.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:linux_mobile/core/state/linux_controller.dart';
@@ -126,6 +127,13 @@ class _ConsoleScreenState extends State<ConsoleScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) => _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final controller = widget.controller;
     if (!_logsVisible &&
@@ -190,7 +198,12 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                     autofocus: true,
                     focusNode: _searchFocus,
                     decoration: const InputDecoration(
-                        hintText: 'Search logs', border: InputBorder.none),
+                      hintText: 'Search logs',
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                     onChanged: (text) {
                       setState(() => _query = text.trim().toLowerCase());
                       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -442,11 +455,12 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                       borderRadius: AppLayout.card,
                       border: Border.all(color: scheme.subtleBorder),
                     ),
-                    padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
+                    padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
                     child: Row(children: [
-                      Icon(Icons.terminal_rounded,
-                          color: enabled ? scheme.primary : scheme.outline,
-                          size: 22),
+                      IconBadge(
+                        icon: Icons.terminal_rounded,
+                        color: enabled ? scheme.primary : scheme.outline,
+                      ),
                       const SizedBox(width: AppLayout.gridGap),
                       Expanded(
                           child: TextField(
@@ -470,6 +484,10 @@ class _ConsoleScreenState extends State<ConsoleScreen>
                               .bodyMedium
                               ?.copyWith(color: scheme.onSurfaceVariant),
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                           isDense: true,
                         ),
                       )),

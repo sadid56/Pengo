@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:linux_mobile/design_system/design.dart';
+import 'package:linux_mobile/design_system/sections.dart';
 import 'package:linux_mobile/core/models/display_config.dart';
 import 'package:linux_mobile/core/models/distro_profile.dart';
 
@@ -50,15 +51,7 @@ class ResourceCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer.withValues(alpha: 0.7),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: scheme.onPrimaryContainer, size: 20),
-                ),
+                IconBadge(icon: icon, color: scheme.primary),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

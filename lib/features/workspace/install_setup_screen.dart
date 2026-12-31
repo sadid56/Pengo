@@ -85,7 +85,6 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
     final snapshot = controller.snapshot;
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    final brand = DistroLogo.brandColorFor(profile.id);
     final previewUser = _normalizedUser;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
@@ -137,12 +136,13 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
               decoration: InputDecoration(
                 labelText: 'Username',
                 hintText: 'mobile',
-                helperText: 'Home directory: /home/$previewUser',
                 errorText: _userError,
                 prefixIcon: const Icon(Icons.person_outline_rounded),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 6),
+            _FieldHint(text: 'Home directory: /home/$previewUser'),
+            const SizedBox(height: 16),
             TextField(
               controller: _passCtrl,
               obscureText: _obscurePass,
@@ -151,7 +151,6 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
               decoration: InputDecoration(
                 labelText: 'Sudo password (optional)',
                 hintText: 'Leave empty for passwordless sudo',
-                helperText: 'Used for sudo commands inside desktop terminals',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   onPressed: () => setState(() => _obscurePass = !_obscurePass),
@@ -164,27 +163,11 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _SetupChip(
-                  icon: Icons.folder_shared_rounded,
-                  label: controller.displayConfig.shareStorage
-                      ? '~/Android shared'
-                      : 'Isolated storage',
-                ),
-                _SetupChip(
-                  icon: Icons.memory_rounded,
-                  label: snapshot.adrenoGpu &&
-                          controller.displayConfig.gpuAcceleration
-                      ? 'Adreno GPU'
-                      : 'Software rendering',
-                ),
-              ],
+            const SizedBox(height: 6),
+            const _FieldHint(
+              text: 'Used for sudo commands inside desktop terminals',
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             Row(
               children: [
                 OutlinedButton(
@@ -201,17 +184,18 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
-                      backgroundColor: brand,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: brand.withValues(alpha: 0.72),
-                      disabledForegroundColor: Colors.white,
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                      disabledBackgroundColor:
+                          scheme.primary.withValues(alpha: 0.72),
+                      disabledForegroundColor: scheme.onPrimary,
                       shape: const StadiumBorder(),
                     ),
                     onPressed: _saving ? null : _continue,
                     icon: _saving
-                        ? const ExpressiveLoadingIndicator(
-                            size: 20,
-                            color: Colors.white,
+                        ? ExpressiveLoadingIndicator(
+                            size: 18,
+                            color: scheme.onPrimary,
                           )
                         : const Icon(Icons.download_rounded),
                     label: Text(
@@ -229,33 +213,32 @@ class _InstallSetupScreenState extends State<InstallSetupScreen> {
   }
 }
 
-class _SetupChip extends StatelessWidget {
-  const _SetupChip({required this.icon, required this.label});
+class _FieldHint extends StatelessWidget {
+  const _FieldHint({required this.text});
 
-  final IconData icon;
-  final String label;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.subtleBorder),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 14,
+            color: scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
           ),
         ],
       ),

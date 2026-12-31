@@ -386,13 +386,15 @@ class _ExpressiveLoadingIndicatorState extends State<ExpressiveLoadingIndicator>
         (widget.contained ? scheme.onPrimaryContainer : scheme.primary);
     final bg = widget.containerColor ?? scheme.primaryContainer;
 
-    final painter = AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) => CustomPaint(
-        size: Size.square(widget.contained ? widget.size * 0.66 : widget.size),
-        painter: _MorphingShapePainter(
-          progress: _controller.value,
-          color: fill,
+    final painter = RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => CustomPaint(
+          size: Size.square(widget.contained ? widget.size * 0.66 : widget.size),
+          painter: _MorphingShapePainter(
+            progress: _controller.value,
+            color: fill,
+          ),
         ),
       ),
     );
@@ -562,22 +564,24 @@ class _ExpressiveWavyLinearProgressBarState
     final track = trackColorOrDefault(widget.trackColor, scheme);
 
     if (widget.value == null) {
-      return SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) => CustomPaint(
-            painter: _WavyLinearPainter(
-              progress: null,
-              phase: _controller.value * 2 * math.pi,
-              sweep: _controller.value,
-              color: active,
-              trackColor: track,
-              strokeWidth: widget.strokeWidth,
-              amplitude: widget.amplitude,
-              wavelength: widget.wavelength,
-              showDivider: false,
+      return RepaintBoundary(
+        child: SizedBox(
+          height: widget.height,
+          width: double.infinity,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) => CustomPaint(
+              painter: _WavyLinearPainter(
+                progress: null,
+                phase: _controller.value * 2 * math.pi,
+                sweep: _controller.value,
+                color: active,
+                trackColor: track,
+                strokeWidth: widget.strokeWidth,
+                amplitude: widget.amplitude,
+                wavelength: widget.wavelength,
+                showDivider: false,
+              ),
             ),
           ),
         ),
@@ -590,26 +594,28 @@ class _ExpressiveWavyLinearProgressBarState
       const Duration(milliseconds: 260),
     );
 
-    return SizedBox(
-      height: widget.height,
-      width: double.infinity,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: clamped),
-        duration: duration,
-        curve: Curves.easeOutCubic,
-        builder: (context, animatedValue, _) => AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) => CustomPaint(
-            painter: _WavyLinearPainter(
-              progress: animatedValue,
-              phase: _controller.value * 2 * math.pi,
-              sweep: 0,
-              color: active,
-              trackColor: track,
-              strokeWidth: widget.strokeWidth,
-              amplitude: widget.amplitude,
-              wavelength: widget.wavelength,
-              showDivider: widget.showDivider,
+    return RepaintBoundary(
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: clamped),
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedValue, _) => AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) => CustomPaint(
+              painter: _WavyLinearPainter(
+                progress: animatedValue,
+                phase: _controller.value * 2 * math.pi,
+                sweep: 0,
+                color: active,
+                trackColor: track,
+                strokeWidth: widget.strokeWidth,
+                amplitude: widget.amplitude,
+                wavelength: widget.wavelength,
+                showDivider: widget.showDivider,
+              ),
             ),
           ),
         ),
@@ -819,15 +825,17 @@ class ExpressiveWavyCircularProgress extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             SizedBox.expand(
-              child: CustomPaint(
-                painter: _WavyCircularPainter(
-                  progress: animatedValue,
-                  phase: animatedValue * 2 * math.pi,
-                  color: active,
-                  trackColor: track,
-                  strokeWidth: strokeWidth,
-                  amplitude: amplitude,
-                  waves: waves,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _WavyCircularPainter(
+                    progress: animatedValue,
+                    phase: animatedValue * 2 * math.pi,
+                    color: active,
+                    trackColor: track,
+                    strokeWidth: strokeWidth,
+                    amplitude: amplitude,
+                    waves: waves,
+                  ),
                 ),
               ),
             ),

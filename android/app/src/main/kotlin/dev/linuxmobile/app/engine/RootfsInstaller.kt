@@ -219,7 +219,7 @@ class RootfsInstaller(
 
     private fun downloadArchive(urlString: String, destination: File, labelName: String, expected: Long) {
         val partFile = File(destination.parentFile, "${destination.name}.part")
-        val maxAttempts = 5
+        val maxAttempts = 12
         var lastOverall = DOWNLOAD_START
 
         for (attempt in 1..maxAttempts) {
@@ -247,9 +247,10 @@ class RootfsInstaller(
                 while (true) {
                     require(URL(currentUrl).protocol == "https")
                     connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 15_000
+                        connectTimeout = 30_000
+                        readTimeout = 60_000
                         instanceFollowRedirects = false
+                        setRequestProperty("Connection", "keep-alive")
                         if (existingBytes > 0L) {
                             setRequestProperty("Range", "bytes=$existingBytes-")
                         }
@@ -361,7 +362,7 @@ class RootfsInstaller(
                         e,
                     )
                 }
-                val delayMs = attempt * 1500L
+                val delayMs = minOf(attempt * 2000L, 12_000L)
                 reportProgress(
                     "downloading",
                     lastOverall,

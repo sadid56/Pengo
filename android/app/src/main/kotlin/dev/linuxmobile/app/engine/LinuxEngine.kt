@@ -952,37 +952,48 @@ class LinuxEngine private constructor(private val context: Context) {
             else -> "gimp inkscape krita blender audacity libreoffice evince vlc mpv ffmpeg chromium filezilla geany neovim tmux git python3 nodejs rustc golang sqlitebrowser htop fastfetch nmap wireshark"
         }
 
-        val aptSync = "if ! ls /var/lib/apt/lists/*_Packages* >/dev/null 2>&1; then " +
-            "DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root update -qq >/dev/null 2>&1 || true; " +
-            "fi"
-        val dnfCache = "CACHE=\"\"; " +
-            "[ -n \"\$(find /var/cache/libdnf5 /var/cache/dnf " +
-            "\\( -name '*.solv' -o -name '*.sqlite' -o -name 'repomd.xml' \\) 2>/dev/null | head -n 1)\" ] " +
-            "&& CACHE=\"-C\""
+        val aptListsExist = File(rootfs, "var/lib/apt/lists").listFiles()
+            ?.any { it.isFile && "_Packages" in it.name } == true
+        val aptSync = if (aptListsExist) {
+            ""
+        } else {
+            "DEBIAN_FRONTEND=noninteractive apt-get " +
+                "-o APT::Sandbox::User=root -o Acquire::Languages=en " +
+                "update -qq >/dev/null 2>&1 || true; "
+        }
+        // On Fedora 45 (dnf5): skip huge optional filelists metadata and reuse cached
+        // repodata for 7 days instead of brittle --cacheonly (which fails if any single
+        // repo lacks cache).
+        val dnfBase = "dnf -q --setopt=optional_metadata_types= --setopt=metadata_expire=7d"
 
         val cmd = if (query.isEmpty()) {
             when (spec.packageManager) {
                 // Single pacman invocation (10x faster than looping under PRoot).
                 "pacman" -> "pacman -Si $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Description[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
-                "dnf" -> "$dnfCache; dnf -q \$CACHE repoquery --available --qf '%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u"
-                else -> "$aptSync; apt-cache show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
+                "dnf" -> "$dnfBase repoquery --available --queryformat='%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u"
+                else -> "${aptSync}apt-cache --no-all-versions show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
             }
         } else {
             when (spec.packageManager) {
                 "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
-                "dnf" -> "$dnfCache; dnf -q \$CACHE search -- '$query' 2>/dev/null | head -n 80"
-                else -> "$aptSync; apt-cache search -- '$query' 2>/dev/null | head -n 50"
+                "dnf" -> "$dnfBase search -- '$query' 2>/dev/null | head -n 80"
+                else -> "${aptSync}apt-cache search -- '$query' 2>/dev/null | head -n 50"
             }
+        }
+        val needsRoot = when (spec.packageManager) {
+            "dnf" -> true
+            "apt" -> !aptListsExist
+            else -> false
         }
         val pb = builder.buildProcess(
             rootfsDir = rootfs,
             command = listOf("/bin/sh", "-c", cmd),
-            asRoot = spec.packageManager != "pacman",
+            asRoot = needsRoot,
             killOnExit = true,
         )
         val process = pb.start()
         val lines = process.inputStream.bufferedReader().readLines()
-        process.waitFor(60, TimeUnit.SECONDS)
+        process.waitFor(90, TimeUnit.SECONDS)
         if (process.isAlive) process.destroyForcibly()
 
         val parsed = if (query.isEmpty()) {
@@ -990,6 +1001,7 @@ class LinuxEngine private constructor(private val context: Context) {
         } else {
             parsePackageSearch(spec.packageManager, lines)
         }
+        if (parsed.isEmpty()) return emptyList()
         val installed = installedPackageSet(rootfs, spec.packageManager)
         return parsed
             .filter { row ->

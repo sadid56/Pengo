@@ -25,7 +25,7 @@ check() {
   done
 }
 
-check sh sudo dbus-daemon pulseaudio
+check sh sudo dbus-daemon pulseaudio xrandr
 
 if command -v firefox-esr >/dev/null; then
   check firefox-esr
@@ -59,13 +59,13 @@ case "$1" in
     lm-lite --check
     ;;
   xfce4)
-    check startxfce4 xfwm4 xfce4-panel xfce4-terminal thunar
+    check startxfce4 xfwm4 xfce4-panel xfce4-terminal thunar xfce4-appfinder
     ;;
   lxqt)
-    check startlxqt lxqt-panel openbox pcmanfm-qt qterminal
+    check startlxqt lxqt-panel lxqt-notificationd openbox pcmanfm-qt qterminal
     ;;
   plasma)
-    check startplasma-x11 kwin_x11 plasmashell dolphin konsole
+    check startplasma-x11 kwin_x11 plasmashell dolphin konsole systemsettings
     ;;
   phosh)
     check phoc xrandr dbus-update-activation-environment nautilus

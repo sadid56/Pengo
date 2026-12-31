@@ -33,10 +33,20 @@ internal object DesktopThemeSync {
     private fun applyGtk(home: File, isDark: Boolean) {
         val gtk3 = File(home, ".config/gtk-3.0/settings.ini")
         updateIniKey(gtk3, "Settings", "gtk-application-prefer-dark-theme", if (isDark) "1" else "0")
+        upgradeLegacyDecorationLayout(gtk3)
 
         val gtk4 = File(home, ".config/gtk-4.0/settings.ini")
         if (gtk4.isFile) {
             removeIniKey(gtk4, "Settings", "gtk-application-prefer-dark-theme")
+            upgradeLegacyDecorationLayout(gtk4)
+        }
+    }
+
+    private fun upgradeLegacyDecorationLayout(file: File) {
+        if (!file.isFile) return
+        val content = file.readText()
+        if (content.contains("gtk-decoration-layout=:close")) {
+            updateIniKey(file, "Settings", "gtk-decoration-layout", "menu:minimize,maximize,close")
         }
     }
 

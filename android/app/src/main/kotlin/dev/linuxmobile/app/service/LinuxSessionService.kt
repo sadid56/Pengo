@@ -8,15 +8,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import dev.linuxmobile.app.MainActivity
 import dev.linuxmobile.app.engine.LinuxEngine
 
 class LinuxSessionService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,7 +40,8 @@ class LinuxSessionService : Service() {
                     startForeground(
                         NOTIFICATION_ID,
                         notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                     )
                 } else {
                     startForeground(NOTIFICATION_ID, notification)
@@ -63,20 +67,38 @@ class LinuxSessionService : Service() {
     }
 
     private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val powerManager = getSystemService(PowerManager::class.java)
-        wakeLock = powerManager.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "LinuxMobile:background",
-        ).apply {
-            setReferenceCounted(false)
-            acquire(10 * 60 * 1000L)
+        if (wakeLock?.isHeld != true) {
+            val powerManager = getSystemService(PowerManager::class.java)
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "Pengo:background",
+            ).apply {
+                setReferenceCounted(false)
+                acquire(60 * 60 * 1000L)
+            }
+        }
+        if (wifiLock?.isHeld != true) {
+            runCatching {
+                val wifiManager = applicationContext.getSystemService(WifiManager::class.java)
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wifiManager?.createWifiLock(mode, "Pengo:wifi")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
         }
     }
 
     private fun releaseWakeLock() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        wifiLock?.let { if (it.isHeld) it.release() }
+        wifiLock = null
     }
 
     companion object {
@@ -85,8 +107,14 @@ class LinuxSessionService : Service() {
         const val EXTRA_STATUS = "status"
         private const val CHANNEL_ID = "linux_mobile_session"
         private const val NOTIFICATION_ID = 4096
+        @Volatile
+        private var lastNotifyMs: Long = 0L
 
         fun updateStatus(context: Context, status: String, progress: Double? = null) {
+            val now = SystemClock.elapsedRealtime()
+            val isTerminal = progress == null || progress <= 0.0 || progress >= 1.0
+            if (!isTerminal && now - lastNotifyMs < 1000L) return
+            lastNotifyMs = now
             val manager = context.getSystemService(NotificationManager::class.java)
             ensureChannel(context)
             manager.notify(NOTIFICATION_ID, buildNotification(context, status, progress))

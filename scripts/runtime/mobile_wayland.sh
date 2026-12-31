@@ -8,14 +8,20 @@ fail() { echo "[wayland] $*" >&2; exit 1; }
 if [ "$1" = phosh-client ]; then
   : "${WAYLAND_DISPLAY:?Phoc did not provide a Wayland display}"
   export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland MOZ_ENABLE_WAYLAND=1
+  export MOZ_GTK_TITLEBAR_DECORATION=client
   if [ "${DISPLAY:-}" = "$LM_PARENT_DISPLAY" ]; then DISPLAY=; fi
   export DISPLAY="${DISPLAY:-}"
   set --
   if [ -n "${XCURSOR_PATH:-}" ]; then set -- XCURSOR_THEME XCURSOR_PATH; fi
   dbus-update-activation-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR \
     XDG_SESSION_TYPE XDG_CURRENT_DESKTOP GDK_BACKEND QT_QPA_PLATFORM \
-    GDK_SCALE QT_SCALE_FACTOR MOZ_ENABLE_WAYLAND LIBGL_ALWAYS_SOFTWARE \
-    "$@" || fail "Could not route D-Bus apps to Phoc"
+    GDK_SCALE QT_SCALE_FACTOR MOZ_ENABLE_WAYLAND MOZ_GTK_TITLEBAR_DECORATION \
+    LIBGL_ALWAYS_SOFTWARE "$@" || fail "Could not route D-Bus apps to Phoc"
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set sm.puri.phoc auto-maximize false >/dev/null 2>&1 || true
+    gsettings set sm.puri.phoc scale-to-fit true >/dev/null 2>&1 || true
+    gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close' >/dev/null 2>&1 || true
+  fi
   echo "[phosh] Apps and D-Bus on $WAYLAND_DISPLAY" >&2
   exec "$LM_PHOSH_BIN" --unlocked
 fi

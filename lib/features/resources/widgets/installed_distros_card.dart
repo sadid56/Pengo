@@ -11,21 +11,26 @@ class InstalledDistrosCard extends StatelessWidget {
     required this.stats,
     required this.onRemove,
     required this.removingDistroId,
+    this.removeDisabled = false,
   });
 
   final SystemStats stats;
   final ValueChanged<String> onRemove;
   final String? removingDistroId;
+  final bool removeDisabled;
 
   @override
   Widget build(BuildContext context) {
     final installed = stats.storage.installed;
+    final canRemove = removingDistroId == null && !removeDisabled;
     return ResourceCard(
       icon: Icons.desktop_windows_rounded,
       title: 'Desktops',
       subtitle: installed.isEmpty
           ? 'No desktops installed'
-          : '${installed.length} installed',
+          : (removeDisabled
+              ? '${installed.length} installed · Removal disabled while installing'
+              : '${installed.length} installed'),
       child: Column(
         children: [
           if (installed.isEmpty)
@@ -45,10 +50,11 @@ class InstalledDistrosCard extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : IconButton(
-                      tooltip: 'Remove ${desktopDisplayName(id)}',
+                      tooltip: removeDisabled
+                          ? 'Wait for installation to finish'
+                          : 'Remove ${desktopDisplayName(id)}',
                       icon: const Icon(Icons.delete_outline_rounded),
-                      onPressed:
-                          removingDistroId == null ? () => onRemove(id) : null,
+                      onPressed: canRemove ? () => onRemove(id) : null,
                     ),
             ),
         ],

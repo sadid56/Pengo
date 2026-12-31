@@ -272,11 +272,18 @@ class _ResourceScreenState extends State<ResourceScreen>
               AppLayout.cardGap,
               ContainerCard(stats: stats),
               AppLayout.cardGap,
-              InstalledDistrosCard(
-                stats: stats,
-                removingDistroId: widget.controller.removingDistroId,
-                onRemove: (profile) => _confirmRemoveDistro(profile,
-                    stats.linux.running && stats.linux.containerId == profile),
+              ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) => InstalledDistrosCard(
+                  stats: stats,
+                  removingDistroId: widget.controller.removingDistroId,
+                  removeDisabled:
+                      widget.controller.isInstalling || widget.controller.busy,
+                  onRemove: (profile) => _confirmRemoveDistro(
+                    profile,
+                    stats.linux.running && stats.linux.containerId == profile,
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Center(

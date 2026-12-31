@@ -10,7 +10,7 @@
 static GtkWidget *home, *dock, *grid, *search, *clock_text, *status, *scroll;
 static WnckScreen *screen;
 static gboolean tasks, light;
-static guint refresh_id;
+static guint refresh_id, status_reset_id;
 static GtkCssProvider *style;
 static const char *config;
 static const char *browser;
@@ -24,10 +24,31 @@ static const char *favorites[][2] = {
 static void show_page(GtkButton *, gpointer);
 static void quick(GtkButton *, gpointer);
 
+static gboolean reset_status(gpointer unused) {
+    status_reset_id = 0;
+    gtk_label_set_text(
+        GTK_LABEL(status),
+        tasks ? "Running apps" : drawer ? "All apps" : "Pengo Lite"
+    );
+    return G_SOURCE_REMOVE;
+}
+
+static void show_launching(const char *label) {
+    if (status_reset_id) {
+        g_source_remove(status_reset_id);
+        status_reset_id = 0;
+    }
+    gchar *msg = g_strdup_printf("Opening %s…", label ? label : "app");
+    gtk_label_set_text(GTK_LABEL(status), msg);
+    g_free(msg);
+    status_reset_id = g_timeout_add_seconds(3, reset_status, NULL);
+}
+
 static void launch(GtkButton *button, gpointer data) {
     GError *error = NULL;
     GAppLaunchContext *ctx = G_APP_LAUNCH_CONTEXT(
         gdk_display_get_app_launch_context(gdk_display_get_default()));
+    show_launching(g_app_info_get_display_name(G_APP_INFO(data)));
     if (!g_app_info_launch(data,NULL,ctx,&error)) {
         gtk_label_set_text(GTK_LABEL(status),error->message);
         g_error_free(error);
@@ -187,8 +208,9 @@ static void windows_changed(WnckScreen *s, WnckWindow *window, gpointer unused) 
 
 static void show_page(GtkButton *button, gpointer data) {
     gboolean next = GPOINTER_TO_INT(data)==1;
-    gboolean changed = drawer != (GPOINTER_TO_INT(data)==2);
-    drawer = GPOINTER_TO_INT(data)==2;
+    gboolean next_drawer = GPOINTER_TO_INT(data)==2;
+    gboolean need_rebuild = next || (tasks != next);
+    drawer = next_drawer;
 
     gtk_entry_set_text(GTK_ENTRY(search), "");
     gtk_entry_set_placeholder_text(
@@ -196,9 +218,12 @@ static void show_page(GtkButton *button, gpointer data) {
         next ? "Find a window" : "Search apps"
     );
 
-    if (next || changed || tasks != next) {
+    if (need_rebuild) {
         tasks = next;
         rebuild();
+    } else {
+        gtk_flow_box_invalidate_filter(GTK_FLOW_BOX(grid));
+        gtk_label_set_text(GTK_LABEL(status), drawer ? "All apps" : "Pengo Lite");
     }
 
     gtk_adjustment_set_value(
@@ -213,6 +238,9 @@ static void show_page(GtkButton *button, gpointer data) {
 
 static void quick(GtkButton *button, gpointer data) {
     GError *error = NULL;
+    gchar *tip = button ? gtk_widget_get_tooltip_text(GTK_WIDGET(button)) : NULL;
+    show_launching(tip ? tip : (const char *)data);
+    g_free(tip);
 
     if (!g_spawn_command_line_async(data, &error)) {
         gtk_window_present(GTK_WINDOW(home));

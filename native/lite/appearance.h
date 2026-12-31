@@ -198,9 +198,27 @@ static void apply_light(void) {
     gtk_widget_queue_draw(dock);
 }
 
+static void launch_tool_from_dialog(GtkButton *button, gpointer cmd) {
+    g_spawn_command_line_async((const char *)cmd, NULL);
+    GtkWidget *dialog = gtk_widget_get_toplevel(GTK_WIDGET(button));
+    if (GTK_IS_DIALOG(dialog)) {
+        gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_CLOSE);
+    }
+}
+
+static gboolean add_tool_button(GtkWidget *box, const char *label, const char *exe) {
+    gchar *path = g_find_program_in_path(exe);
+    if (!path) return FALSE;
+    g_free(path);
+    GtkWidget *btn = gtk_button_new_with_label(label);
+    g_signal_connect(btn, "clicked", G_CALLBACK(launch_tool_from_dialog), (gpointer)exe);
+    gtk_container_add(GTK_CONTAINER(box), btn);
+    return TRUE;
+}
+
 static void settings(GtkButton *button, gpointer unused) {
     GtkWidget *dialog = gtk_dialog_new_with_buttons(
-        "Pengo Lite",
+        "Pengo Lite Settings",
         GTK_WINDOW(home),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
         "Cancel", GTK_RESPONSE_CANCEL,
@@ -209,8 +227,8 @@ static void settings(GtkButton *button, gpointer unused) {
     );
 
     GtkWidget *box = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
-    gtk_box_set_spacing(GTK_BOX(box), 14);
-    gtk_container_set_border_width(GTK_CONTAINER(box), 18);
+    gtk_box_set_spacing(GTK_BOX(box), 10);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 16);
 
     GtkWidget *entry = gtk_entry_new();
     GtkWidget *toggle = gtk_check_button_new_with_label("Light glass");
@@ -222,8 +240,23 @@ static void settings(GtkButton *button, gpointer unused) {
     gtk_container_add(GTK_CONTAINER(box), toggle);
     gtk_container_add(GTK_CONTAINER(box), entry);
 
-    GtkWidget *note = gtk_label_new("Weather uses wttr.in (°C).\nClear city to disable requests.");
+    GtkWidget *note = gtk_label_new("Weather uses wttr.in (°C). Clear city to disable.");
     gtk_container_add(GTK_CONTAINER(box), note);
+
+    GtkWidget *tools_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gboolean has_tools = FALSE;
+    has_tools |= add_tool_button(tools_box, "Appearance & Icons (LXAppearance)", "lxappearance");
+    has_tools |= add_tool_button(tools_box, "Display & Resolution (ARandR)", "arandr");
+    has_tools |= add_tool_button(tools_box, "Audio & Volume (PulseAudio)", "pavucontrol");
+    if (has_tools) {
+        gtk_container_add(GTK_CONTAINER(box), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+        GtkWidget *sys_label = gtk_label_new("Desktop tools");
+        gtk_label_set_xalign(GTK_LABEL(sys_label), 0);
+        gtk_container_add(GTK_CONTAINER(box), sys_label);
+        gtk_container_add(GTK_CONTAINER(box), tools_box);
+    } else {
+        gtk_widget_destroy(tools_box);
+    }
 
     gtk_widget_show_all(dialog);
 

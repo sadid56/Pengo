@@ -14,18 +14,7 @@ import Footer from '../components/Footer.astro';
     <Hero />
     <Distros />
     <Desktops />
-  </main>
-
-  <!-- Unified subtle bottom spotlight spanning Features + transparent Footer -->
-  <div class="relative isolate overflow-hidden">
-    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-      <div
-        class="absolute -bottom-48 left-1/2 h-[420px] w-[880px] -translate-x-1/2 rounded-full blur-[110px]"
-        style="background: radial-gradient(ellipse at 50% 80%, rgba(138,180,248,0.17) 0%, rgba(138,180,248,0) 70%);"
-      ></div>
-    </div>
-
     <Features />
-    <Footer />
-  </div>
+  </main>
+  <Footer />
 </Layout>

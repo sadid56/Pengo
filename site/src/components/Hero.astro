@@ -6,26 +6,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const releasesApi = SITE_LINKS.releasesApi;
 ---
 
-<section class="hero-shiny relative isolate overflow-hidden pt-26 pb-10 md:pt-32 md:pb-14">
-  <!-- Modern shiny radial aura + top spotlight beam + subtle masked grid -->
-  <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-    <div class="hero-spotlight absolute -top-44 left-1/2 h-[540px] w-[960px] -translate-x-1/2 rounded-full blur-[90px]"></div>
-    <div class="hero-grid-pattern absolute inset-0"></div>
-    <div class="hero-orb-left absolute -top-28 -left-24 h-[480px] w-[480px] rounded-full blur-[100px]"></div>
-    <div
-      class="hero-orb-right absolute top-4 -right-16 h-[480px] w-[480px] rounded-full blur-[105px]"
-      style="background: radial-gradient(circle, rgba(23,147,209,0.34) 0%, rgba(23,147,209,0) 70%);"
-    ></div>
-    <!-- Smooth bottom fade into page surface -->
-    <div
-      class="absolute inset-x-0 bottom-0 h-44"
-      style="background: linear-gradient(to bottom, transparent 0%, var(--surface) 100%);"
-    ></div>
-  </div>
+<section class="relative isolate overflow-hidden pt-26 pb-12 md:pt-32 md:pb-16">
+  <!-- Subtle adaptive M3 tonal wash -->
+  <div class="hero-wash pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
 
-  <div class="relative z-10 mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 md:px-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
+  <div class="relative z-10 mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-5 md:px-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12">
     <div>
-      <h1 class="mb-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.45rem]">
+      <span class="mb-4 inline-flex items-center rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
+        ARM64 Linux · Android 9+
+      </span>
+
+      <h1 class="mb-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
         A full Linux desktop.<br />
         <span class="text-primary">Right in your pocket.</span>
       </h1>
@@ -36,7 +27,7 @@ const releasesApi = SITE_LINKS.releasesApi;
         <strong class="font-semibold text-ink">Fedora</strong>, and{' '}
         <strong class="font-semibold text-ink">Arch Linux</strong> natively on ARM64 Android with
         embedded Termux:X11, real{' '}
-        <code class="rounded-md bg-surface-high px-1.5 py-0.5 font-mono text-[0.9em] text-ink">sudo</code>,
+        <code class="rounded-lg bg-surface-high px-1.5 py-0.5 font-mono text-[0.88em] text-ink">sudo</code>,
         audio, and Adreno GPU acceleration — no root, no Termux, no VNC setup.
       </p>
 
@@ -46,7 +37,7 @@ const releasesApi = SITE_LINKS.releasesApi;
           download={LATEST_FALLBACK_APK.fileName}
           id="download-apk-btn"
           rel="noopener noreferrer"
-          class="inline-flex h-11 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-sm font-bold text-on-primary shadow-lg transition-all hover:brightness-105 active:scale-97"
+          class="inline-flex h-12 items-center justify-center gap-2.5 rounded-full bg-primary px-6 text-sm font-bold text-on-primary transition-all hover:brightness-105 active:scale-97"
         >
           <Download size={19} stroke-width={2.2} />
           <span id="download-apk-label">Download {LATEST_FALLBACK_APK.tag}</span>
@@ -54,22 +45,22 @@ const releasesApi = SITE_LINKS.releasesApi;
       </div>
 
       <p id="download-apk-meta" class="text-xs text-ink-muted">
-        Android 9+ · ARM64 (arm64-v8a) · Signed pre-built rootfs images
+        ARM64 (arm64-v8a) · RSA-signed pre-built rootfs images
       </p>
     </div>
 
-    <!-- Both real-device screenshots expanded & cleanly staggered -->
+    <!-- Real-device screenshots staggered & overlapping with clean M3 tonal frames -->
     <div class="mx-auto flex w-full max-w-[540px] flex-col gap-4 sm:gap-0">
       {HERO_SHOTS.map((shot, idx) => (
         <figure
           class:list={[
-            'm-0 overflow-hidden rounded-[22px] border border-white/14 bg-surface-low p-1.5 shadow-[0_22px_54px_rgba(0,0,0,0.48)]',
+            'm-0 overflow-hidden rounded-[26px] bg-surface-high p-2 shadow-[0_14px_36px_rgba(0,0,0,0.28)]',
             idx === 0
               ? 'relative z-10 w-[94%] self-start -rotate-[1.2deg] scale-[0.98]'
               : 'relative z-20 w-[94%] self-end rotate-[1.2deg] scale-100 sm:-mt-5',
           ]}
         >
-          <div class="overflow-hidden rounded-[17px] bg-black">
+          <div class="overflow-hidden rounded-[20px] bg-surface-dim">
             <img
               src={`${base}${shot.image}`}
               alt={shot.alt}
@@ -88,9 +79,52 @@ const releasesApi = SITE_LINKS.releasesApi;
     const dlBtn = document.getElementById('download-apk-btn');
     const dlLabel = document.getElementById('download-apk-label');
     const dlMeta = document.getElementById('download-apk-meta');
+    const CACHE_KEY = 'pengo-latest-apk-v1';
+    const SUCCESS_TTL = 30 * 60 * 1000;
+    const ERROR_TTL = 15 * 60 * 1000;
 
-    fetch(releasesApi, { headers: { Accept: 'application/vnd.github+json' } })
-      .then((res) => (res.ok ? res.json() : []))
+    function applyApk(info) {
+      if (!info || !info.url) return;
+      const sidebarBtn = document.getElementById('sidebar-download-btn');
+      if (dlBtn) {
+        dlBtn.setAttribute('href', info.url);
+        dlBtn.setAttribute('download', info.name);
+      }
+      if (sidebarBtn) {
+        sidebarBtn.setAttribute('href', info.url);
+        sidebarBtn.setAttribute('download', info.name);
+      }
+      if (dlLabel) dlLabel.textContent = `Download ${info.tag} (${info.sizeMb} MB)`;
+      if (dlMeta) {
+        dlMeta.textContent = `${info.name} · Android 9+ · arm64-v8a · Verified signed build`;
+      }
+    }
+
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && typeof cached.expiresAt === 'number' && Date.now() < cached.expiresAt) {
+          if (cached.info) applyApk(cached.info);
+          return;
+        }
+      }
+    } catch {}
+
+    fetch(`${releasesApi}?per_page=10`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+      .then((res) => {
+        if (res.status === 403 || res.status === 429) {
+          const resetSec = Number(res.headers.get('X-RateLimit-Reset'));
+          const expiresAt = resetSec > 0 ? resetSec * 1000 : Date.now() + ERROR_TTL;
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ expiresAt, info: null }));
+          } catch {}
+          return null;
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((releases) => {
         if (!Array.isArray(releases)) return;
         const appRelease = releases.find(
@@ -103,21 +137,19 @@ const releasesApi = SITE_LINKS.releasesApi;
         if (!appRelease) return;
         const apk = appRelease.assets.find((a) => a.name.endsWith('.apk'));
         if (!apk) return;
-        const sizeMb = (apk.size / (1024 * 1024)).toFixed(1);
-        const tag = appRelease.tag_name;
-        const sidebarBtn = document.getElementById('sidebar-download-btn');
-        if (dlBtn) {
-          dlBtn.setAttribute('href', apk.browser_download_url);
-          dlBtn.setAttribute('download', apk.name);
-        }
-        if (sidebarBtn) {
-          sidebarBtn.setAttribute('href', apk.browser_download_url);
-          sidebarBtn.setAttribute('download', apk.name);
-        }
-        if (dlLabel) dlLabel.textContent = `Download ${tag} (${sizeMb} MB)`;
-        if (dlMeta) {
-          dlMeta.textContent = `${apk.name} · Android 9+ · arm64-v8a · Verified signed build`;
-        }
+        const info = {
+          tag: appRelease.tag_name,
+          name: apk.name,
+          url: apk.browser_download_url,
+          sizeMb: (apk.size / (1024 * 1024)).toFixed(1),
+        };
+        applyApk(info);
+        try {
+          localStorage.setItem(
+            CACHE_KEY,
+            JSON.stringify({ expiresAt: Date.now() + SUCCESS_TTL, info })
+          );
+        } catch {}
       })
       .catch(() => {});
   })();

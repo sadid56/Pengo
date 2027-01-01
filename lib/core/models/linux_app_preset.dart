@@ -33,10 +33,23 @@ class LinuxPackageManager {
     }
     final base = distroId.split('-').first;
     return switch (base) {
-      'fedora' => 'dnf install -y $safe',
+      'fedora' =>
+        'dnf install -y --setopt=optional_metadata_types= --setopt=install_weak_deps=False $safe',
       'arch' => 'pacman -Sy --noconfirm --needed $safe',
       _ =>
-        'DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-install-recommends $safe',
+        'DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root -o Acquire::Languages=none update && apt-get install -y --no-install-recommends $safe',
+    };
+  }
+
+  static String fixAllCommand(String distroId) {
+    final base = distroId.split('-').first;
+    return switch (base) {
+      'fedora' =>
+        'rpm --rebuilddb && dnf -y --setopt=optional_metadata_types= makecache --refresh && dnf -y --setopt=optional_metadata_types= check --dependencies',
+      'arch' =>
+        'rm -f /var/lib/pacman/db.lck && pacman-key --init && pacman-key --populate archlinuxarm && pacman -Syy',
+      _ =>
+        'dpkg --configure -a && DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root -o Acquire::Languages=none install -f -y && DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root -o Acquire::Languages=none update',
     };
   }
 }

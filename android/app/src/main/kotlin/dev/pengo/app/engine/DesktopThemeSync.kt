@@ -16,7 +16,6 @@ internal object DesktopThemeSync {
         runCatching { applyGtk(home, isDark) }
         runCatching {
             when (de) {
-                "openbox" -> applyOpenboxLite(home, isDark)
                 "lxqt" -> applyLxqt(rootfsDir, home, isDark)
                 "xfce4" -> applyXfce(rootfsDir, home, isDark)
                 "plasma-mobile" -> applyPlasma(rootfsDir, home, isDark)
@@ -48,18 +47,6 @@ internal object DesktopThemeSync {
         if (content.contains("gtk-decoration-layout=:close")) {
             updateIniKey(file, "Settings", "gtk-decoration-layout", "menu:minimize,maximize,close")
         }
-    }
-
-    private fun applyOpenboxLite(home: File, isDark: Boolean) {
-        val conf = File(home, ".config/lm-lite.conf")
-        val existingCity = if (conf.isFile) {
-            val raw = conf.readText()
-            if (raw.isNotEmpty()) raw.substring(1) else ""
-        } else {
-            ""
-        }
-        conf.parentFile?.mkdirs()
-        conf.writeText((if (isDark) "0" else "1") + existingCity)
     }
 
     private fun applyLxqt(rootfsDir: File, home: File, isDark: Boolean) {

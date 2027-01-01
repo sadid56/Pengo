@@ -1,5 +1,6 @@
 package dev.pengo.app.engine
 
+import android.system.Os
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarConstants
 import java.io.File
@@ -67,6 +68,9 @@ internal object RootfsArchive {
         val buf = ByteArray(128 * 1024)
         var total = 0L
         var count = 0
+        // Apply directory permissions after extraction so restrictive archive
+        // modes never block creating child entries under Android's 0077 umask.
+        val dirModes = ArrayList<Pair<File, Int>>()
         TarArchiveInputStream(GZIPInputStream(input, buf.size)).use { tar ->
             while (true) {
                 val entry = tar.nextEntry ?: break
@@ -74,6 +78,7 @@ internal object RootfsArchive {
                 val file = member(root, entry.name)
                 if (file == root) {
                     require(entry.isDirectory)
+                    dirModes.add(file to ((entry.mode and 0x3FF) or 0x1C0))
                     continue
                 }
                 tick(total)
@@ -99,12 +104,16 @@ internal object RootfsArchive {
                                     check(src.copyTo(dst, buf.size) == bytes)
                                 }
                             }
-                            if (Files.isExecutable(target)) check(file.setExecutable(true, true))
+                            val targetMode = runCatching { Os.stat(target.toString()).st_mode }.getOrDefault(entry.mode)
+                            applyMode(file, targetMode, isDir = false)
                             total += bytes
                             tick(total)
                         }
                     }
-                    entry.isDirectory -> Files.createDirectories(path)
+                    entry.isDirectory -> {
+                        Files.createDirectories(path)
+                        dirModes.add(file to ((entry.mode and 0x3FF) or 0x1C0))
+                    }
                     entry.linkFlag == TarConstants.LF_NORMAL || entry.linkFlag == TarConstants.LF_OLDNORM -> {
                         require(entry.size in 0..(limit - total)) { "Image exceeds installed size limit" }
                         Files.newOutputStream(path, CREATE_NEW, WRITE).use { out ->
@@ -118,12 +127,25 @@ internal object RootfsArchive {
                                 tick(total)
                             }
                         }
-                        // All guest processes run under the Android app UID.
-                        if (entry.mode and 73 != 0) check(file.setExecutable(true, true))
+                        applyMode(file, entry.mode, isDir = false)
                     }
                     else -> error("Unsupported archive member")
                 }
             }
         }
+        // Apply deepest directories first so parent mode changes never interfere.
+        dirModes.sortByDescending { it.first.path.length }
+        for ((dir, mode) in dirModes) {
+            runCatching { Os.chmod(dir.absolutePath, mode) }
+        }
+    }
+
+    // Preserve archive POSIX modes (clearing setuid/setgid) inside app-private
+    // storage so package managers do not report 0700/0600 mismatches from
+    // Android's default 0077 umask.
+    private fun applyMode(file: File, tarMode: Int, isDir: Boolean) {
+        val base = tarMode and 0x3FF
+        val mode = if (isDir) base or 0x1C0 else base or 0x100
+        runCatching { Os.chmod(file.absolutePath, mode) }
     }
 }

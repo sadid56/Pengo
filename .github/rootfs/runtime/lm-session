@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 case "$(cat /var/lib/linux-mobile/prebuilt.ready)" in
-  openbox) exec env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Openbox /usr/local/bin/lm-lite ;;
   xfce4) exec startxfce4 ;;
   lxqt) exec env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 startlxqt ;;
   plasma) exec env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11 ;;

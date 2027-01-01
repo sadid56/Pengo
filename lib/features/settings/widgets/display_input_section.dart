@@ -56,7 +56,9 @@ class DisplayInputSection extends StatelessWidget {
                 .updateDisplayConfig(controller.displayConfig.copyWith(
               profile: choice,
               reduceResolution: switch (choice) {
-                PerformanceProfile.auto => controller.snapshot.lowMemoryDevice,
+                PerformanceProfile.auto =>
+                  controller.snapshot.lowMemoryDevice ||
+                      !controller.snapshot.adrenoGpu,
                 PerformanceProfile.performance => false,
                 _ => true,
               },

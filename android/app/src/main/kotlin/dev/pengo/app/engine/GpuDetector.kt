@@ -31,5 +31,6 @@ internal object GpuDetector {
         env["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
         env["TU_DEBUG"] = "noconform"
         env["MESA_VK_WSI_PRESENT_MODE"] = "mailbox"
+        env["MESA_NO_ERROR"] = "1"
     }
 }

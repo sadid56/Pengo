@@ -166,7 +166,6 @@ class RootfsInstaller(
         }
         ensureNotCancelled()
         val launcher = when (distroId.substringAfter('-')) {
-            "openbox" -> "usr/local/bin/lm-lite"
             "phosh" -> "usr/bin/phoc"
             "plasma" -> "usr/bin/startplasma-x11"
             "lxqt" -> "usr/bin/startlxqt"

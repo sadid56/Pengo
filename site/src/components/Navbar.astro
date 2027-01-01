@@ -36,7 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         id="theme-toggle"
         aria-label="Toggle light and dark theme"
         title="Toggle theme"
-        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-mid text-ink transition-colors hover:bg-surface-high"
+        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-surface-mid text-ink transition-colors hover:bg-surface-high"
       >
         <Sun class="icon-sun" size={18} stroke-width={2} />
         <Moon class="icon-moon" size={18} stroke-width={2} />
@@ -47,7 +47,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Pengo on GitHub"
-        class="inline-flex h-10 items-center gap-2 rounded-full border border-border-subtle bg-surface-mid px-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-high"
+        class="inline-flex h-10 items-center gap-2 rounded-full bg-surface-mid px-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-high"
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.16v3.2c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
@@ -61,7 +61,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         aria-label="Open navigation sidebar"
         aria-expanded="false"
         aria-controls="mobile-sidebar"
-        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-mid text-ink transition-colors hover:bg-surface-high md:hidden"
+        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-surface-mid text-ink transition-colors hover:bg-surface-high md:hidden"
       >
         <Menu size={20} stroke-width={2} />
       </button>
@@ -87,7 +87,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     role="dialog"
     aria-modal="true"
     aria-label="Navigation menu"
-    class="absolute top-0 right-0 flex h-full w-[290px] max-w-[84vw] translate-x-full flex-col border-l border-border-subtle bg-surface-low p-5 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+    class="absolute top-0 right-0 flex h-full w-[290px] max-w-[84vw] translate-x-full flex-col bg-surface-low p-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
   >
     <div class="mb-6 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
@@ -104,7 +104,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         type="button"
         id="sidebar-close"
         aria-label="Close navigation sidebar"
-        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-mid text-ink transition-colors hover:bg-surface-high"
+        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-surface-mid text-ink transition-colors hover:bg-surface-high"
       >
         <X size={18} stroke-width={2.2} />
       </button>
@@ -137,7 +137,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         href={LATEST_FALLBACK_APK.url}
         download={LATEST_FALLBACK_APK.fileName}
         rel="noopener noreferrer"
-        class="sidebar-link flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-on-primary shadow-md"
+        class="sidebar-link flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-on-primary"
       >
         <Download size={17} stroke-width={2.2} />
         <span>Download APK</span>

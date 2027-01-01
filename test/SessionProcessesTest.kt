@@ -58,7 +58,7 @@ fun main() {
         task(900004, pid, uid = 42)
         task(host, 1)
         check(sessions.ramMb("debian-phosh") == 6.0)
-        check(sessions.ramMb("debian-openbox") == null)
+        check(sessions.ramMb("debian-xfce4") == null)
         sessions.stop()
         check(!stuck.isAlive && !sessions.hasChildren())
         check(signals.take(2).toSet() == setOf(900001 to false, 900002 to false))

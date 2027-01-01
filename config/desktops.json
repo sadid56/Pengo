@@ -1,23 +1,20 @@
 {
   "debian": [
-    "openbox",
     "xfce4",
     "lxqt",
     "plasma",
     "phosh"
   ],
   "kali": [
-    "openbox",
     "xfce4"
   ],
   "fedora": [
-    "openbox",
     "xfce4",
     "lxqt"
   ],
   "arch": [
-    "openbox",
     "xfce4",
-    "lxqt"
+    "lxqt",
+    "plasma"
   ]
 }

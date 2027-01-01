@@ -32,7 +32,7 @@ void main() {
               home: SettingsScreen(controller: controller),
             )));
     await tester.pumpAndSettle();
-    expect(find.text('Debian · Openbox'), findsOneWidget);
+    expect(find.text('Debian · XFCE4'), findsOneWidget);
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(prefs.getString('themeMode'), 'dark');

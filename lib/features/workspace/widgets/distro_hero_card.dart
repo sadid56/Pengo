@@ -113,11 +113,12 @@ class DistroHeroCard extends StatelessWidget {
                 ],
               ),
               AppLayout.cardGap,
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   _MetaPill(
                     icon: _deIcon(controller.displayConfig.desktopEnvironment),
                     label: controller.displayConfig.desktopEnvironment.label,
@@ -158,6 +159,7 @@ class DistroHeroCard extends StatelessWidget {
                             }
                           },
                   ),
+                  const SizedBox(width: 6),
                   _MetaPill(
                     icon: _profileIcon(controller.displayConfig.profile),
                     label: controller.displayConfig.profile.label,
@@ -182,7 +184,8 @@ class DistroHeroCard extends StatelessWidget {
                                 profile: choice,
                                 reduceResolution: switch (choice) {
                                   PerformanceProfile.auto =>
-                                    controller.snapshot.lowMemoryDevice,
+                                    controller.snapshot.lowMemoryDevice ||
+                                        !controller.snapshot.adrenoGpu,
                                   PerformanceProfile.performance => false,
                                   _ => true,
                                 },
@@ -190,6 +193,7 @@ class DistroHeroCard extends StatelessWidget {
                             );
                           },
                   ),
+                  const SizedBox(width: 6),
                   if (!snapshot.x11Installed)
                     _MetaPill(
                       icon: Icons.warning_amber_rounded,
@@ -209,6 +213,7 @@ class DistroHeroCard extends StatelessWidget {
                       accent: scheme.onSurfaceVariant,
                     ),
                 ],
+                ),
               ),
               const SizedBox(height: 18),
               Row(
@@ -399,7 +404,6 @@ class DistroHeroCard extends StatelessWidget {
 }
 
 IconData _deIcon(DesktopEnvironment de) => switch (de) {
-      DesktopEnvironment.openbox => Icons.bolt_rounded,
       DesktopEnvironment.xfce4 => Icons.dashboard_customize_rounded,
       DesktopEnvironment.lxqt => Icons.widgets_rounded,
       DesktopEnvironment.plasmaMobile => Icons.auto_awesome_rounded,

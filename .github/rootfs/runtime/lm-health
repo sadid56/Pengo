@@ -6,7 +6,6 @@ test -d /home/mobile
 test "$(id -u mobile)" = 1050
 for cmd in sh bash dbus-daemon pulseaudio; do command -v "$cmd" >/dev/null; done
 case "$(cat /var/lib/linux-mobile/prebuilt.ready)" in
-  openbox) command -v lm-lite ;;
   xfce4) command -v startxfce4 ;;
   lxqt) command -v startlxqt ;;
   plasma) command -v startplasma-x11 ;;

@@ -717,6 +717,15 @@ class LinuxController extends ChangeNotifier {
     await runCommand(cmd, asRoot: true);
   }
 
+  Future<void> fixPackages() async {
+    final cmd = LinuxPackageManager.fixAllCommand(activeProfile.id);
+    installingPackageName = 'fix-all';
+    shellCommandRunning = true;
+    notifyListeners();
+    _appendLog('[apps] Repairing package database and metadata...');
+    await runCommand(cmd, asRoot: true);
+  }
+
   Future<void> cancelShellCommand() async {
     try {
       await _bridge.cancelShellCommand(activeContainerId);

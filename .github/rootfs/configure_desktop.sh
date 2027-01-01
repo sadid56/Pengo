@@ -42,44 +42,6 @@ disable_unsupported_autostarts() {
   '
 }
 
-configure_firefox() {
-  # Global Linux policy path read by Firefox and Firefox ESR across all distros.
-  write_rootfs_file /etc/firefox/policies/policies.json <<'EOF'
-{
-  "policies": {
-    "DisableTelemetry": true,
-    "DisablePocket": true,
-    "DisableFirefoxStudies": true,
-    "DisableFeedbackCommands": true,
-    "DontCheckDefaultBrowser": true,
-    "HardwareAcceleration": false,
-    "Preferences": {
-      "dom.ipc.processCount": {
-        "Value": 2,
-        "Status": "default"
-      },
-      "browser.sessionstore.interval": {
-        "Value": 60000,
-        "Status": "default"
-      },
-      "browser.cache.disk.capacity": {
-        "Value": 131072,
-        "Status": "default"
-      },
-      "toolkit.cosmeticAnimations.enabled": {
-        "Value": false,
-        "Status": "default"
-      },
-      "general.smoothScroll": {
-        "Value": false,
-        "Status": "default"
-      }
-    }
-  }
-}
-EOF
-}
-
 configure_lxqt() {
   write_rootfs_file /home/mobile/.config/lxqt/session.conf <<'EOF'
 [General]
@@ -209,7 +171,6 @@ EOF
   in_rootfs 'chown -R 1050:1050 /home/mobile/.config'
 }
 
-configure_firefox
 disable_unsupported_autostarts
 
 case "$DE" in

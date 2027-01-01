@@ -39,10 +39,10 @@ class _Bridge extends LinuxBridge {
 }
 
 DownloadJob _job() => DownloadJob(
-    containerId: 'debian-openbox',
+    containerId: 'debian-xfce4',
     distroId: 'debian',
     distroName: 'Debian',
-    deLabel: 'Openbox',
+    deLabel: 'XFCE4',
     rootfsUrl: '',
     status: DownloadJobStatus.active);
 void main() {

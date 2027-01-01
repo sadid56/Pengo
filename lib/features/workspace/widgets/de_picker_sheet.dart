@@ -108,7 +108,6 @@ class _DePickerSheetState extends State<_DePickerSheet> {
     final compact = MediaQuery.textScalerOf(context).scale(14) > 18 ||
         MediaQuery.sizeOf(context).height < 450;
     const descriptions = {
-      DesktopEnvironment.openbox: 'Touch launcher and dock',
       DesktopEnvironment.xfce4: 'Classic desktop with a taskbar',
       DesktopEnvironment.lxqt: 'Lightweight Qt desktop',
       DesktopEnvironment.plasmaMobile: 'Customizable desktop and widgets',

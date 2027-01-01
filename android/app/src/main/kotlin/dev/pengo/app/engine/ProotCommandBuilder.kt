@@ -148,9 +148,14 @@ class ProotCommandBuilder(private val context: Context) {
         env["NO_AT_BRIDGE"] = "1"
         env["ADW_DISABLE_PORTAL"] = "1"
         env["GTK_CSD"] = "1"
-        env["GSK_RENDERER"] = "cairo"
-        env["QT_QUICK_BACKEND"] = "software"
-        env["QSG_RENDER_LOOP"] = "basic"
+        val useHardwareUi = gpuAcceleration &&
+            GpuDetector.hasAdrenoDevice() &&
+            displayConfig["performanceProfile"] != "lite"
+        if (!useHardwareUi) {
+            env["GSK_RENDERER"] = "cairo"
+            env["QT_QUICK_BACKEND"] = "software"
+            env["QSG_RENDER_LOOP"] = "basic"
+        }
         env["XDG_SESSION_TYPE"] = "x11"
         env["GDK_BACKEND"] = "x11"
         env["MOZ_USE_XINPUT2"] = "1"

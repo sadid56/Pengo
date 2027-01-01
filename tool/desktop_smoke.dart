@@ -76,7 +76,7 @@ Future<void> main() async {
             throw StateError('No active desktop');
           }
           final other =
-              id == 'debian-openbox' ? 'kali-xfce4' : 'debian-openbox';
+              id == 'debian-xfce4' ? 'kali-xfce4' : 'debian-xfce4';
           if ((await bridge.getRuntimeSnapshot(other)).sessionRunning) {
             throw StateError('Wrong desktop marked active');
           }

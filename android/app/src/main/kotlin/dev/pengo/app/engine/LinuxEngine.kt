@@ -207,7 +207,6 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
                 } else if (succeeded) {
                     val deSuffix = distroId.substringAfter('-', "")
                     val deName = when (deSuffix) {
-                        "openbox" -> "Openbox"
                         "xfce4" -> "XFCE4"
                         "lxqt" -> "LXQt"
                         "plasma" -> "KDE Plasma"
@@ -288,30 +287,6 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         }
     }
 
-    // The launcher receives only transport type and charge percentage.
-    private fun writeLiteStatus(distroId: String) {
-        runCatching {
-            val battery = context.getSystemService(android.os.BatteryManager::class.java)
-                .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            val net = context.getSystemService(android.net.ConnectivityManager::class.java)
-            val caps = net.getNetworkCapabilities(net.activeNetwork)
-            val link = when {
-                caps == null -> "Offline"
-                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
-                else -> "Online"
-            }
-            val dir = builder.tmpDir(distroId)
-            val tmp = File.createTempFile("lite-status-", ".tmp", dir)
-            try {
-                tmp.writeText(if (battery in 0..100) "$link   $battery%" else link)
-                tmp.renameTo(File(dir, "lm-lite-status"))
-            } finally {
-                tmp.delete()
-            }
-        }
-    }
-
     private fun desktopProfile(config: Map<String, Any?>): String {
         val selected = config["performanceProfile"]
         if (selected is String && selected in setOf("lite", "balanced", "performance")) return selected
@@ -358,23 +333,12 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
                 val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
                 "/bin/sh /tmp/mobile_wayland.sh phosh $input"
             }
-            "openbox" -> {
-                check(File(rootfsDir, "usr/local/bin/lm-lite").isFile) {
-                    "Pengo Lite is missing from this Openbox image."
-                }
-                "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=Openbox /usr/local/bin/lm-lite"
-            }
             else -> {
-                if (File(rootfsDir, "usr/bin/startxfce4").exists()) {
-                    disableXfceCompositing(rootfsDir)
-                    "startxfce4"
-                } else {
-                    LogBus.log(distroId,
-                        "[de] XFCE4 not installed yet — falling back. Install via Console: " +
-                            xfceInstallHint(distroId),
-                    )
-                    "openbox --replace"
+                check(File(rootfsDir, "usr/bin/startxfce4").exists()) {
+                    "XFCE4 not installed yet. Install via Console: ${xfceInstallHint(distroId)}"
                 }
+                disableXfceCompositing(rootfsDir)
+                "startxfce4"
             }
         }
         val pipeName = "audio-${System.nanoTime()}.pcm"
@@ -432,16 +396,21 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         }
         env["LM_PERFORMANCE_PROFILE"] = profile
         if (profile != "performance") {
-            val threads = if (profile == "lite") 2 else 4
-            env["LP_NUM_THREADS"] = minOf(threads, Runtime.getRuntime().availableProcessors()).toString()
-            env["MALLOC_ARENA_MAX"] = threads.toString()
+            val cpus = Runtime.getRuntime().availableProcessors()
+            val lpThreads = if (profile == "lite") {
+                minOf(4, cpus)
+            } else {
+                minOf(6, maxOf(2, cpus - 1))
+            }
+            val arenaMax = if (profile == "lite") 2 else 4
+            env["LP_NUM_THREADS"] = lpThreads.toString()
+            env["MALLOC_ARENA_MAX"] = minOf(arenaMax, cpus).toString()
             if (profile == "lite") {
                 env["KWIN_COMPOSE"] = "N"
+                env["GSK_RENDERER"] = "cairo"
+                env["QT_QUICK_BACKEND"] = "software"
+                env["QSG_RENDER_LOOP"] = "basic"
             }
-        }
-        if (requestedDe == "openbox") {
-            pb.environment()["TZ"] = java.util.TimeZone.getDefault().id
-            writeLiteStatus(distroId)
         }
         if (requestedDe == "phosh") {
             pb.environment()["LM_BRIGHTNESS"] =
@@ -457,12 +426,6 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         wmProcess = process
         val elapsed = SystemClock.elapsedRealtime() - started
         LogBus.log(distroId, "[startup] $requestedDe process launched in ${elapsed}ms (cold X11: $coldStart)")
-        if (requestedDe == "openbox") drains.execute {
-            while (wmProcess === process && process.isAlive) {
-                if (process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) break
-                if (wmProcess === process) writeLiteStatus(distroId)
-            }
-        }
         if (audioEnabled) drains.execute {
             LinuxAudio.play(distroId, File(builder.tmpDir(distroId), pipeName)) {
                 wmProcess === process && process.isAlive
@@ -801,7 +764,6 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
             val de = (config["desktopEnvironment"] as? String) ?: "xfce4"
             val orientation = when {
                 externalDisplay -> "landscape"
-                de == "openbox" -> "auto"
                 de == "phosh" -> "portrait"
                 else -> "landscape"
             }
@@ -981,30 +943,44 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
             ""
         } else {
             "DEBIAN_FRONTEND=noninteractive apt-get " +
-                "-o APT::Sandbox::User=root -o Acquire::Languages=en " +
+                "-o APT::Sandbox::User=root -o Acquire::Languages=none " +
+                "-o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 " +
                 "update -qq >/dev/null 2>&1 || true; "
         }
-        // On Fedora 45 (dnf5): skip huge optional filelists metadata and reuse cached
-        // repodata for 7 days instead of brittle --cacheonly (which fails if any single
-        // repo lacks cache).
-        val dnfBase = "dnf -q --setopt=optional_metadata_types= --setopt=metadata_expire=7d"
+        // On Fedora 45 (dnf5): skip huge optional filelists metadata, enable fastestmirror,
+        // and prefer cached repodata (-C) before touching the network.
+        val dnfBase = "LC_ALL=C dnf -q --setopt=optional_metadata_types= --setopt=metadata_expire=7d --setopt=fastestmirror=True"
+        val dnfCacheExists = listOf("var/cache/libdnf5", "var/cache/dnf").any { rel ->
+            File(rootfs, rel).walkTopDown().maxDepth(3).any { it.isFile && it.name.endsWith(".solv") }
+        }
+        val dnfPrefix = if (dnfCacheExists) "$dnfBase -C" else dnfBase
 
         val cmd = if (query.isEmpty()) {
             when (spec.packageManager) {
                 // Single pacman invocation (10x faster than looping under PRoot).
-                "pacman" -> "pacman -Si $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Description[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
-                "dnf" -> "$dnfBase repoquery --available --queryformat='%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u"
-                else -> "${aptSync}apt-cache --no-all-versions show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
+                "pacman" -> "LC_ALL=C pacman -Si $featured 2>/dev/null | awk -F': ' '/^Name[[:space:]]*:/{n=\$2} /^Description[[:space:]]*:/{if(n!=\"\"){print n \" - \" \$2; n=\"\"}}'"
+                "dnf" -> {
+                    val run = "$dnfPrefix repoquery --available --queryformat='%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u"
+                    if (dnfCacheExists) {
+                        "out=\$($run); if [ -n \"\$out\" ]; then printf '%s\\n' \"\$out\"; else $dnfBase repoquery --available --queryformat='%{name} - %{summary}\\n' $featured 2>/dev/null | sort -u; fi"
+                    } else run
+                }
+                else -> "${aptSync}LC_ALL=C apt-cache --no-all-versions show $featured 2>/dev/null | awk '/^Package: /{n=substr(\$0,10)} /^Description(-en)?: /{if(n!=\"\"){print n \" - \" substr(\$0,index(\$0,\": \")+2); n=\"\"}}'"
             }
         } else {
             when (spec.packageManager) {
-                "pacman" -> "pacman -Ss -- '$query' 2>/dev/null | head -n 80"
-                "dnf" -> "$dnfBase search -- '$query' 2>/dev/null | head -n 80"
-                else -> "${aptSync}apt-cache search -- '$query' 2>/dev/null | head -n 50"
+                "pacman" -> "LC_ALL=C pacman -Ss -- '$query' 2>/dev/null | head -n 80"
+                "dnf" -> {
+                    val run = "$dnfPrefix search -- '$query' 2>/dev/null | head -n 80"
+                    if (dnfCacheExists) {
+                        "out=\$($run); if [ -n \"\$out\" ]; then printf '%s\\n' \"\$out\"; else $dnfBase search -- '$query' 2>/dev/null | head -n 80; fi"
+                    } else run
+                }
+                else -> "${aptSync}LC_ALL=C apt-cache search -- '$query' 2>/dev/null | head -n 50"
             }
         }
         val needsRoot = when (spec.packageManager) {
-            "dnf" -> true
+            "dnf" -> !dnfCacheExists
             "apt" -> !aptListsExist
             else -> false
         }
@@ -1016,7 +992,7 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         )
         val process = pb.start()
         val lines = process.inputStream.bufferedReader().readLines()
-        process.waitFor(90, TimeUnit.SECONDS)
+        process.waitFor(45, TimeUnit.SECONDS)
         if (process.isAlive) process.destroyForcibly()
 
         val parsed = if (query.isEmpty()) {

@@ -37,7 +37,6 @@ class DistroProfile {
 
   String containerIdFor(DesktopEnvironment de) {
     final deKey = switch (de) {
-      DesktopEnvironment.openbox => 'openbox',
       DesktopEnvironment.lxqt => 'lxqt',
       DesktopEnvironment.phosh => 'phosh',
       DesktopEnvironment.plasmaMobile => 'plasma',
@@ -99,7 +98,7 @@ class DistroProfile {
     environmentName: 'Linux Desktop',
     tagline: 'Pre-built Rolling ARM64 desktop',
     available: true,
-    supportedDesktops: fedoraDesktops,
+    supportedDesktops: archDesktops,
   );
 
   static const catalog = <DistroProfile>[

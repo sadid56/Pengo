@@ -28,7 +28,7 @@ const features = [
   },
   {
     title: 'Signed Pre-built Images',
-    desc: 'Every ARM64 rootfs archive is built on GitHub Actions, Ed25519-signed, and SHA-256 verified before extraction on your phone.',
+    desc: 'Every ARM64 rootfs archive is built on GitHub Actions, RSA-signed (SHA256withRSA), and SHA-256 verified before extraction on your phone.',
     icon: Lock,
   },
   {
@@ -42,7 +42,7 @@ const features = [
 <section class="py-12 md:py-16" id="features">
   <div class="mx-auto max-w-6xl px-5 md:px-8">
     <div class="mb-8 max-w-2xl">
-      <span class="mb-3.5 inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-mid px-3 py-1 text-[11px] font-bold tracking-wider text-primary uppercase">
+      <span class="mb-3 inline-flex items-center rounded-full bg-primary-soft px-3 py-1 text-[11px] font-bold tracking-wider text-primary uppercase">
         Why Pengo
       </span>
       <h2 class="mb-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
@@ -54,14 +54,13 @@ const features = [
       </p>
     </div>
 
-    <!-- Bento Grid: 2 flagship cards on top, 4 balanced cards below -->
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
       {features.map((f) => {
         const Icon = f.icon;
         return (
           <article
             class:list={[
-              'm3-card flex flex-col gap-3.5 overflow-hidden rounded-[26px] p-6',
+              'm3-card flex flex-col gap-3.5 rounded-[24px] p-6',
               f.featured ? 'lg:col-span-6' : 'lg:col-span-3 md:col-span-1',
             ]}
           >
@@ -75,7 +74,7 @@ const features = [
             {f.chips && (
               <div class="mt-auto flex flex-wrap gap-1.5 pt-2">
                 {f.chips.map((c) => (
-                  <span class="rounded-full border border-border-subtle bg-surface-mid px-2.5 py-1 text-[11px] font-semibold text-ink">
+                  <span class="rounded-full bg-surface-high px-3 py-1 text-[11px] font-semibold text-ink">
                     {c}
                   </span>
                 ))}
@@ -84,7 +83,7 @@ const features = [
 
             {f.terminal && (
               <div class="mt-auto pt-2">
-                <div class="flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-dim px-3.5 py-2 font-mono text-xs text-success">
+                <div class="flex items-center gap-2 rounded-2xl bg-surface-dim px-3.5 py-2.5 font-mono text-xs text-success">
                   <span class="h-2 w-2 rounded-full bg-success"></span>
                   <span class="truncate">{f.terminal}</span>
                 </div>

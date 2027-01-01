@@ -15,7 +15,6 @@ enum TouchInputMode {
 }
 
 enum DesktopEnvironment {
-  openbox('openbox', 'Openbox'),
   xfce4('xfce4', 'XFCE4'),
   lxqt('lxqt', 'LXQt'),
   plasmaMobile('plasma-mobile', 'KDE Plasma'),
@@ -26,7 +25,7 @@ enum DesktopEnvironment {
   final String label;
 
   static DesktopEnvironment fromCode(String? value) {
-    if (value == null) return DesktopEnvironment.openbox;
+    if (value == null) return DesktopEnvironment.xfce4;
     if (value == 'kde') return plasmaMobile;
     return DesktopEnvironment.values.firstWhere(
       (de) => de.code == value,
@@ -54,7 +53,7 @@ class DisplayConfig {
     this.reduceResolution = false,
     this.scalePercent = 100,
     this.touchMode = TouchInputMode.directTouch,
-    this.desktopEnvironment = DesktopEnvironment.openbox,
+    this.desktopEnvironment = DesktopEnvironment.xfce4,
     this.audioEnabled = true,
     this.displayTarget = ':0',
     this.mouseHelper = false,

@@ -24,7 +24,6 @@ class _PreviewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final (sky, accent) = switch (desktop) {
-      DesktopEnvironment.openbox => (0xff064e5d, 0xff41dfb2),
       DesktopEnvironment.xfce4 => (0xff29388a, 0xff60baff),
       DesktopEnvironment.lxqt => (0xff046a89, 0xff72e6f6),
       DesktopEnvironment.plasmaMobile => (0xff552493, 0xffff808d),
@@ -98,11 +97,6 @@ class _PreviewPainter extends CustomPainter {
     }
 
     switch (desktop) {
-      case DesktopEnvironment.openbox:
-        apps(15, 10, 4, 7, 5);
-        apps(15, 22, 4, 7, 5);
-        box(12, 38, 48, 10, Colors.black54, 5);
-        apps(17, 40, 5, 6, 2);
       case DesktopEnvironment.xfce4:
         panel(0);
         window(21, 13);

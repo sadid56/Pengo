@@ -183,19 +183,17 @@ verify_missing_detection() {
 verify_launchers() {
   local de expected launcher
   mkdir -p "$WORK/bin"
-  for launcher in lm-lite startxfce4 startlxqt startplasma-x11; do
+  for launcher in startxfce4 startlxqt startplasma-x11; do
     printf '%s\n' '#!/bin/sh' 'echo "${0##*/}"' > "$WORK/bin/$launcher"
     chmod +x "$WORK/bin/$launcher"
   done
   printf '%s\n' 'echo "$*"' > "$WORK/wayland.sh"
   sed -e 's|/var/lib/linux-mobile/prebuilt.ready|./desktop|' \
-      -e 's|/usr/local/bin/lm-lite|lm-lite|' \
       -e 's|/tmp/mobile_wayland.sh|./wayland.sh|' "$HERE/runtime/lm-session" > "$WORK/launch"
   while read -r de expected; do
     echo "$de" > desktop
     [ "$(PATH="$WORK/bin:$PATH" sh ./launch trackpad)" = "$expected" ] || fail "launcher mismatch for $de"
   done <<'CASES'
-openbox lm-lite
 xfce4 startxfce4
 lxqt startlxqt
 plasma startplasma-x11

@@ -273,9 +273,7 @@ class _RunningTerminalRow extends StatelessWidget {
           : scheme.surfaceContainerHigh.withValues(alpha: 0.6),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: isCurrent
-            ? BorderSide(color: scheme.primary.withValues(alpha: 0.45))
-            : BorderSide.none,
+        side: BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

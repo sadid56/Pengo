@@ -2,7 +2,6 @@
 part of 'distro_profile.dart';
 
 const debianDesktops = <DesktopEnvironment>[
-  DesktopEnvironment.openbox,
   DesktopEnvironment.xfce4,
   DesktopEnvironment.lxqt,
   DesktopEnvironment.plasmaMobile,
@@ -10,18 +9,16 @@ const debianDesktops = <DesktopEnvironment>[
 ];
 
 const kaliDesktops = <DesktopEnvironment>[
-  DesktopEnvironment.openbox,
   DesktopEnvironment.xfce4,
 ];
 
 const fedoraDesktops = <DesktopEnvironment>[
-  DesktopEnvironment.openbox,
   DesktopEnvironment.xfce4,
   DesktopEnvironment.lxqt,
 ];
 
 const archDesktops = <DesktopEnvironment>[
-  DesktopEnvironment.openbox,
   DesktopEnvironment.xfce4,
   DesktopEnvironment.lxqt,
+  DesktopEnvironment.plasmaMobile,
 ];

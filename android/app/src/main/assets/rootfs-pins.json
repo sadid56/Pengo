@@ -5,11 +5,7 @@
   "debian-xfce4": "d39772359345e289ea98da81ee19f07c60adfb4a999399553537c1b0bc706b95",
   "fedora-xfce4": "7cf5bcf3336f18e6c6c21f7ac840adc7d3ac01628c88a8baba7c8dc795d10be3",
   "arch-lxqt": "6315850cd77d56724d8b1e6c6782d98ce420c7fab6b6d12f73071991752c3716",
-  "arch-openbox": "4247e4ed5eccdf1a59baafc2234f505990a717e8fa3c54146fd6851ac51783f2",
   "debian-lxqt": "c21e1ee9c8b3a2bc3f08215536fba85960684cf4e5cfee2cd475f9da10557e72",
-  "debian-openbox": "b1258ce4ad6f51300707b990bc78fc8467a502896b8c0d115958b9d721db2d0e",
-  "fedora-lxqt": "e03e235f15966c5d1f5c7e6eec8db41783f0b4dd7c72a1f6e0beffe2b85e5cb6",
-  "fedora-openbox": "70bd3c63864f76544b1be06e7edd0e82e658182d64e7b2040148de8fb1096fc1",
-  "kali-openbox": "dcacb3be62adb0f7aa8d0156b8f880d97eaff0936c7b3eed401ccc347c08edd0",
+  "fedora-lxqt": "e03e235f15966c5d1f5c7e6eec8db41783f0b4dd7c72a1f6e0beffe2b85e5cb",
   "kali-xfce4": "75c582a8e983081c1dde07b05838bd598c2bb1d66d30f120518a6a4528c6b999"
 }

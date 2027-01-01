@@ -9,10 +9,10 @@ import java.security.MessageDigest
 internal object RootfsCatalog {
     private const val BASE = "https://github.com/sadid56/Pengo/releases/download/rootfs-latest"
     private val desktops = mapOf(
-        "debian" to setOf("openbox", "xfce4", "lxqt", "plasma", "phosh"),
-        "kali" to setOf("openbox", "xfce4"),
-        "fedora" to setOf("openbox", "xfce4", "lxqt"),
-        "arch" to setOf("openbox", "xfce4", "lxqt"),
+        "debian" to setOf("xfce4", "lxqt", "plasma", "phosh"),
+        "kali" to setOf("xfce4"),
+        "fedora" to setOf("xfce4", "lxqt"),
+        "arch" to setOf("xfce4", "lxqt", "plasma"),
     )
 
     fun validate(id: String, mode: String? = null) {

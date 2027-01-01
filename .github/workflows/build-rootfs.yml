@@ -15,13 +15,12 @@ on:
           - fedora
           - arch
       de:
-        description: "Desktop environment (all, openbox, xfce4, lxqt, phosh, plasma)"
+        description: "Desktop environment (all, xfce4, lxqt, phosh, plasma)"
         required: true
         default: "all"
         type: choice
         options:
           - all
-          - openbox
           - xfce4
           - lxqt
           - phosh
@@ -54,18 +53,12 @@ jobs:
         run: |
           MATRIX="$(jq -cn --slurpfile catalog config/desktops.json '
             [
-              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
-              {id: "kali", name: "Kali Linux", url: "https://images.linuxcontainers.org/images/kali/current/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo firefox-esr"},
-              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot xrandr xkeyboard-config google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo firefox"},
-              {id: "arch", name: "Arch Linux ARM", url: "https://de3.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr xkeyboard-config noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo firefox"}
+              {id: "debian", name: "Debian Trixie 13", url: "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 python3-gi gir1.2-atspi-2.0 at-spi2-core x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo"},
+              {id: "kali", name: "Kali Linux", url: "https://images.linuxcontainers.org/images/kali/current/arm64/default/", pm: "apt", base: "ca-certificates dbus dbus-x11 x11-xserver-utils xkb-data fonts-noto-core fonts-dejavu-core adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils libgl1-mesa-dri mesa-vulkan-drivers pulseaudio sudo"},
+              {id: "fedora", name: "Fedora 45", url: "https://images.linuxcontainers.org/images/fedora/45/arm64/default/", pm: "dnf", base: "ca-certificates dbus-daemon dbus-tools python3-gobject at-spi2-core xsetroot xrandr xkeyboard-config google-noto-sans-fonts dejavu-sans-fonts adwaita-icon-theme adwaita-icon-theme-legacy xdg-utils mesa-dri-drivers mesa-vulkan-drivers pulseaudio sudo"},
+              {id: "arch", name: "Arch Linux ARM", url: "https://de3.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz", pm: "pacman", base: "dbus python-gobject at-spi2-core xorg-xsetroot xorg-xrandr xkeyboard-config noto-fonts ttf-dejavu adwaita-icon-theme xdg-utils mesa vulkan-swrast pulseaudio sudo"}
             ] as $distros
             | [
-              {
-                de: "openbox", label: "Pengo Lite", marker: "openbox",
-                apt: "openbox librsvg2-common libgtk-3-0t64 libwnck-3-0 pcmanfm qterminal mousepad dunst curl ristretto galculator lxappearance arandr pavucontrol",
-                dnf: "openbox librsvg2 gtk3 libwnck3 pcmanfm qterminal mousepad dunst curl-minimal ristretto galculator lxappearance arandr pavucontrol",
-                pacman: "openbox librsvg gtk3 libwnck3 pcmanfm qterminal mousepad dunst curl ristretto galculator lxappearance arandr pavucontrol"
-              },
               {
                 de: "xfce4", label: "XFCE4", marker: "",
                 apt: "xfce4 xfce4-terminal thunar xfce4-notifyd xfce4-pulseaudio-plugin gnome-themes-extra",
@@ -88,7 +81,7 @@ jobs:
                 de: "plasma", label: "KDE Plasma", marker: "plasma-mobile",
                 apt: "plasma-desktop plasma-workspace kwin-x11 qt6-wayland dolphin konsole systemsettings plasma-pa breeze kf6-breeze-icon-theme",
                 dnf: "plasma-desktop plasma-workspace kwin-x11 dolphin konsole plasma-systemsettings plasma-pa breeze-icon-theme",
-                pacman: "plasma-desktop plasma-workspace kwin dolphin konsole systemsettings plasma-pa breeze breeze-icons"
+                pacman: "plasma-desktop plasma-workspace kwin-x11 plasma-x11-session dolphin konsole systemsettings plasma-pa breeze breeze-icons"
               }
             ] as $des
             | [ $distros[] as $d | $des[] as $e | {
@@ -131,13 +124,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y curl jq tar xz-utils gzip pigz
-
-      - name: Build and smoke-test Pengo Lite
-        if: matrix.de == 'openbox'
-        run: |
-          sudo apt-get install -y gcc pkg-config libgtk-3-dev libwnck-3-dev openbox xvfb xauth x11-utils dbus-daemon
-          bash native/lite/build.sh
-          dbus-run-session -- xvfb-run -a bash native/lite/smoke.sh
 
       - name: Download & extract base rootfs
         run: |
@@ -233,16 +219,6 @@ jobs:
           "
 
           sudo bash .github/rootfs/configure_desktop.sh "$DE" work/rootfs
-
-          if [ "$DE" = openbox ]; then
-            sudo install -Dm755 build/lm-lite work/rootfs/usr/local/bin/lm-lite
-            sudo install -Dm644 native/lite/rc.xml work/rootfs/etc/linux-mobile/lite.xml
-            sudo install -Dm644 native/lite/lake.png work/rootfs/etc/linux-mobile/lake.png
-            sudo chroot work/rootfs /bin/sh -ec '
-              for app in openbox pcmanfm qterminal mousepad dunst curl ristretto galculator; do command -v "$app"; done
-              /usr/local/bin/lm-lite --check
-            '
-          fi
 
           sudo bash .github/rootfs/finalize.sh work/rootfs "${{ matrix.id }}" "$DE" "$PM"
 
@@ -372,7 +348,7 @@ jobs:
               --repo "$REPO" \
               --latest=false \
               --title "Pre-built ARM64 Rootfs Images" \
-              --notes "Automated isolated pre-built ARM64 rootfs archives (Openbox / XFCE4 / LXQt / Phosh / KDE Plasma) with SHA-256 checksums."
+              --notes "Automated isolated pre-built ARM64 rootfs archives (XFCE4 / LXQt / Phosh / KDE Plasma) with SHA-256 checksums."
           fi
           files=(artifacts/*.tar.gz)
           total=${#files[@]}

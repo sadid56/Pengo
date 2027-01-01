@@ -115,7 +115,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded).first);
     await tester.pumpAndSettle();
     expect(find.text('Installed'), findsNWidgets(2));
-    final button = tester.getCenter(find.text('Use Openbox'));
+    final button = tester.getCenter(find.text('Use XFCE4'));
     await tester.ensureVisible(find.text('Phosh'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Phosh'));
@@ -124,7 +124,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(controller.displayConfig.desktopEnvironment,
-        DesktopEnvironment.openbox);
+        DesktopEnvironment.xfce4);
   });
 
   for (final de in DesktopEnvironment.values) {
@@ -268,23 +268,23 @@ void main() {
     final controller = LinuxController(bridge);
     await controller.refreshStatus();
     await controller.toggleSession();
-    expect(bridge.calls, ['start openbox', 'display']);
+    expect(bridge.calls, ['start xfce4', 'display']);
   });
 
   test('failed setup stops before launch and allows retry', () async {
     final bridge = _DesktopBridge()..failSetup = true;
     final controller = LinuxController(bridge);
     await controller.toggleSession();
-    expect(bridge.calls, ['install debian-openbox']);
+    expect(bridge.calls, ['install debian-xfce4']);
     expect(controller.errorMessage, 'Offline');
     bridge.failSetup = false;
     await Future.wait([controller.toggleSession(), controller.toggleSession()]);
-    expect(bridge.calls, ['install debian-openbox', 'install debian-openbox']);
+    expect(bridge.calls, ['install debian-xfce4', 'install debian-xfce4']);
     await controller.toggleSession();
     expect(bridge.calls, [
-      'install debian-openbox',
-      'install debian-openbox',
-      'start openbox',
+      'install debian-xfce4',
+      'install debian-xfce4',
+      'start xfce4',
       'display'
     ]);
   });

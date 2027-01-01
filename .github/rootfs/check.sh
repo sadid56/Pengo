@@ -27,12 +27,6 @@ check() {
 
 check sh sudo dbus-daemon pulseaudio xrandr
 
-if command -v firefox-esr >/dev/null; then
-  check firefox-esr
-else
-  check firefox
-fi
-
 case "$2" in
   apt)
     check apt-get dpkg-query
@@ -52,12 +46,6 @@ case "$2" in
 esac
 
 case "$1" in
-  openbox)
-    check lm-lite openbox pcmanfm qterminal mousepad dunst curl ristretto galculator
-    test -s /etc/linux-mobile/lite.xml
-    test -s /etc/linux-mobile/lake.png
-    lm-lite --check
-    ;;
   xfce4)
     check startxfce4 xfwm4 xfce4-panel xfce4-terminal thunar xfce4-appfinder
     ;;

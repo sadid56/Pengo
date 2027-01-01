@@ -23,8 +23,8 @@ export const DISTROS: DistroItem[] = [
     rgb: '215, 10, 83',
     tintHex: '#f472b6',
     tagline: 'Pre-built Trixie 13 ARM64 desktop',
-    desc: 'Rock-solid base with all 5 desktop environments, ideal for daily work and development.',
-    desktops: ['Pengo Lite', 'XFCE4', 'LXQt', 'KDE Plasma', 'Phosh'],
+    desc: 'Rock-solid base with all 4 desktop environments, ideal for daily work and development.',
+    desktops: ['XFCE4', 'LXQt', 'KDE Plasma', 'Phosh'],
   },
   {
     id: 'kali',
@@ -37,7 +37,7 @@ export const DISTROS: DistroItem[] = [
     tintHex: '#f87171',
     tagline: 'Pre-built Rolling security desktop',
     desc: 'Security auditing and networking distribution ready for ARM64 mobile hardware.',
-    desktops: ['Pengo Lite', 'XFCE4'],
+    desktops: ['XFCE4'],
   },
   {
     id: 'fedora',
@@ -50,7 +50,7 @@ export const DISTROS: DistroItem[] = [
     tintHex: '#7dd3fc',
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
     desc: 'Cutting-edge upstream packages with modern dnf5 and crisp desktop integration.',
-    desktops: ['Pengo Lite', 'XFCE4', 'LXQt'],
+    desktops: ['XFCE4', 'LXQt'],
   },
   {
     id: 'arch',
@@ -63,7 +63,7 @@ export const DISTROS: DistroItem[] = [
     tintHex: '#8ab4f8',
     tagline: 'Pre-built ARM64 desktop',
     desc: 'Minimal rolling release with lightning-fast pacman package installs.',
-    desktops: ['Pengo Lite', 'XFCE4', 'LXQt'],
+    desktops: ['XFCE4', 'LXQt', 'KDE Plasma'],
   },
 ];
 
@@ -125,12 +125,3 @@ export const HERO_SHOTS: HeroShot[] = [
     alt: 'Pengo XFCE4 desktop showing Thunar file manager, Appearance settings, and shared Android folder',
   },
 ];
-
-export const ENV_CHECKS = [
-  'ARM64 runtime',
-  'Embedded X11',
-  'Graphics · Turnip / llvmpipe',
-];
-
-export const PERF_PROFILES = ['Auto', 'Lite', 'Balanced', 'Performance'];
-export const PREVIEW_USERS = ['@sadid', '@mobile', '@dev'];

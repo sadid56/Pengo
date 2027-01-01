@@ -149,6 +149,15 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
     _loadPackages('');
   }
 
+  void _fixAll() {
+    HapticFeedback.mediumImpact();
+    final prefix = '${widget.controller.activeContainerId}::';
+    _repoCache.removeWhere((k, _) => k.startsWith(prefix));
+    Navigator.pop(context);
+    widget.controller.fixPackages();
+    widget.onOpenConsole();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -186,6 +195,13 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                         Text(containerLabel,
                             style: theme.textTheme.labelMedium),
                       ])),
+                  IconButton(
+                    onPressed: widget.controller.shellCommandRunning
+                        ? null
+                        : _fixAll,
+                    icon: const Icon(Icons.build_rounded, size: 19),
+                    tooltip: 'Fix all packages',
+                  ),
                   IconButton(
                     onPressed: _loading
                         ? null
@@ -334,10 +350,24 @@ class _AppsInstallerSheetState extends State<_AppsInstallerSheet> {
                   padding: AppLayout.page,
                   child: Column(children: [
                     Text(_error!, style: TextStyle(color: scheme.error)),
-                    TextButton.icon(
-                        onPressed: () => _loadPackages(query, force: true),
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Try again')),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton.icon(
+                            onPressed: () => _loadPackages(query, force: true),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Try again')),
+                        FilledButton.tonalIcon(
+                            onPressed: widget.controller.shellCommandRunning
+                                ? null
+                                : _fixAll,
+                            icon: const Icon(Icons.build_rounded, size: 18),
+                            label: const Text('Fix all')),
+                      ],
+                    ),
                   ]))
             else if (_packages.isEmpty)
               const Padding(

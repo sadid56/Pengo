@@ -79,9 +79,9 @@ jobs:
               },
               {
                 de: "plasma", label: "KDE Plasma", marker: "plasma-mobile",
-                apt: "plasma-desktop plasma-workspace kwin-x11 qt6-wayland dolphin konsole systemsettings plasma-pa breeze kf6-breeze-icon-theme",
-                dnf: "plasma-desktop plasma-workspace kwin-x11 dolphin konsole plasma-systemsettings plasma-pa breeze-icon-theme",
-                pacman: "plasma-desktop plasma-workspace kwin-x11 plasma-x11-session dolphin konsole systemsettings plasma-pa breeze breeze-icons"
+                apt: "plasma-desktop plasma-workspace kwin-wayland xwayland qt6-wayland dolphin konsole systemsettings plasma-pa breeze kf6-breeze-icon-theme",
+                dnf: "plasma-desktop plasma-workspace plasma-workspace-wayland kwin-wayland xorg-x11-server-Xwayland qt6-qtwayland dolphin konsole plasma-systemsettings plasma-pa breeze-icon-theme",
+                pacman: "plasma-desktop plasma-workspace kwin xorg-xwayland qt6-wayland dolphin konsole systemsettings plasma-pa breeze breeze-icons"
               }
             ] as $des
             | [ $distros[] as $d | $des[] as $e | {

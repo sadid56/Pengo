@@ -3,7 +3,7 @@ set -eu
 case "$(cat /var/lib/linux-mobile/prebuilt.ready)" in
   xfce4) exec startxfce4 ;;
   lxqt) exec env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 startlxqt ;;
-  plasma) exec env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11 ;;
+  plasma) exec /bin/sh /tmp/mobile_wayland.sh plasma "${1:-direct}" ;;
   phosh) exec /bin/sh /tmp/mobile_wayland.sh phosh "${1:-direct}" ;;
   *) exit 64 ;;
 esac

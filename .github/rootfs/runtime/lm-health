@@ -8,7 +8,7 @@ for cmd in sh bash dbus-daemon pulseaudio; do command -v "$cmd" >/dev/null; done
 case "$(cat /var/lib/linux-mobile/prebuilt.ready)" in
   xfce4) command -v startxfce4 ;;
   lxqt) command -v startlxqt ;;
-  plasma) command -v startplasma-x11 ;;
+  plasma) command -v kwin_wayland ;;
   phosh) command -v phoc ;;
   *) exit 64 ;;
 esac

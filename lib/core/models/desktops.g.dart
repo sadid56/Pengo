@@ -15,6 +15,7 @@ const kaliDesktops = <DesktopEnvironment>[
 const fedoraDesktops = <DesktopEnvironment>[
   DesktopEnvironment.xfce4,
   DesktopEnvironment.lxqt,
+  DesktopEnvironment.plasmaMobile,
 ];
 
 const archDesktops = <DesktopEnvironment>[

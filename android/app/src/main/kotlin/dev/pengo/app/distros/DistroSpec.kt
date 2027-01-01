@@ -23,6 +23,7 @@ internal enum class DistroSpec(
         return when (this) {
             ARCH -> {
                 val pkgs = when (mode) {
+                    "plasma-mobile" -> "plasma-desktop plasma-workspace kwin xorg-xwayland qt6-wayland dolphin konsole systemsettings plasma-pa breeze breeze-icons"
                     "phosh" -> "phosh phoc xorg-xwayland python-gobject gnome-settings-daemon librsvg xorg-xrandr"
                     else -> return null
                 }
@@ -30,6 +31,7 @@ internal enum class DistroSpec(
             }
             FEDORA -> {
                 val pkgs = when (mode) {
+                    "plasma-mobile" -> "plasma-desktop plasma-workspace plasma-workspace-wayland kwin-wayland xorg-x11-server-Xwayland qt6-qtwayland dolphin konsole plasma-systemsettings plasma-pa breeze-icon-theme"
                     "phosh" -> "phosh phoc xorg-x11-server-Xwayland python3-gobject dbus-tools gnome-settings-daemon librsvg2 xrandr"
                     else -> return null
                 }
@@ -37,7 +39,7 @@ internal enum class DistroSpec(
             }
             DEBIAN, KALI -> {
                 val pkgs = when (mode) {
-                    "plasma-mobile" -> "plasma-desktop plasma-workspace kwin-x11 qt6-wayland dolphin konsole"
+                    "plasma-mobile" -> "plasma-desktop plasma-workspace kwin-wayland xwayland qt6-wayland dolphin konsole systemsettings plasma-pa breeze kf6-breeze-icon-theme"
                     "phosh" -> "phosh phoc xwayland python3-gi dbus-bin gnome-settings-daemon-common gnome-settings-daemon librsvg2-common"
                     else -> return null
                 }

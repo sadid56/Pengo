@@ -11,7 +11,7 @@ internal object RootfsCatalog {
     private val desktops = mapOf(
         "debian" to setOf("xfce4", "lxqt", "plasma", "phosh"),
         "kali" to setOf("xfce4"),
-        "fedora" to setOf("xfce4", "lxqt"),
+        "fedora" to setOf("xfce4", "lxqt", "plasma"),
         "arch" to setOf("xfce4", "lxqt", "plasma"),
     )
 

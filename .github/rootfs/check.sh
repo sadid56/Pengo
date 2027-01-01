@@ -53,7 +53,7 @@ case "$1" in
     check startlxqt lxqt-panel lxqt-notificationd openbox pcmanfm-qt qterminal
     ;;
   plasma)
-    check startplasma-x11 kwin_x11 plasmashell dolphin konsole systemsettings
+    check kwin_wayland plasmashell dolphin konsole systemsettings dbus-update-activation-environment xrandr
     ;;
   phosh)
     check phoc xrandr dbus-update-activation-environment nautilus

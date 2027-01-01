@@ -10,7 +10,8 @@
   ],
   "fedora": [
     "xfce4",
-    "lxqt"
+    "lxqt",
+    "plasma"
   ],
   "arch": [
     "xfce4",

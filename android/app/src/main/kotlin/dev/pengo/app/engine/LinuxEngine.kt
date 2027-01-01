@@ -248,19 +248,21 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         val install = mobileInstallCommand(distroId, mode) ?: return
         val root = installer.distroDir(distroId)
         val marker = File(root, "var/lib/linux-mobile/$mode.ready")
-        val verify = mode == "phosh"
-        if (verify) {
+        val isWayland = mode == "phosh" || mode == "plasma-mobile"
+        if (mode == "phosh") {
             val power = RootfsArchive.member(builder.tmpDir(distroId), "phosh_power.py")
             context.assets.open(power.name).use { input ->
                 power.outputStream().use { input.copyTo(it) }
             }
+        }
+        if (isWayland) {
             val script = RootfsArchive.member(builder.tmpDir(distroId), "mobile_wayland.sh")
             context.assets.open(script.name).use { input ->
                 script.outputStream().use { input.copyTo(it) }
             }
         }
         fun ready(): Boolean {
-            if (!verify) return true
+            if (!isWayland) return true
             val probe = builder.buildProcess(
                 rootfsDir = root, command = listOf("/bin/sh", "/tmp/mobile_wayland.sh", mode, "--check"),
             ).start()
@@ -328,7 +330,10 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
             "/usr/local/bin/lm-session $input"
         } else when (requestedDe) {
             "lxqt" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt QT_QPA_PLATFORM=xcb QT_X11_NO_MITSHM=1 startlxqt"
-            "plasma-mobile" -> "env XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE startplasma-x11"
+            "plasma-mobile" -> {
+                val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
+                "/bin/sh /tmp/mobile_wayland.sh plasma $input"
+            }
             "phosh" -> {
                 val input = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
                 "/bin/sh /tmp/mobile_wayland.sh phosh $input"
@@ -642,7 +647,7 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
                 displayConfig = config,
             )
 
-            if (config["desktopEnvironment"] == "phosh") {
+            if (config["desktopEnvironment"] == "phosh" || config["desktopEnvironment"] == "plasma-mobile") {
                 val runtime = File(builder.tmpDir(distroId), "runtime-mobile")
                 val deadline = android.os.SystemClock.elapsedRealtime() + 15000L
                 var socket: File? = null
@@ -663,13 +668,14 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
                     LogBus.log(distroId, "[error] No Wayland socket. Check compositor startup logs.")
                     return@execute
                 }
-                if (config["desktopEnvironment"] == "phosh") {
-                    pb.environment().remove("DISPLAY")
-                    pb.environment().putAll(mapOf(
-                        "GDK_SCALE" to "1", "QT_SCALE_FACTOR" to "1",
-                        "XDG_CURRENT_DESKTOP" to "Phosh:GNOME", "MOZ_ENABLE_WAYLAND" to "1",
-                    ))
-                }
+                pb.environment().remove("DISPLAY")
+                pb.environment().putAll(mapOf(
+                    "GDK_SCALE" to "1", "QT_SCALE_FACTOR" to "1",
+                    "XDG_CURRENT_DESKTOP" to (
+                        if (config["desktopEnvironment"] == "phosh") "Phosh:GNOME" else "KDE"
+                    ),
+                    "MOZ_ENABLE_WAYLAND" to "1",
+                ))
                 pb.environment().putAll(mapOf(
                     "WAYLAND_DISPLAY" to socket.name, "XDG_SESSION_TYPE" to "wayland",
                     "GDK_BACKEND" to "wayland", "QT_QPA_PLATFORM" to "wayland",

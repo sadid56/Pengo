@@ -50,7 +50,7 @@ export const DISTROS: DistroItem[] = [
     tintHex: '#7dd3fc',
     tagline: 'Pre-built Fedora 45 ARM64 desktop',
     desc: 'Cutting-edge upstream packages with modern dnf5 and crisp desktop integration.',
-    desktops: ['XFCE4', 'LXQt'],
+    desktops: ['XFCE4', 'LXQt', 'KDE Plasma'],
   },
   {
     id: 'arch',

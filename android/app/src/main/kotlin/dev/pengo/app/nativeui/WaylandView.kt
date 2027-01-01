@@ -29,7 +29,14 @@ class WaylandView(context: Context) : SurfaceView(context) {
 
     fun showKeyboard() {
         requestFocus()
-        ime.showSoftInput(this, 0)
+        if (ime.showSoftInput(this, 0)) {
+            input?.notifyImeShown()
+        }
+    }
+
+    fun hideKeyboard() {
+        ime.hideSoftInputFromWindow(windowToken, 0)
+        input?.notifyImeHidden()
     }
 
     fun tapKey(key: Int, ctrl: Boolean = false) {
@@ -83,12 +90,40 @@ class WaylandView(context: Context) : SurfaceView(context) {
         return true
     }
 
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        val target = input ?: return super.onGenericMotionEvent(event)
+        return when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                target.sendPointerMotion(event.x, event.y, event.eventTime)
+                true
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                val dx = -event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 16f
+                val dy = -event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 16f
+                target.sendPointerScroll(dx, dy, event.eventTime)
+                true
+            }
+            else -> super.onGenericMotionEvent(event)
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val target = input ?: return false
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
             requestFocus()
             requestUnbufferedDispatch(event)
+        }
+        // Route hardware mouse events through the Wayland pointer interface.
+        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
+            target.sendPointerMotion(event.x, event.y, event.eventTime)
+            when (action) {
+                MotionEvent.ACTION_DOWN ->
+                    target.sendPointerButton(mapMouseButton(event.actionButton), 1, event.eventTime)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    target.sendPointerButton(mapMouseButton(event.actionButton), 0, event.eventTime)
+            }
+            return true
         }
         val indices = if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL)
             0 until event.pointerCount else event.actionIndex..event.actionIndex
@@ -102,6 +137,12 @@ class WaylandView(context: Context) : SurfaceView(context) {
         }
         if (action == MotionEvent.ACTION_UP) performClick()
         return true
+    }
+
+    private fun mapMouseButton(androidButton: Int): Int = when (androidButton) {
+        MotionEvent.BUTTON_SECONDARY -> 0x111 // BTN_RIGHT
+        MotionEvent.BUTTON_TERTIARY -> 0x112  // BTN_MIDDLE
+        else -> 0x110                         // BTN_LEFT
     }
 
     override fun performClick(): Boolean {

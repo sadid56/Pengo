@@ -183,7 +183,7 @@ verify_missing_detection() {
 verify_launchers() {
   local de expected launcher
   mkdir -p "$WORK/bin"
-  for launcher in startxfce4 startlxqt startplasma-x11; do
+  for launcher in startxfce4 startlxqt; do
     printf '%s\n' '#!/bin/sh' 'echo "${0##*/}"' > "$WORK/bin/$launcher"
     chmod +x "$WORK/bin/$launcher"
   done
@@ -196,7 +196,7 @@ verify_launchers() {
   done <<'CASES'
 xfce4 startxfce4
 lxqt startlxqt
-plasma startplasma-x11
+plasma plasma trackpad
 phosh phosh trackpad
 CASES
   echo unknown > desktop

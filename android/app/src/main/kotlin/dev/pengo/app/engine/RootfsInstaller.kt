@@ -167,7 +167,7 @@ class RootfsInstaller(
         ensureNotCancelled()
         val launcher = when (distroId.substringAfter('-')) {
             "phosh" -> "usr/bin/phoc"
-            "plasma" -> "usr/bin/startplasma-x11"
+            "plasma" -> "usr/bin/kwin_wayland"
             "lxqt" -> "usr/bin/startlxqt"
             else -> "usr/bin/startxfce4"
         }

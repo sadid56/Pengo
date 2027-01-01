@@ -100,8 +100,8 @@
     "sha256": "328a9a1e6eee3b52197dd89605868946977a7edf79e52ca5d8ab8ed33619695a"
   },
   "libfcft": {
-    "url": "https://packages.termux.dev/apt/termux-x11/pool/main/libf/libfcft/libfcft_3.3.1-1_aarch64.deb",
-    "sha256": "affd426f108d80195703c4fe270a578c8be6f4fb92f841003b62dc371c730bba"
+    "url": "https://packages.termux.dev/apt/termux-x11/pool/main/libf/libfcft/libfcft_3.3.1-2_aarch64.deb",
+    "sha256": "c9302f04d86dcf99a7350ba179cac4261ed3bdb9ee99b37f93ee77de3f6f7571"
   },
   "libxkbcommon": {
     "url": "https://packages.termux.dev/apt/termux-x11/pool/main/libx/libxkbcommon/libxkbcommon_1.13.3_aarch64.deb",

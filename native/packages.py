@@ -25,6 +25,12 @@ def unpack(pair):
         stage = Path(tmp)
         if shutil.which("dpkg-deb"):
             subprocess.run(["dpkg-deb", "-x", apk, stage], check=True)
+        elif shutil.which("ar"):
+            subprocess.run(["ar", "x", apk], cwd=stage, check=True)
+            subprocess.run(["tar", "-xf", next(stage.glob("data.tar.*"))], cwd=stage, check=True)
+        elif shutil.which("bsdtar"):
+            subprocess.run(["bsdtar", "-xf", apk], cwd=stage, check=True)
+            subprocess.run(["bsdtar", "-xf", next(stage.glob("data.tar.*"))], cwd=stage, check=True)
         else:
             subprocess.run(["tar", "-xf", apk], cwd=stage, check=True)
             subprocess.run(["tar", "-xf", next(stage.glob("data.tar.*"))], cwd=stage, check=True)

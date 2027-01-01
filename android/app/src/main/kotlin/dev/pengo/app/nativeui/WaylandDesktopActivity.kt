@@ -94,8 +94,8 @@ class WaylandDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
                 withContext(Dispatchers.IO) { runtime.prepare() }
                 prepared = true
                 connect()
-            } catch (e: Exception) {
-                if (isActive) failure(e.message)
+            } catch (e: Throwable) {
+                if (isActive) failure("${e.javaClass.simpleName}: ${e.message}\n${e.stackTraceToString().take(600)}")
             }
         }
     }
@@ -111,6 +111,7 @@ class WaylandDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
                         xwaylandEnabled = false,
                     ),
                 ).also { session = it }
+                android.util.Log.i("PengoWayland", "Starting WLDroid compositor (state=${compositor.state.value})")
                 when (compositor.state.value) {
                     CompositorState.PAUSED -> compositor.resume(waylandView.holder.surface)
                     CompositorState.RUNNING -> Unit
@@ -121,17 +122,26 @@ class WaylandDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
                     compositor.resizeOutput(waylandView.width, waylandView.height)
                 }
                 if (guest != null) return@launch
-                val socket = checkNotNull(compositor.socketPath.value) {
-                    "WLDroid did not expose a Wayland socket"
+                var socket: String? = compositor.socketPath.value
+                var tries = 0
+                while (socket.isNullOrBlank() && tries < 50 && isActive) {
+                    delay(100)
+                    socket = compositor.socketPath.value
+                    tries++
                 }
+                val resolvedSocket = checkNotNull(socket?.takeIf { it.isNotBlank() }) {
+                    "WLDroid did not expose a Wayland socket (state=${compositor.state.value})"
+                }
+                android.util.Log.i("PengoWayland", "WLDroid socket ready: $resolvedSocket")
                 status.text = "Launching $distroId on native Wayland…"
                 val pb = withContext(Dispatchers.IO) {
                     logFile.parentFile?.mkdirs()
+                    logFile.writeText("[wayland] socket=$resolvedSocket distro=$distroId de=$de gpu=$gpuEnabled\n")
                     WaylandGuestBridge.buildSessionProcess(
                         context = this@WaylandDesktopActivity,
                         distroId = distroId,
                         de = de,
-                        hostSocketPath = socket,
+                        hostSocketPath = resolvedSocket,
                         touchMode = touchMode,
                         gpuAcceleration = gpuEnabled,
                         logFile = logFile,
@@ -155,19 +165,23 @@ class WaylandDesktopActivity : ComponentActivity(), SurfaceHolder.Callback {
                 if (guest === process) {
                     guest = null
                     if (exit == 0) finish()
-                    else failure(
-                        logFile.takeIf { it.exists() }?.readText()?.takeLast(600) ?: "Exit $exit",
-                    )
+                    else {
+                        val text = logFile.takeIf { it.exists() }?.readText()?.trim().orEmpty()
+                        failure("Exit $exit\n${text.takeLast(800)}")
+                    }
                 }
-            } catch (e: Exception) {
-                if (isActive) failure(e.message)
-            } catch (e: LinkageError) {
-                failure(e.message)
+            } catch (e: Throwable) {
+                if (isActive) failure("${e.javaClass.simpleName}: ${e.message}\n${e.stackTraceToString().take(600)}")
             }
         }
     }
 
     private fun failure(reason: String?) {
+        android.util.Log.e("PengoWayland", "Failure: $reason")
+        runCatching {
+            logFile.parentFile?.mkdirs()
+            logFile.appendText("\n[failure] ${reason ?: "<null>"}\n")
+        }
         status.setText(R.string.native_unavailable)
         if (!isFinishing && !isDestroyed) {
             AlertDialog.Builder(this)

@@ -261,6 +261,14 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
                 script.outputStream().use { input.copyTo(it) }
             }
         }
+        if (mode == "plasma-mobile") {
+            val shim = RootfsArchive.member(builder.tmpDir(distroId), "liblm-udev-shim.so")
+            context.assets.open(shim.name).use { input ->
+                shim.outputStream().use { input.copyTo(it) }
+            }
+            shim.setReadable(true, false)
+            shim.setExecutable(true, false)
+        }
         fun ready(): Boolean {
             if (!isWayland) return true
             val probe = builder.buildProcess(
@@ -312,6 +320,19 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
         check(!isSessionRunning()) { "Stop the running desktop first" }
         stopCurrentSession()
         prepareMobileShell(distroId, requestedDe)
+        if (requestedDe == "plasma-mobile" && Build.VERSION.SDK_INT >= 29) {
+            val touchMode = if (config["touchMode"] == "trackpad") "trackpad" else "direct"
+            val gpuEnabled = (config["gpuAcceleration"] as? Boolean) ?: true
+            context.getSharedPreferences("desktop", 0).edit {
+                putString("bootDistro", distroId)
+                putString("bootDe", requestedDe)
+                putString("bootTouch", touchMode)
+                putBoolean("bootGpu", gpuEnabled)
+            }
+            LogBus.log(distroId, "[wayland] Launching $distroId on native WLDroid Wayland compositor (no X11)")
+            LogBus.stateChanged()
+            return
+        }
         // Let the X server initialize while we prepare preferences and the guest.
         val embedded = hasEmbeddedDisplay()
         if (x11Owner != distroId) stopX11()
@@ -411,7 +432,7 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
             env["LP_NUM_THREADS"] = lpThreads.toString()
             env["MALLOC_ARENA_MAX"] = minOf(arenaMax, cpus).toString()
             if (profile == "lite") {
-                env["KWIN_COMPOSE"] = "N"
+                env["KWIN_COMPOSE"] = "Q"
                 env["GSK_RENDERER"] = "cairo"
                 env["QT_QUICK_BACKEND"] = "software"
                 env["QSG_RENDER_LOOP"] = "basic"
@@ -717,6 +738,22 @@ class LinuxEngine internal constructor(private val context: DesktopApplication) 
     }
 
     fun openX11Display() {
+        val prefs = context.getSharedPreferences("desktop", 0)
+        val bootDe = prefs.getString("bootDe", null)
+        if (bootDe == "plasma-mobile" && Build.VERSION.SDK_INT >= 29) {
+            val intent = Intent(context, dev.pengo.app.nativeui.WaylandDesktopActivity::class.java).apply {
+                putExtra(dev.pengo.app.nativeui.WaylandDesktopActivity.EXTRA_DISTRO_ID,
+                    prefs.getString("bootDistro", "arch-plasma"))
+                putExtra(dev.pengo.app.nativeui.WaylandDesktopActivity.EXTRA_DE, bootDe)
+                putExtra(dev.pengo.app.nativeui.WaylandDesktopActivity.EXTRA_TOUCH_MODE,
+                    prefs.getString("bootTouch", "direct"))
+                putExtra(dev.pengo.app.nativeui.WaylandDesktopActivity.EXTRA_GPU,
+                    prefs.getBoolean("bootGpu", true))
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            return
+        }
         val intent = Intent().apply {
             component = ComponentName(
                 context.packageName,

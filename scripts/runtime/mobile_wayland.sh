@@ -31,6 +31,7 @@ if [ "$1" = phosh-client ]; then
 fi
 
 if [ "$1" = plasma-client ]; then
+  unset LD_PRELOAD
   : "${WAYLAND_DISPLAY:?KWin did not provide a Wayland display}"
   export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
   export GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland MOZ_ENABLE_WAYLAND=1
@@ -95,25 +96,32 @@ case "$1" in
   plasma|plasma-mobile)
     export XDG_CURRENT_DESKTOP=KDE
     export LM_PARENT_DISPLAY="${DISPLAY:-}"
+    # KWin 6.x segfaults when udev_monitor_new_from_netlink() returns NULL on
+    # non-root Android (AF_NETLINK blocked with EACCES); plasma-client unsets this.
+    if [ -r /tmp/liblm-udev-shim.so ]; then
+      export LD_PRELOAD="/tmp/liblm-udev-shim.so${LD_PRELOAD:+:$LD_PRELOAD}"
+    fi
     if [ "$NATIVE_WL" = 1 ]; then
-      export QT_QPA_PLATFORM=wayland
+      unset QT_QPA_PLATFORM
       if [ "${GALLIUM_DRIVER:-}" != "zink" ]; then
         export QT_QUICK_BACKEND=software
         export LIBGL_ALWAYS_SOFTWARE=1
-        export KWIN_COMPOSE=N
+        export KWIN_COMPOSE=Q
       fi
-      exec kwin_wayland --xwayland \
+      exec kwin_wayland --no-lockscreen --wayland-display "$WAYLAND_DISPLAY" --xwayland \
         --exit-with-session="/bin/sh /tmp/mobile_wayland.sh plasma-client"
     fi
-    # Nested fallback: KWin runs on the outer Termux:X11 server; clients use Wayland.
-    export QT_QPA_PLATFORM=xcb
+    # Nested fallback: KWin targets the outer Termux:X11 display via --x11-display;
+    # do NOT force QT_QPA_PLATFORM=xcb on kwin_wayland itself (causes SIGSEGV in KWin 6).
+    unset QT_QPA_PLATFORM
     export KWIN_FORCE_SW_CURSOR=1
     if [ "${GALLIUM_DRIVER:-}" != "zink" ]; then
       export QT_QUICK_BACKEND=software
       export LIBGL_ALWAYS_SOFTWARE=1
-      export KWIN_COMPOSE=N
+      export KWIN_COMPOSE=Q
     fi
-    exec kwin_wayland --width "${width:-1280}" --height "${height:-720}" --xwayland \
+    exec kwin_wayland --no-lockscreen --x11-display "${DISPLAY:-:0}" \
+      --width "${width:-1280}" --height "${height:-720}" --xwayland \
       --exit-with-session="/bin/sh /tmp/mobile_wayland.sh plasma-client"
     ;;
   phosh)

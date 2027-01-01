@@ -27,7 +27,12 @@ internal object WaylandGuestBridge {
         gpuAcceleration: Boolean = true,
         logFile: File? = null,
     ): ProcessBuilder {
-        val hostSocket = File(hostSocketPath)
+        val rawSocket = File(hostSocketPath)
+        val hostSocket = if (rawSocket.isAbsolute) {
+            rawSocket
+        } else {
+            File(context.filesDir, "native/wayland-runtime/$hostSocketPath")
+        }
         val hostSocketDir = requireNotNull(hostSocket.parentFile) {
             "Invalid host Wayland socket path: $hostSocketPath"
         }
@@ -47,6 +52,14 @@ internal object WaylandGuestBridge {
             context.assets.open(power.name).use { input ->
                 power.outputStream().use { input.copyTo(it) }
             }
+        }
+        if (de == "plasma" || de == "plasma-mobile") {
+            val shim = RootfsArchive.member(tmpDir, "liblm-udev-shim.so")
+            context.assets.open(shim.name).use { input ->
+                shim.outputStream().use { input.copyTo(it) }
+            }
+            shim.setReadable(true, false)
+            shim.setExecutable(true, false)
         }
 
         val mode = when (de) {
@@ -88,7 +101,7 @@ internal object WaylandGuestBridge {
         env["USER"] = DesktopAccounts.username(context, distroId)
 
         if (logFile != null) {
-            pb.redirectOutput(logFile)
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
             pb.redirectErrorStream(true)
         }
         return pb
